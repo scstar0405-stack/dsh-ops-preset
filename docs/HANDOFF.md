@@ -80,6 +80,25 @@ powershell -ExecutionPolicy Bypass -File H:\DSH\03word\tools\install-preset.ps1 
 
 **尚未做的一步**：把模式装进用户当前的 `C:\Users\ASUS\.dsh\profiles\desktop` 并在 GUI 里点开验证（会触发插件重载，会刷新当前会话）。用户此前未点头，下一个会话如要装，先说明会重载一次会话。
 
+### 技能目录解析（单独验过，这是「三份技能能不能被看见」的关键）
+
+`customSkillDirs` 用的是 `createRequire(baseUrl).resolve('@dsh-ops/preset/package.json')`，而**`baseUrl` 锚在 profile 目录**（`resources\app\dsh\lib\profile-boot-*.js:208` 注释原话：「the Loader needs a real include root to anchor `baseUrl` at the profile」）。所以在 profile 里装了本包之后，解析结果是 profile 的 `node_modules\@dsh-ops\preset`：
+
+```
+base=file:///H:/DSH/03word/.verify-home/profiles/t1/
+  resolved: H:\DSH\03word\.verify-home\profiles\t1\node_modules\@dsh-ops\preset
+  skills exists: true
+  skill ids: ops-change-safety, ops-host-triage, ops-incident-report
+base=file:///H:/DSH/03word/.verify-home/profiles/none/      ← 未安装该包的 profile
+  THROW: Cannot find module '@dsh-ops/preset/package.json'
+```
+
+两个推论，别踩：
+
+1. **`verify.ps1` 的 2/3 段（`--patch` + 未装包的临时 profile）不会触发这个表达式**——`customSkillDirs` 是行实例化时才求值的，所以 dump-config 过了不代表技能路径能解析。技能路径要用「已装进 profile」的方式验（上面这段）。
+2. 这也解释了为什么 `package.json` 不能写 `exports`：`exports` 会挡住 `@dsh-ops/preset/package.json` 这个子路径，解析直接抛错，三份技能一个都加载不到。
+
+
 ---
 
 ## 3. 安装（两条路径）
