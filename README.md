@@ -1,5 +1,11 @@
 # dsh-ops-preset —— DSH 的「运维模式」预设
 
+[![version](https://img.shields.io/badge/version-0.1.1--alpha.8-blue)](CHANGELOG.md)
+[![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-lightgrey)](#)
+[![shell](https://img.shields.io/badge/shell-PowerShell%205.1%2B-5391FE)](#)
+[![DSH](https://img.shields.io/badge/DSH-0.2.2--rc.5-4B32C3)](#)
+
 给 [DSH](https://github.com/deepseek-ai/deepseek-harness) 加一个面向现场运维的 agent 模式：**先取证后动手、只读优先、变更必带备份与回滚、结论结构化**。
 
 - **纯声明式**：一个 `cordis.patch.yml` + 五份技能文档，没有宿主代码、没有 native 依赖、不写注册表。
@@ -104,6 +110,19 @@
 | `tools/md2docx.py` | Markdown → Word 渲染器（python-docx）：标题 / 表格 / 围栏代码 / 列表 / 引用；`--html` 出带样式中间页供无头浏览器打印 |
 | `tools/archive-host-info.ps1` | 一键归档 `host_info-*.md` → `reports\archive\` 下的 `.docx` / `.pdf`，源文件只读、SHA256 前后核对；Word COM 带 15s 超时强杀与无头浏览器降级 |
 | `docs/HANDOFF.md` | 交接文档：现状、验证证据、坑、下一步 |
+
+## 获取
+
+```powershell
+# 主预设（本仓库）
+git clone https://github.com/scstar0405-stack/dsh-ops-preset.git
+cd dsh-ops-preset
+
+# 可选的侧边栏胶囊（独立仓库，按需单独克隆）
+git clone https://github.com/scstar0405-stack/dsh-ops-preset-sidebar.git
+```
+
+两个仓库**完全独立**（`dsh-ops-preset` 与 `dsh-ops-preset/sidebar`），不用 Git submodule 关联：胶囊是可选件，克隆本仓库不需要它，也不要在本仓库里 `git submodule add` —— 胶囊只能以一条 file URL 行挂载，同插件两个加载来源会重复挂载（见下文「可选：侧边栏胶囊」）。
 
 ## 安装
 
