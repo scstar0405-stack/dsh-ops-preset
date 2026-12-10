@@ -1,6 +1,7 @@
 # dsh-ops-preset —— DSH 的「运维模式」预设
 
-[![version](https://img.shields.io/badge/version-0.1.1--alpha.8-blue)](CHANGELOG.md)
+[![release](https://img.shields.io/github/v/release/scstar0405-stack/dsh-ops-preset?include_prereleases&label=release)](https://github.com/scstar0405-stack/dsh-ops-preset/releases)
+[![changelog](https://img.shields.io/badge/changelog-CHANGELOG.md-lightgrey)](CHANGELOG.md)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-lightgrey)](#)
 [![shell](https://img.shields.io/badge/shell-PowerShell%205.1%2B-5391FE)](#)
