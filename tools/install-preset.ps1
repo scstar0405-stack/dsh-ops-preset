@@ -119,7 +119,7 @@ function Get-BundleFingerprint([string]$root) {
   if (Test-Path $patch) { $parts += ('cordis.patch.yml=' + (Get-Item $patch).Length) }
   # 只扫随包发布的目录：docs 不在 package.json 的 files 里，装完不会出现在副本中，
   # 把它计入指纹会让指纹永远对不上。
-  foreach ($sub in 'OPSskill', 'tools') {
+  foreach ($sub in 'OPSskill', 'tools', 'ui') {
     $dir = Join-Path $root $sub
     if (-not (Test-Path $dir)) { continue }
     Get-ChildItem $dir -Recurse -File | Sort-Object FullName | ForEach-Object {
@@ -169,6 +169,26 @@ if ($needRefresh) {
   Write-Host ("✓ 已刷新到 {0}（{1} 个文件条目一致）" -f $instPkg.version, ($srcFp.Split(';').Count)) -ForegroundColor Green
 } else {
   Write-Host ("→ 已安装副本版本 {0}，指纹一致，无需重装" -f $instPkg.version)
+}
+
+# 1.6) 插件设置卡（ui\）单独装一份：它是独立包 dsh-ops-preset-ui，不能塞进
+#      dsh-ops-preset 的 exports 里（那边必须保持无 exports 字段）。客户端模块只从
+#      Loader 条目发现，所以必须在 profile 的 node_modules 里能 resolve 到它。
+#      每跑一次都覆盖一次：pnpm 的 --force 重铺会把它当多余目录清掉，放在刷新之后
+#      复制就不受顺序影响。
+$uiSrc = Join-Path $PresetDir 'ui'
+$uiInst = Join-Path (Join-Path $profileDir 'node_modules') 'dsh-ops-preset-ui'
+if (Test-Path (Join-Path $uiSrc 'package.json')) {
+  Remove-Item $uiInst -Recurse -Force -ErrorAction SilentlyContinue
+  New-Item -ItemType Directory -Path $uiInst -Force | Out-Null
+  foreach ($sub in 'lib') {
+    $from = Join-Path $uiSrc $sub
+    if (Test-Path $from) { Copy-Item $from (Join-Path $uiInst $sub) -Recurse -Force }
+  }
+  Copy-Item (Join-Path $uiSrc 'package.json') (Join-Path $uiInst 'package.json') -Force
+  Write-Host '✓ 插件设置卡已就位：dsh-ops-preset-ui（插件设置页 → 插件列表里的「沟通深度」卡片）' -ForegroundColor Green
+} else {
+  Write-Host '→ 源里没有 ui\package.json，跳过设置卡安装（老版本安装包）' -ForegroundColor Yellow
 }
 
 # 2) 并入 bundle 选择列表（幂等）。

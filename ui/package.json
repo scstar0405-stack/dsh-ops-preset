@@ -1,0 +1,25 @@
+{
+  "name": "dsh-ops-preset-ui",
+  "version": "0.1.1-alpha.15",
+  "private": true,
+  "type": "module",
+  "description": "运维模式预设（dsh-ops-preset）的插件设置卡：在 DSH 插件设置页里切换沟通深度四档、重看首次声明。",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings"
+      ]
+    }
+  },
+  "files": [
+    "lib",
+    "package.json"
+  ]
+}

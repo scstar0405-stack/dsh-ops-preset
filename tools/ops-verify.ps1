@@ -587,6 +587,16 @@ if (Test-Path $prefsJsPath) {
   Check 'lib/prefs.js 注册四件工具（查状态 / 取声明卡 / 写入确认 / 重置引导）' ($prefsToolMissing.Count -eq 0) ($prefsToolMissing -join ', ')
   Check 'lib/prefs.js 经 configEditor 写回 profile patch（不自己读写磁盘配置）' `
     ($prefsJs.Contains("ctx.get('configEditor')") -and $prefsJs.Contains('.edit(entry,'))
+  # ctx.tools 是受 inject 保护的服务：不声明 inject 会在 apply 里直接抛
+  # 「cannot get property "tools" without inject」，插件行变 failed（插件页显示异常）。
+  # configEditor 不能写进 inject（本版 cordis 的 inject 没有可选依赖语义，写进去没装
+  # 配置编辑器的 profile 会卡在 pending），所以只能出现在 ctx.get 里。
+  $injectMatch = [regex]::Match($prefsJs, "export const inject = \[([^\]]*)\]")
+  $injectNames = if ($injectMatch.Success) { $injectMatch.Groups[1].Value.Trim(' ', "'", '"') } else { '' }
+  Check 'lib/prefs.js 用数组声明 inject 且包含 tools' ($injectMatch.Success -and ($injectNames -split ',' | ForEach-Object { $_.Trim(' ', "'", '"') }) -contains 'tools') $injectNames
+  $injectNoOptional = -not [regex]::IsMatch($prefsJs, 'required:\s*\[') -and -not $prefsJs.Contains('optional:')
+  Check 'lib/prefs.js 的 inject 不写 required/optional 对象形式（本版 cordis 不支持）' $injectNoOptional
+  Check 'lib/prefs.js 不直接用 ctx.tools 之外的无 inject 服务' (-not [regex]::IsMatch($prefsJs, 'ctx\.(?!tools\b|get\(|fiber\b|effect\b|on\b|logger\b|tools\b)[a-zA-Z]+\.'))
   Check 'lib/prefs.js 写不进去时给得出可读原因' ($prefsJs.Contains('设置无法保存'))
   $noLocalPath = -not ($prefsJs.Contains(('H:' + '\DSH')) -or $prefsJs.Contains(('C:' + '\Users\')) -or $prefsJs.Contains(('E:' + '\Deepseek')))
   Check 'lib/prefs.js 不硬编码本机路径（配置位置交给 configEditor）' $noLocalPath
@@ -686,6 +696,73 @@ if (Test-Path $bugSkillPath) {
   Check 'Bug 反馈技能登记脱敏脚本用法' ($bug.Contains('tools/redact-diag.ps1'))
   Check 'Bug 反馈技能声明四档适配不减免只读与脱敏' ($bug.Contains('低档不减免脱敏'))
 }
+# ── 8.7 插件设置卡（ui/，独立客户端包 dsh-ops-preset-ui） ──────────────────
+# 宿主没有「按 volatile 字段自动生成表单」的渲染器，四档必须靠自带的客户端 bundle
+# 注册到 plugins.item 槽位；这一节盯的就是「bundle 在、契约对、patch 里接得上」。
+$uiPkgPath = Join-Path $BundleRoot 'ui\package.json'
+$uiHostPath = Join-Path $BundleRoot 'ui\lib\index.js'
+$uiClientPath = Join-Path $BundleRoot 'ui\lib\client.js'
+Check 'ui/package.json 存在' (Test-Path $uiPkgPath) $uiPkgPath
+Check 'ui/lib/index.js 存在（宿主侧空壳条目）' (Test-Path $uiHostPath) $uiHostPath
+Check 'ui/lib/client.js 存在（浏览器 bundle）' (Test-Path $uiClientPath) $uiClientPath
+
+if (Test-Path $uiPkgPath) {
+  $uiPkg = [IO.File]::ReadAllText($uiPkgPath, [Text.Encoding]::UTF8)
+  Check '设置卡包名是 dsh-ops-preset-ui' ($uiPkg.Contains('"dsh-ops-preset-ui"'))
+  Check '设置卡包声明 exports["./client"]（客户端 bundle 发现的硬条件）' ($uiPkg.Contains('"./client"') -and $uiPkg.Contains('"./lib/client.js"'))
+  Check '设置卡包声明 dsh.client.platform = web' ($uiPkg.Contains('"platform": "web"'))
+  Check '设置卡包不给自己再挂 bundle 声明（它只是 UI，不是 preset）' (-not $uiPkg.Contains('"bundle"'))
+}
+
+if (Test-Path $uiClientPath) {
+  $ui = [IO.File]::ReadAllText($uiClientPath, [Text.Encoding]::UTF8)
+  Check '客户端 bundle 走 window.__ModuleLoader__.load 注册' ($ui.Contains('__ModuleLoader__.load'))
+  Check '客户端 bundle 的模块 id 是 dsh-ops-preset-ui' ($ui.Contains('id: `dsh-ops-preset-ui`'))
+  Check '客户端 bundle 注入 slots + configForms 两个服务' ($ui.Contains("['slots', 'configForms']"))
+  Check '卡片注册到 plugins.item 槽位' ($ui.Contains("'plugins.item'"))
+  Check '卡片走官方 configForms.whileServed（设置未就绪时不注册半成品卡片）' ($ui.Contains('configForms.whileServed('))
+  Check '卡片读写的设置行与 prefs.js 对齐（ops-prefs）' ($ui.Contains("PREFS_ENTRY = 'ops-prefs'"))
+  Check '卡片默认档与 prefs.js 对齐（level_1_weishi）' ($ui.Contains("DEFAULT_LEVEL = 'level_1_weishi'"))
+  Check '卡片用 configForms.get() 取表单控制器' ($ui.Contains('ctx.configForms.get(PREFS_ENTRY)'))
+  Check '卡片用控制器的 set(field, value) 落值（ConfigFormController 的公开写入）' ($ui.Contains('scope.set(') -and $ui.Contains("'communicationLevel'"))
+  Check '卡片同步写入首次声明确认标记（换人重看时才回退）' ($ui.Contains("'hasAcceptedFirstRunNotice'") -and $ui.Contains("'disclaimerAcceptedVersion'"))
+  Check '卡片提供「查看使用与免责声明」入口（点击就地展开声明正文）' ($ui.Contains('查看使用与免责声明'))
+  Check '卡片提供「重置首次引导」入口（换人使用时唤回首次弹窗）' ($ui.Contains('重置首次引导'))
+  Check '卡片提供「恢复默认档位」入口' ($ui.Contains('恢复默认档位'))
+  Check '卡片明示不削弱任何安全闸门' ($ui.Contains('不削弱任何'))
+  Check '卡片用 React 而不是未知的 UI 组件库' ($ui.Contains("require('react')"))
+  if (Test-Path $depthJsonPath) {
+    $depth = [IO.File]::ReadAllText($depthJsonPath, [Text.Encoding]::UTF8) | ConvertFrom-Json
+    foreach ($tier in @($depth.tiers)) {
+      Check ("设置卡含档位 {0} 的 id" -f $tier.id) ($ui.Contains(("id: '{0}'" -f $tier.id)))
+      Check ("设置卡含档位 {0} 的中文名" -f $tier.label) ($ui.Contains(("label: '{0}'" -f $tier.label)))
+      Check ("设置卡档位 {0} 的 UI 简介与 comm-depth.json 逐字一致" -f $tier.label) ($ui.Contains($tier.uiIntro))
+    }
+  }
+}
+
+if (Test-Path $patchPath) {
+  $uiPt = [IO.File]::ReadAllText($patchPath, [Text.Encoding]::UTF8)
+  Check 'patch 有 ops-preset-ui 条目（否则浏览器拿不到 bundle）' ($uiPt.Contains('- id: ops-preset-ui') -and $uiPt.Contains('name: dsh-ops-preset-ui'))
+  Check 'patch 的 ops-preset-ui 行带 resolve 守卫（副本没装时整行跳过）' ($uiPt.Contains("resolve('dsh-ops-preset-ui/package.json')"))
+  Check 'patch 已纠正「不需要额外客户端组件」的旧说法' ($uiPt.Contains('并不会按 volatile 字段自动生成表单') -and -not $uiPt.Contains('不需要额外客户端组件'))
+}
+
+$installPath = Join-Path $BundleRoot 'tools\install-preset.ps1'
+if (Test-Path $installPath) {
+  $inst = [IO.File]::ReadAllText($installPath, [Text.Encoding]::UTF8)
+  Check '安装脚本把 ui\ 复制成 profile 的 dsh-ops-preset-ui' ($inst.Contains("'dsh-ops-preset-ui'"))
+  Check '安装脚本指纹包含 ui\ 目录（改了卡片就会触发刷新）' ($inst.Contains("'OPSskill', 'tools', 'ui'"))
+}
+
+$bundleJson = [IO.File]::ReadAllText((Join-Path $BundleRoot 'package.json'), [Text.Encoding]::UTF8)
+Check 'package.json 的 files 含 ui（发布时不会漏卡片）' ($bundleJson.Contains('"ui"'))
+$readmePath = Join-Path $BundleRoot 'README.md'
+if (Test-Path $readmePath) {
+  $readme = [IO.File]::ReadAllText($readmePath, [Text.Encoding]::UTF8)
+  Check 'README 不再宣称「不需要额外客户端组件」' (-not $readme.Contains('不需要额外客户端组件'))
+  Check 'README 说明四档由 dsh-ops-preset-ui 卡片提供' ($readme.Contains('dsh-ops-preset-ui') -and $readme.Contains('plugins.item'))
+}
 # ── 9. 编码格式（.ps1 带 BOM；文本类无 BOM + LF） ───────────────────────
 function Test-HasBom([string]$path) {
   $b = [IO.File]::ReadAllBytes($path)
@@ -722,7 +799,7 @@ $hostPathHits = @()
 $hostNeedles = @(('H:' + '\DSH'), ('E:' + '\Deepseek'), ('E:' + '\DSH-Move'))
 if ($env:USERPROFILE) { $hostNeedles += $env:USERPROFILE }
 if ($env:COMPUTERNAME) { $hostNeedles += ('\\' + $env:COMPUTERNAME + '\') }
-foreach ($p in @($patchPath, $depthJsonPath, $depthDocPath, $prefsJsPath, $firstRunJsonPath, $firstRunDocPath, $redactPath, $bugSkillPath)) {
+foreach ($p in @($patchPath, $depthJsonPath, $depthDocPath, $prefsJsPath, $firstRunJsonPath, $firstRunDocPath, $redactPath, $bugSkillPath, $uiPkgPath, $uiHostPath, $uiClientPath)) {
   if (-not (Test-Path $p)) { continue }
   $t = [IO.File]::ReadAllText($p, [Text.Encoding]::UTF8)
   foreach ($bad in $hostNeedles) {

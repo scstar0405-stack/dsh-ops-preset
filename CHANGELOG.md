@@ -1,5 +1,58 @@
 # 变更记录
 
+## 0.1.1-alpha.15 — 2026-12-11
+
+**设置卡重做：「重看使用与免责声明」从「静默写一个布尔值」改成就地展开声明正文；整个卡片按 DSH 主题 token 重新排版。**
+
+- 交互根因（alpha.14 遗留）：\重看使用与免责声明\ 原来只把 \hasAcceptedFirstRunNotice\ 写回 \alse\，卡片上**没有任何地方显示这个状态**——写入其实成功了，但界面没有任何变化，看起来就是「点了没反应」。而「重看」的字面预期是**看到声明内容**，不是改一个隐藏开关。
+- 现在拆成三个明确动作：
+  - **查看使用与免责声明**：纯本地展开/收起，就地渲染标题、副标题、四条必读声明、Bug 反馈渠道与底部确认按钮；不读写任何设置，点开就能看。
+  - **重置首次引导**：写 \hasAcceptedFirstRunNotice=false\ + \disclaimerAcceptedVersion=0\，成功后卡片状态标记立刻变「首次声明：未确认（下次新会话会弹窗）」，并给一行绿色回执。
+  - **恢复默认档位**：写回「未识」。
+- 每次写入都有可见回执：成功显示「已切换为「驭术」，新会话开始生效。」，失败显示宿主拒绝的原因；写入期间按钮置灰防连点。
+- 状态条：\当前：识途\ + \首次声明：已确认（v1）/ 未确认\，声明版本落后时额外提示 \声明有更新，建议重看\。
+- 视觉：全部换成 DSH 主题 token（\--dsw-alias-label-*\ / \order-l2\ / \g-layer-2\ / \rand-primary\ / \interactive-bg-hover\ / \state-success-primary\ / \state-warn-label\ / \label-error\），跟随明暗主题，不再硬编码颜色；档位卡有 hover、当前档有选中环与「当前」角标，按钮为 ghost 样式。
+- \	ools/check-ui-bundle.mjs\ 升级为**接线级**检查：迷你渲染器展开组件树，断言四张档位单选卡与三个动作按钮存在，并真的去点——点「重置首次引导」必须写出 \hasAcceptedFirstRunNotice=false\ 与 \disclaimerAcceptedVersion=0\，点档位卡必须写出 \communicationLevel\，点「查看使用与免责声明」必须触发状态变化；同时逐条比对 \settings/first-run.json\ 的声明文案，防止内嵌副本漂移。
+- 自检：\ops-verify.ps1\ 708 项全 PASS，\erify.ps1 -Boot\ 全部通过。
+- 升级后仍需**完全退出并重启 DSH**。
+
+## 0.1.1-alpha.14 — 2026-12-11
+
+**修复：卡片注册在「插件」页里，但用户找的是「设置 → 内置插件」，那页只有一个内置分页，所以看起来仍然「没有卡片」。**
+
+- 根因：DSH rc.5 的设置页把插件视图做成 `settings.plugins.tab` 分页列表（`dsh-client-ui-settings-plugins` 注册 `settings.section#plugins`，`children: { "settings.plugins.tab": { kind: "list", scope: "root" } }`，渲染时 `renderSlot("settings.plugins.tab", {}, { only: row.id })`）。内置只有 `settings-plugin-inventory` 注册的 `all` 一页，它列的是行状态，不认 `plugins.item` 卡片——所以只注册 `plugins.item` 时，设置页里永远看不到四档。
+- 修法：`ui/lib/client.js` 同时注册两个槽位——`plugins.item#ops-preset-depth`（插件页卡片，order 40）与 `settings.plugins.tab#ops-preset`（设置页分页，order 20），都挂在 `whileServed(['ops-prefs'])` 就绪后。分页里点进去就是同一张四档卡（点选即写入、重看声明、恢复默认）。
+- 兼容：槽位渲染不保证把 `inject()` 的返回值当 props 传下来（`plugins.item` 的 summary 视图与分页面板传的都是空 props），所以模块内保留 `activeScope` 引用，`Card` 用 `props.scope ?? activeScope` 取控制器；空 props 下不再抛错。
+- `tools/check-ui-bundle.mjs`：断言从「只认 `plugins.item`」改成「两个槽位都在、id 与标题正确、`inject()` 都交出同一个控制器、`captures.length === 2`、分页组件在空 props 下不抛错」。
+- `README.md`：入口说明改为「设置 → 内置插件 → 沟通深度分页」，并注明同一张卡也挂在插件页的 `plugins.item` 上。
+- 自检：`ops-verify.ps1` 707 项全 PASS，`verify.ps1 -Boot` 全通过（含新的 bundle 契约检查）。
+- 升级后仍需**完全退出并重启 DSH**（客户端 bundle 由宿主进程按启动时的文件内容分发，刷新页面不够）。
+
+## 0.1.1-alpha.13 — 2026-12-11
+
+**修复：插件设置页里根本没有四档选项（`ops-prefs` 有值但没人渲染）。**
+
+- 根因：之前假设「宿主会按 `Config` 的 volatile 字段自动生成表单」，实测不成立。DSH 的插件设置页没有任何通用表单渲染器——`dsh-client-ui-settings-plugin-inventory`（插件卡片树）与 `dsh-client-ui-plugin-manager` 都不读 `configForms`/`settings.describe()`，`describe()` 里的 `autoGenerate` 标志只存在于服务端与类型层，**没有任何客户端 UI 消费它**。所有能改配置的插件（agent-loop、web-search、subagent…）都是自带 `dsh.client` bundle、把卡片注册到 `plugins.item` 槽位。所以 `ops-prefs` 活得好好的，只是页面上没有画出来的组件。
+- 新增独立客户端包 `dsh-ops-preset-ui`（`ui/`）：`ui/lib/client.js` 是浏览器 bundle（`window.__ModuleLoader__.load`），`exports.inject = ['slots', 'configForms']`，按官方契约取控制器并用 `ConfigFormController` 的公开写入落值——`ctx.configForms.get('ops-prefs')` 拿控制器、`ctx.configForms.whileServed(['ops-prefs'], …)` 等设置真就绪再注册卡片、`scope.set(field, value)`（内部就是 `mutate([{op:'set'}])`）写四条 volatile 字段；配 `plugins.item` 槽位、`label: () => '沟通深度（运维模式预设）'`、`inject: () => ({ scope })`，卡片四档一键切换（当前档/默认推荐标记）、「重看使用与免责声明」、「恢复默认档位」，并明示只影响表达深度与澄清方式、不削弱任何安全闸门。四档文案与 `settings/comm-depth.json` 逐字同源（自检逐条比对 id / 中文名 / UI 简介）。
+- `ui/lib/index.js`：宿主侧空壳插件（`apply()` 什么都不做），唯一作用是让 Loader 里有这一条条目——客户端模块只从 Loader 条目发现，扫到 `dsh.client` 才会把 `exports['./client']` 发到浏览器。
+- 为什么单独成包：`dsh-ops-preset` 的 `package.json` 必须保持**无 `exports` 字段**（bundle 契约 + 自检断言），而客户端 bundle 的发现依赖 `exports['./client']`，两者不能共存；于是 UI 独立成包，宿主侧不引用它的代码。
+- `cordis.patch.yml`：新增 `insert: - id: ops-preset-ui` / `name: dsh-ops-preset-ui`，带 `createRequire(baseUrl).resolve('dsh-ops-preset-ui/package.json')` 的 `disabled` 守卫（副本没装时整行跳过，不让一张设置卡阻塞启动）；`ops-prefs` 上方那段「会自动生成表单」的注释同步纠正。
+- `tools/install-preset.ps1`：指纹目录加 `ui`（改卡片就触发刷新）；新增 1.6 步把 `ui\` 覆盖复制成 profile 的 `node_modules\dsh-ops-preset-ui`（pnpm `--force` 重铺会把它当多余目录清掉，所以放在刷新之后）。
+- `tools/check-ui-bundle.mjs`（新增）：在 Node 里用最小假宿主执行 `ui/lib/client.js`，验证模块 id、`apply`/`inject`、`plugins.item` 注册、`inject()` 交出的控制器、`summary` 文案；`tools/verify.ps1` 第 2 步会调用它，契约错了先在这里炸，而不是等浏览器白屏。`tools/verify.ps1` 第 4 步的冷启动也会把 `ui\` 复制成临时 profile 的 `dsh-ops-preset-ui`，让那一行真正激活。
+- `tools/ops-verify.ps1`：新增**第 8.7 分区「插件设置卡」**（35 项）——三个文件在位、`exports['./client']`、`dsh.client.platform`、`__ModuleLoader__.load`、`plugins.item`、`whileServed`、`configForms.get(PREFS_ENTRY)`、`scope.set('communicationLevel', …)`、首次声明四字段同步写入、prefs 行 id 与默认档对齐、四档 id/中文名/UI 简介与 `comm-depth.json` 逐字一致、「不削弱任何安全闸门」、patch 条目与守卫、安装脚本复制与指纹、`package.json` 的 `files` 含 `ui`、README 不再宣称「不需要额外客户端组件」。663 → **707** 项。
+- `package.json` / `ui/package.json`：版本 `0.1.1-alpha.13`；根包仍 `private`、仍**无 `exports` 字段**。
+- `README.md`：设置章节改成「卡片是唯一入口」并写明实测结论；目录表补 `ui/`，patch 行说明改成两条 `insert`。
+- 未改动红线：`L0`–`L4` 定级、三道闸门、只读优先原文未动；卡片只读写沟通深度与首次声明标记，不碰任何命令执行路径；未触碰宿主核心源码、侧边栏胶囊仓库与本机备份目录。
+
+## 0.1.1-alpha.12 — 2026-12-11
+
+**修复：插件页把 `ops-prefs` 显示为「子插件异常」。**
+
+- 根因：`lib/prefs.js` 在 `apply()` 里访问 `ctx.tools` 却没声明 `inject`。本版 cordis 对未注入的服务抛 `cannot get property "tools" without inject`，整行 fiber 变 failed，插件页就把这条设置行标成异常。
+- 修法：`export const inject = ['tools']`。`configEditor` 不写进 inject —— 本版 cordis 的 inject 只有「必需」语义（对象形式会被当成服务名），写进去会让没装配置编辑器的 profile 卡在 pending，因此继续用 `ctx.get('configEditor')` 免注入读取。
+- 补上漏检：`tools/verify.ps1 -Boot` 过去只叠加 `--patch`、profile 里没有 bundle 副本，设置行的 `disabled` 守卫直接把它跳过，冷启动等于没测到 `prefs.js`；现在先把 bundle 铺进临时 profile 再起服务，stderr 必须为空。
+- `tools/ops-verify.ps1` 新增三条检查：inject 必须是数组且含 `tools`、不得出现 `required/optional` 对象形式、除 `ctx.tools`/`ctx.get` 外不得访问其它受保护服务。自检 666 项全部通过。
+
 ## 0.1.1-alpha.11 — 2026-12-11
 
 **只读诊断与脱敏 Bug 反馈（阶段三）。** 新增 `ops-bug-triage` 技能与配套脱敏器：用户说「插件报错了 / 运维模式用不了 / 排查并导出 Bug 反馈」时，先做一次 **L0 严格只读**环境快照，再按 A–J 分流把「本机环境问题」与「预设自身 Bug」分开——本机问题只给当前档位下的修复指引、不导出报告，确属预设缺陷才生成一份自动脱敏、可直接粘贴发邮件的标准化报告。技能自己从不执行修复。本轮只动 `<repo>` 内文件，未 push、未发 Release。

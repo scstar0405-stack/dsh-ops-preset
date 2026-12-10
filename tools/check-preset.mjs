@@ -18,6 +18,17 @@ try {
 }
 
 const text = readFileSync(patchFile, 'utf8')
+// bundle 的附属包（ui/ 里的独立客户端包，例如 dsh-ops-preset-ui）：它不进 payload 树，
+// 由安装脚本复制到 profile 的 node_modules，所以按 bundle 里的 ui/package.json 校验。
+const siblingPackages = {}
+for (const sub of ['ui']) {
+  try {
+    const pkg = JSON.parse(readFileSync(join(bundleRoot, sub, 'package.json'), 'utf8'))
+    if (typeof pkg.name === 'string' && pkg.name.length > 0) siblingPackages[pkg.name] = join(bundleRoot, sub)
+  } catch {
+    // 老版本 bundle 没有 ui/，忽略
+  }
+}
 // 只收「像包名/模块说明符」的值：配置里的展示名（例如 preset 的 name: 运维模式）不是插件名，
 // 不能被当成要解析的目标。
 const packageSpec = /^\s*-?\s*name:\s*'?((?:@[a-z0-9-]+\/)?[a-z0-9][a-z0-9._-]*(?:\/[A-Za-z0-9._-]+)*)'?\s*$/gim
@@ -32,6 +43,15 @@ for (const name of unique) {
     if (!existsSync(join(bundleRoot, relative))) missing.push(`${name} :: bundle 内缺少文件 ${relative}`)
     continue
   }
+  let sibling = false
+  for (const [siblingName, siblingDir] of Object.entries(siblingPackages)) {
+    if (name !== siblingName && !name.startsWith(`${siblingName}/`)) continue
+    sibling = true
+    const relative = name === siblingName ? 'package.json' : name.slice(siblingName.length + 1)
+    if (!existsSync(join(siblingDir, relative))) missing.push(`${name} :: ui/ 内缺少文件 ${relative}`)
+    break
+  }
+  if (sibling) continue
   try {
     require_.resolve(`${name}/package.json`)
   } catch (error) {

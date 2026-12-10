@@ -333,8 +333,10 @@
 
 # ── 插件设置行（阶段二：沟通深度档位 + 首次引导标记）─────────────────────────
 # 这一行由本 bundle 自己的模块提供（`dsh-ops-preset/lib/prefs.js`），不是第三方包：
-# 装进 profile 后由安装出来的 dsh-ops-preset 包提供，profile 的「插件设置」页会按 Config
-# 的 volatile 字段自动生成表单（改档位、重置首次引导都在那里，不需要额外客户端组件）。
+# 装进 profile 后由安装出来的 dsh-ops-preset 包提供，它只负责「存」——四档的值、首次声明
+# 标记都在这行的 Config 里，通过 configForms 读写。宿主并不会按 volatile 字段自动生成表单
+# （settings 页的配置表单都由各插件自己的 client bundle 注册到 plugins.item 槽位），
+# 真正把「沟通深度」画到插件设置页的是下面 ops-preset-ui 那一行。
 # disabled 守卫：宿主 profile 里还没有这个文件（老版本安装副本、或安装后未刷新）时整行
 # 跳过——宁可设置页少一项，也不让一行设置把整个会话的启动搞挂。重新安装后自动生效。
 - insert:
@@ -347,3 +349,15 @@
         acceptedLevelLabel: ''
         acceptedAt: ''
       disabled: !!js (() => { try { const m = process.getBuiltinModule('node:module'); const f = process.getBuiltinModule('node:fs'); return !f.existsSync(m.createRequire(baseUrl).resolve('dsh-ops-preset/lib/prefs.js')) } catch (error) { return true } })()
+
+# ── 插件设置卡（沟通深度四档）：独立的客户端包 ──────────────────────────────
+# 卡片的宿主侧（ui/lib/index.js）是空壳，唯一作用是让 Loader 里有这条条目：dsh 的客户端
+# 模块只从 Loader 条目里发现，扫到 `dsh.client` 才会把 exports["./client"] 指向的 bundle
+# 发到浏览器。卡片本身（ui/lib/client.js）通过 configForms 读写上面 ops-prefs 那一行。
+# 之所以不复用 dsh-ops-preset 的 package.json：那上面必须保持无 exports 字段（bundle 契约），
+# 而客户端 bundle 的发现依赖 exports["./client"]，两者不能共存，所以单独一个包。
+# disabled 守卫：副本没装到这个 profile 时整行跳过，不让一张设置卡阻塞启动。
+- insert:
+    - id: ops-preset-ui
+      name: dsh-ops-preset-ui
+      disabled: !!js (() => { try { const m = process.getBuiltinModule('node:module'); const f = process.getBuiltinModule('node:fs'); return !f.existsSync(m.createRequire(baseUrl).resolve('dsh-ops-preset-ui/package.json')) } catch (error) { return true } })()

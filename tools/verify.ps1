@@ -95,6 +95,15 @@ if (Test-Path $redact) {
 } else {
   Fail 'tools/redact-diag.ps1 缺失，Bug 反馈导出无脱敏出口'
 }
+# 设置卡的浏览器 bundle 在假宿主里跑一遍：模块 id、apply/inject、plugins.item 注册、
+# inject() 交出的 configForms 控制器、summary 文案。真实渲染测不到，但契约错了会先在这里炸。
+$uiCheck = Join-Path $root 'tools\check-ui-bundle.mjs'
+if (Test-Path $uiCheck) {
+  $null = & $Node $uiCheck $root 2>&1
+  if ($LASTEXITCODE -eq 0) { Pass '设置卡 bundle 装载契约通过（plugins.item / configForms / summary）' } else { Fail '设置卡 bundle 装载契约失败（见上）' }
+} else {
+  Fail 'tools/check-ui-bundle.mjs 缺失，设置卡契约没有守卫'
+}
 Step '3/4 组合层（--patch 叠加后 dump-config 必须出现 preset-ops 与 ops-prefs）'
 $scratch = Join-Path $env:TEMP ('dsh-ops-preset-verify-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory -Force -Path $scratch | Out-Null
@@ -121,6 +130,44 @@ if ($LASTEXITCODE -ne 0) {
 
 if ($Boot) {
   Step '4/4 冷启动（能起服务、stderr 为空说明所有行都激活成功）'
+  # 只带 --patch 而 profile 里没有 bundle 副本时，设置行的 disabled 守卫会把 ops-prefs 跳过，
+  # 冷启动就等于没测到 lib/prefs.js（这正是 inject 缺失这类错误能漏过去的原因）。
+  # 先把 bundle 文件铺进临时 profile，让设置行和 OPSskill 目录都真实生效。
+  $stageProfile = Join-Path $scratch 'profiles\web'
+  $stageTarget = Join-Path $stageProfile 'node_modules\dsh-ops-preset'
+  if (-not (Test-Path $stageProfile)) {
+    Fail "临时 profile 目录不存在（$stageProfile），冷启动无法加载 bundle 副本"
+  } else {
+    New-Item -ItemType Directory -Force -Path $stageTarget | Out-Null
+    foreach ($item in @('package.json', 'cordis.patch.yml', 'README.md', 'CHANGELOG.md', 'lib', 'ui', 'settings', 'OPSskill', 'tools', 'docs')) {
+      $source = Join-Path $root $item
+      if (Test-Path $source) { Copy-Item $source -Destination $stageTarget -Recurse -Force }
+    }
+    if (Test-Path (Join-Path $stageTarget 'lib\prefs.js')) {
+      Pass 'bundle 副本已铺进临时 profile：冷启动会真正加载 ops-prefs'
+    } else {
+      Fail "bundle 副本没铺好（$stageTarget 里没有 lib\prefs.js）"
+    }
+    # 插件设置卡是独立包（dsh-ops-preset-ui），要单独铺一份，否则 ops-preset-ui 那行的
+    # resolve 守卫会跳过它，冷启动就测不到这张卡。
+    $uiStage = Join-Path $stageProfile 'node_modules\dsh-ops-preset-ui'
+    $uiSource = Join-Path $root 'ui'
+    if (Test-Path (Join-Path $uiSource 'package.json')) {
+      Remove-Item $uiStage -Recurse -Force -ErrorAction SilentlyContinue
+      New-Item -ItemType Directory -Force -Path $uiStage | Out-Null
+      foreach ($item in @('package.json', 'lib')) {
+        $source = Join-Path $uiSource $item
+        if (Test-Path $source) { Copy-Item $source -Destination (Join-Path $uiStage $item) -Recurse -Force }
+      }
+      if (Test-Path (Join-Path $uiStage 'lib\client.js')) {
+        Pass '设置卡副本已铺进临时 profile：冷启动会真正加载 ops-preset-ui'
+      } else {
+        Fail "设置卡副本没铺好（$uiStage 里没有 lib\client.js）"
+      }
+    } else {
+      Fail "源里没有 ui\package.json，无法冷启动设置卡"
+    }
+  }
   $out = Join-Path $scratch 'boot.log'
   $err = Join-Path $scratch 'boot.err'
   $proc = Start-Process -FilePath $Node -PassThru -WindowStyle Hidden `
