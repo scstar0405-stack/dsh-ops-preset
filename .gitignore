@@ -1,0 +1,15 @@
+# 依赖与缓存
+node_modules/
+.pnpm-store/
+pnpm-lock.yaml
+
+# 自检与安装产生的临时 DSH_HOME（tools\verify.ps1 / install-preset.ps1 的产物）
+.verify-home/
+.dsh/
+*.log
+
+# 编辑器与系统噪音
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini

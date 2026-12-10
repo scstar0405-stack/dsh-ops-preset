@@ -1,0 +1,25 @@
+{
+  "name": "@dsh-ops/preset",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "运维模式（Ops Mode）：面向 Windows / Linux 主机、服务与网络的现场排障与变更执行预设。纯声明式 bundle，可装入任意 DSH profile（原生 dsh 与 dsh-move 便携版通用）。",
+  "keywords": [
+    "dsh-bundle",
+    "dsh-agent-preset",
+    "ops"
+  ],
+  "files": [
+    "cordis.patch.yml",
+    "skills",
+    "README.md"
+  ],
+  "scripts": {
+    "check": "node tools/check-preset.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

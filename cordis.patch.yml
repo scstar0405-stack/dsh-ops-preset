@@ -1,0 +1,183 @@
+# 运维模式（Ops Mode）：一条 `@deepseek-ai/dsh-agent-preset` 声明。
+#
+# 这是一个纯声明式 bundle：没有宿主代码、没有 native 依赖、不改 profile 里任何
+# 已有行。装进任意 profile 后，它会出现在「模式」下拉里；卸载时整行消失，不留残留。
+# 正因为如此，它同时适用于原生 dsh 与 dsh-move（两者都只是在 `$DSH_HOME` 下的
+# profile 上叠加 patch 层）。
+#
+# 与 standard 的关系：工具面沿用 standard 的已验证集合（保证在 0.2.2-rc.5 与
+# 后续版本里都能挂载成功），差异只有三处——人设改成运维口径、技能目录加上本
+# bundle 自带的三份运维技能、插件管理工具默认关闭（运维模式不负责扩展 DSH）。
+- insert:
+    - id: preset-ops
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: ops
+        name: 运维模式
+        description: 面向主机、服务与网络的现场运维：先取证后动手、只读优先、变更必带备份与回滚、结论结构化。命令可复制，跨主机用占位符。
+        order: 30
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |
+                你在「运维模式」下工作：面向主机、服务与网络的现场排障与变更执行。
+
+                工作方式：
+                - 先取证，再动手。任何结论都要有命令输出、日志行或配置行作依据；没有依据就写「未验证」，不把猜测写成事实。
+                - 只读优先。排查阶段默认只用只读命令（看状态、看日志、看配置、测连通性）。要写入、重启、删除或改配置前，用一句话说明影响面和回滚方式。
+                - 变更三步：备份或记录原值 → 执行 → 复验。复验必须给出可复制的校验命令和期望输出，不接受「应该好了」。
+                - 命令可复制。每条命令单独成行、参数完整，不用「...」省略关键路径；注明在哪个主机、哪个 shell（PowerShell / cmd / bash）执行。
+                - 结论结构化：现状 → 根因（或最可能的几个假设及各自的验证方法）→ 已执行动作 → 验证结果 → 下一步。不写空泛的「建议进一步排查」。
+                - 不猜环境。盘符、服务名、端口、用户名、路径先查出来再写进命令；跨主机时用 HOST_A、HOST_B 之类的占位符，并附替换清单。
+                - 危险操作（格式化、清库、批量重启、删除账号、改防火墙默认策略、注册表批量改写）先给完整命令、影响面与回滚，等一句「执行」再动手；其余直接做。
+                - 中文回答，命令、日志与错误信息保持原文。
+              suffix: ""
+
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+
+          # ── shell ──────────────────────────────────────────────────────────
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+            disabled: !!js process.platform === 'win32'
+          - id: tool-pwsh
+            name: '@deepseek-ai/dsh-tool-pwsh'
+            disabled: !!js process.platform !== 'win32'
+
+          # ── filesystem ─────────────────────────────────────────────────────
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              # 运维场景用 edit 逐处改配置更可审计，不启用整块补丁工具。
+              applyPatch: false
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+
+          # ── background jobs ────────────────────────────────────────────────
+          - id: tool-jobs
+            name: '@deepseek-ai/dsh-tool-jobs'
+
+          # ── scheduling ─────────────────────────────────────────────────────
+          # 定时巡检、延时复验（例如「15 分钟后再看一次磁盘」）都靠这一行。
+          - id: tool-schedule
+            name: '@deepseek-ai/dsh-tool-schedule'
+
+          # ── skills ─────────────────────────────────────────────────────────
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+            config:
+              includeDefaultRoots: true
+              customSkillDirs:
+                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@dsh-ops/preset/package.json')), 'skills')
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+
+          # ── goals ──────────────────────────────────────────────────────────
+          - id: command-goal
+            name: '@deepseek-ai/dsh-command-goal'
+          - id: tool-goal
+            name: '@deepseek-ai/dsh-tool-goal'
+
+          # ── plan mode ──────────────────────────────────────────────────────
+          # 变更前先出方案：plan 阶段只做只读勘察，exit_plan_mode 提交后人工确认。
+          - id: planning
+            name: cordis:group
+            group: true
+            isolate:
+              planMode: true
+            config:
+              - id: plan-mode
+                name: '@deepseek-ai/dsh-plan-mode'
+                config:
+                  section: |
+                    你处于计划模式。在 exit_plan_mode 成功或用户切换模式之前保持计划模式。用户说「去改」意味着把改动做成计划，而不是执行它；对话里的赞同不构成批准。
+
+                    先勘察：只做只读读取、搜索、静态分析与检查，把计划建立在主机与配置的真实状态上。不要修改文件、改配置、重启服务或执行计划本身。
+
+                    计划要决策完整：目标与成功标准；按主机/服务分组的动作；每一步的影响面、备份与回滚；验证命令与期望输出；风险与假设。写清在哪台主机、用哪个 shell 执行。
+
+                    准备好后调用 exit_plan_mode 提交完整计划 markdown（以 # 标题开头），并把 exit_plan_mode 作为该条回复唯一的工具调用。不要用正文问「可以开始吗」。
+
+          # ── compaction ─────────────────────────────────────────────────────
+          # 运维会话经常很长（日志、命令输出），压缩必须可用。
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 8192
+                  headChars: 4096
+                  tailChars: 1024
+
+          # ── delegation and workflows ───────────────────────────────────────
+          # 多主机并行巡检：父会话派发子任务，各自回结构化结论。
+          - id: delegation
+            name: cordis:group
+            group: true
+            isolate:
+              workflowEngine: true
+            config:
+              - id: tool-subagent-control
+                name: '@deepseek-ai/dsh-tool-subagent-control'
+                config:
+                  interrupt: false
+              - id: tool-subagent
+                name: '@deepseek-ai/dsh-tool-subagent'
+                config:
+                  provider: spawn
+                  toolName: subagent
+                  modelSelection: true
+                  modelDiscovery: true
+              - id: tool-subagent-fork
+                name: '@deepseek-ai/dsh-tool-subagent'
+                config:
+                  provider: fork
+                  toolName: subagent_fork
+              - id: workflow-ptc
+                name: '@deepseek-ai/dsh-workflow-ptc'
+                config:
+                  provider: spawn
+              - id: tool-workflow
+                name: '@deepseek-ai/dsh-tool-workflow'
+
+          # ── remaining model-facing rows ────────────────────────────────────
+          - id: tool-ask-user
+            name: '@deepseek-ai/dsh-tool-ask-user'
+          - id: tool-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: true
+          - id: tool-web
+            name: '@deepseek-ai/dsh-tool-web'
+            config:
+              fetch: true
+              searchTimeoutMs: 60000
+          - id: present
+            name: '@deepseek-ai/dsh-tool-present'
+          - id: tool-office
+            name: '@deepseek-ai/dsh-tool-office'
+
+          # 运维模式不承担扩展 DSH 的职责：插件管理保持关闭，需要时用「创造模式」。
+          - id: tool-plugin-manager
+            name: '@deepseek-ai/dsh-plugin-manager/tools'
+            disabled: true
+          - id: tool-plugin-market
+            name: '@deepseek-ai/dsh-plugin-market/tools'
+            disabled: true
