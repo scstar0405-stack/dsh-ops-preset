@@ -1,10 +1,78 @@
-# dsh-ops —— DSH 的「运维模式」预设
+# dsh-ops-preset —— DSH 的「运维模式」预设
 
 给 [DSH](https://github.com/deepseek-ai/deepseek-harness) 加一个面向现场运维的 agent 模式：**先取证后动手、只读优先、变更必带备份与回滚、结论结构化**。
 
-- **纯声明式**：一个 `cordis.patch.yml` + 三份技能文档，没有宿主代码、没有 native 依赖、不写注册表。
+- **纯声明式**：一个 `cordis.patch.yml` + 五份技能文档，没有宿主代码、没有 native 依赖、不写注册表。
 - **不改他人**：只 `insert` 一行 `@deepseek-ai/dsh-agent-preset`，不动 profile 里任何已有行，卸载即消失。
 - **两边通用**：同一份目录既能装进原生 dsh 的 profile，也能装进 `dsh-move` 便携版的 `.dsh` —— 因为「模式」本身就是 profile 层的一行配置。
+
+## 版本号规范
+
+当前版本：**`0.1.1-alpha.8`**。规则只有两条，历史 `0.1.0-alpha.1`–`0.1.0-alpha.9` 条目与 `0.1.0-rc.1`/`rc.2` 属旧体系（CHANGELOG 里原文保留）：
+
+- **迭代期**：`<X.Y.Z>-alpha.<N>`，`N` 从 1 开始，每改动一次只递增 1（`0.1.1-alpha.1` → `0.1.1-alpha.2`…）。点号是分隔符，`alpha1` / `alpha-1` / `alpha.01` 不接受。
+- **转正**：在同一 `<X.Y.Z>` 上确认正式版时去掉后缀，直接写 `<X.Y.Z>`（例如 `0.1.1`）。
+- 不再使用 `rc` / `beta` 通道。
+
+约束：`package.json` 的 `version` 必须匹配 `^\d+\.\d+\.\d+(?:-alpha\.[1-9]\d*)?$`，且与 `CHANGELOG.md` 顶部条目一致；`tools/ops-verify.ps1` 断言版本格式（含 `0.1.1-alpha1`、`0.1.1-rc.1`、`0.1.1-alpha.01` 等反例必须被拒，`0.1.1-alpha.1`、`0.1.1` 必须被接受）、CHANGELOG 顶部一致性，以及本小节的规则原文存在。
+
+## 技能菜单展示（`<功能简称>.skill` + 多语言 + 平台路由）
+
+运维模式的人设里给技能菜单定了统一渲染口径：第一列标题固定 `Skill`，内容用 `<功能简称>.skill`，用途列末尾用括号标真实 slug，点编号、说展示名、说真实 slug、说自然语言意图都落到同一份技能。
+
+技能按平台分三组：`common`（跨平台 2 份）、`win`（Windows 9 份）、`linux`（Linux 2 份），共 13 份。菜单默认**按当前 OS 自动过滤**：Windows 只出 `common + win`（11 份），Linux 只出 `common + linux`（4 份）。判定靠工具面（`tool-bash` 可用而 `tool-pwsh` 被禁用 ⇒ Linux；反之 ⇒ Windows），判不出一句就问，不许猜。跨平台审阅时用口令手动呼出：`linuxskill`（Linux 视图）、`winskill`（Windows 视图）、`allskill` / `全部技能`（13 份全出，带平台标记）。
+
+中文（Windows 视图）：
+
+| # | Skill | 用途 / Purpose | 授权级别 / Access |
+|---|---|---|---|
+| 1 | `Windows排障.skill` | 常规只读取证主清单，14 维（`ops-win-host-triage`） | L0 只读免授权 |
+| 2 | `Win快检.skill` | 5 组 L0 探针 / 30 秒体检（`ops-win-quick-triage`） | L0 只读免授权 |
+| 3 | `蓝屏定因.skill` | 模拟器 VMM 蓝屏收敛（`ops-emulator-vmm-bsod`） | L0 取证 / L2 驱动改动 |
+| 4 | `系统盘清理.skill` | 单系统盘占用扫描 + S0–S3 分级清理（`ops-win-sysdisk-clean`） | L0 扫描 / 清理按级走闸门 |
+| 5 | `全盘清理.skill` | 多盘/全盘空间画像 + 跨盘清理规划（`ops-win-fulldisk-clean`，主技能附属） | L0 全盘画像 / 逐盘 S0–S3 |
+| 6 | `网络急救.skill` | 网页打不开/网速慢/代理残留/DNS/Hosts（`ops-win-net-rescue`） | L0 只读诊断 / 修复走闸门 |
+| 7 | `卡顿揪凶.skill` | 卡顿/风扇/开机慢/进程能不能关（`ops-win-perf-triage`） | L0 只读诊断 / 处置走闸门 |
+| 8 | `流氓清道夫.skill` | 弹窗广告/捆绑推广/卸载残留/主页与快捷方式劫持，线索三档不给定罪（`ops-win-adware-audit`） | L0 只读侦察 / 处置走闸门 |
+| 9 | `新机验机.skill` | 新机与二手验机：硬件画像/SMART/电池/激活/BitLocker 密钥（`ops-win-newpc-check`） | L0 只读核验 / 调整走闸门 |
+| 10 | `变更护栏.skill` | 变更单、备份回滚、复验，含 Linux 回滚模板（`ops-change-safety`） | L1–L4 按级门禁 |
+| 11 | `事件报告.skill` | 七段报告骨架 + 归档（`ops-incident-report`） | L0 只读免授权 |
+
+中文（Linux 视图）：
+
+| # | Skill | 用途 / Purpose | 授权级别 / Access |
+|---|---|---|---|
+| 1 | `Linux排障.skill` | 常规只读取证主清单，14 维（`ops-linux-host-triage`） | L0 只读免授权 |
+| 2 | `Linux快检.skill` | 5 组 L0 探针 / 30 秒体检（`ops-linux-quick-triage`） | L0 只读免授权 |
+| 3 | `变更护栏.skill` | 变更单、备份回滚、复验，含 systemd/apt/dnf/nft 模板（`ops-change-safety`） | L1–L4 按级门禁 |
+| 4 | `事件报告.skill` | 七段报告骨架 + 归档（`ops-incident-report`） | L0 只读免授权 |
+
+英文（Windows view）：
+
+| # | Skill | 用途 / Purpose | 授权级别 / Access |
+|---|---|---|---|
+| 1 | `WinTriage.skill` | Baseline 14-dimension read-only triage（`ops-win-host-triage`） | L0 read-only |
+| 2 | `WinQuickTriage.skill` | 5 L0 probes / 30-second check（`ops-win-quick-triage`） | L0 read-only |
+| 3 | `BsodTrace.skill` | Emulator VMM BSOD narrowing（`ops-emulator-vmm-bsod`） | L0 evidence / L2 driver change |
+| 4 | `SysDiskClean.skill` | Single system-disk scan + S0–S3 cleanup（`ops-win-sysdisk-clean`） | L0 scan / gated cleanup |
+| 5 | `FullDiskClean.skill` | Multi-volume space profile + cross-disk cleanup plan（`ops-win-fulldisk-clean`, adjunct） | L0 profile / per-disk S0–S3 |
+| 6 | `NetRescue.skill` | No-internet / slow / proxy residue / DNS / hosts（`ops-win-net-rescue`） | L0 read-only / fixes gated |
+| 7 | `PerfTriage.skill` | Lag, fan noise, slow boot, killable processes（`ops-win-perf-triage`） | L0 read-only / actions gated |
+| 8 | `AdwareAudit.skill` | Pop-ups, bundleware, leftovers, hijacked homepage/shortcuts - three-tier leads, no verdicts (`ops-win-adware-audit`) | L0 read-only audit / gated removal |
+| 9 | `NewPcCheck.skill` | New/used PC check: hardware profile, SMART, battery, activation, BitLocker recovery key (`ops-win-newpc-check`) | L0 read-only / gated changes |
+| 10 | `ChangeGuard.skill` | Change plans, backups, rollback（`ops-change-safety`） | L1–L4 gated |
+| 11 | `IncidentReport.skill` | Seven-section report + archive（`ops-incident-report`） | L0 read-only |
+
+英文（Linux view）：
+
+| # | Skill | 用途 / Purpose | 授权级别 / Access |
+|---|---|---|---|
+| 1 | `LinuxTriage.skill` | Baseline 14-dimension read-only triage（`ops-linux-host-triage`） | L0 read-only |
+| 2 | `LinuxQuickTriage.skill` | 5 L0 probes / 30-second check（`ops-linux-quick-triage`） | L0 read-only |
+| 3 | `ChangeGuard.skill` | Change plans, backups, rollback（`ops-change-safety`） | L1–L4 gated |
+| 4 | `IncidentReport.skill` | Seven-section report + archive（`ops-incident-report`） | L0 read-only |
+
+语言判定顺序（人设原文）：系统/指令层指定语言 → 本轮用户消息语言 → 本会话用户最近一次主动说出的自然语言 → 简体中文。`Skill` 列名与 `.skill` 后缀是格式锚点，任何语言下都不翻译；只翻译功能简称、用途与授权级别。宿主 UI 的 `locale.preference` 只作用于界面文案、不进模型上下文，因此不作为判断依据。
 
 ## 目录
 
@@ -12,12 +80,29 @@
 |---|---|
 | `package.json` | 包声明 + `dsh.bundle.patch` 指向下面的 patch |
 | `cordis.patch.yml` | 唯一一条 `insert`：`preset-ops`（`id: ops`、`name: 运维模式`、`order: 30`）+ 人设 + 工具面 |
-| `skills/ops-host-triage` | 只读取证清单：系统基线、服务进程、端口连接、磁盘日志、计划任务自启、网络/DNS/代理/时间、防火墙 |
-| `skills/ops-change-safety` | 变更单模板、备份与回滚命令、四步复验、七条陷阱 |
-| `skills/ops-incident-report` | 七段运维报告骨架 |
+| `OPSskill/` | **运维模式的私有技能根**：`skill-filesystem` 挂 `common`/`win`/`linux` 三个子目录（它只扫直接子目录、不递归），预设自带私有 `skills` 注册表，所以运维会话的技能菜单里不会出现宿主自带/用户级/项目级的技能 |
+| `OPSskill/common/` | 跨平台技能：`ops-change-safety`、`ops-incident-report` |
+| `OPSskill/win/` | Windows 技能（9 份）：`ops-win-host-triage`、`ops-win-quick-triage`、`ops-emulator-vmm-bsod`、`ops-win-sysdisk-clean`、`ops-win-fulldisk-clean`、`ops-win-net-rescue`、`ops-win-perf-triage`、`ops-win-adware-audit`、`ops-win-newpc-check` |
+| `OPSskill/linux/` | Linux 技能（2 份）：`ops-linux-host-triage`、`ops-linux-quick-triage` |
+| `OPSskill/common/ops-change-safety` | 变更单模板、备份与回滚命令、四步复验、七条陷阱；回滚模板覆盖 Windows（服务/驱动/防火墙）与 Linux（systemd drop-in、apt 版本回装、dnf history、nft/iptables/firewalld 快照） |
+| `OPSskill/common/ops-incident-report` | 七段运维报告骨架 |
+| `OPSskill/win/ops-win-host-triage` | Windows 14 维只读取证：系统基线、服务进程、端口连接、磁盘日志、计划任务自启、网络/DNS/代理/时间、防火墙、补丁、账号审计、崩溃与 WinDbg；含「每日只读取证定时任务（L0）」调度模板与归档 |
+| `OPSskill/win/ops-win-quick-triage` | **Windows 精简快速巡检**（`quick triage`）：5 组 L0 只读探针，落盘 `host_info-WIN-QUICK-<DATE>.md`；按需加载，不随会话预读正文 |
+| `OPSskill/win/ops-win-net-rescue` | **上网急救**（`网络急救.skill`）：四方向结论卡（本地没连上 / DNS 抽风 / 代理残留 / 目标侧）+ 五步 L0 链（网卡与 IP·DNS、网关→纯 IP→域名三层、系统代理与 WinHTTP、hosts 条目核查、关键服务与时钟）+ L1–L3 修复定级 + 八条误判 |
+| `OPSskill/win/ops-win-perf-triage` | **卡顿揪凶**（`卡顿揪凶.skill`）：五类瓶颈结论卡 + 有界采样（`MaxSamples` / `Top 15`）+ Top 进程三榜 + 进程人话翻译（能否结束与理由）+ 自启三分类 + 开机耗时 + 处置 L1–L3 + 八条误判 |
+| `OPSskill/win/ops-win-adware-audit` | **流氓清道夫**（`流氓清道夫.skill`）：近期安装与静默痕迹（时间窗 30–60 天、每类 40–60 条封顶）+ 自启/计划任务/服务与 `Get-AuthenticodeSignature` 验签 + 快捷方式与浏览器入口只读解析；线索分 🟢/🟡/🔴 三档不给定罪，处置按 L1–L4 走三道闸门 |
+| `OPSskill/win/ops-win-newpc-check` | **新机验机**（`新机验机.skill`）：整机/主板/BIOS/CPU/内存条/显卡画像 + 卷与物理盘健康（`Get-StorageReliabilityCounter` 通电时长）+ 电池报告（设计/满充/循环）+ 激活与 Secure Boot/Defender + BitLocker 保护器与「恢复密钥丢了就锁死」提醒；读不到一律记盲区，调整属 L2–L4 |
+| `OPSskill/win/ops-win-fulldisk-clean` | **全盘空间画像与跨盘清理**（`全盘清理.skill`，`系统盘清理.skill` 的附属）：按固定盘逐卷容量/目录/大文件/时间分布 + 数据价值类别标注；沿用 S0–S3 与 S3 锁死，非系统盘的仓库/镜像/媒体/数据库/归档/备份/云同步默认不进候选，跨盘逐盘授权 |
+| `OPSskill/win/ops-win-sysdisk-clean` | **单系统盘扫描与清理**（`系统盘清理.skill`）：L0 只读扫描（深度/数量/超时三上限、跳过重解析点、权限缺失只记盲区）+ S0–S3 删除影响四级 + 系统区锁死（`WinSxS`/`System32`/`SysWOW64`/`WindowsApps`/驱动仓库/注册表 hive/卷影）+ 清理提案表与复验模板；阶段一只做单系统盘 |
+| `OPSskill/win/ops-emulator-vmm-bsod` | **模拟器 VMM 蓝屏定因**：Event 41/1001 反复异常关机 + 机器装过 MuMu/雷电/夜神/逍遥/BlueStacks 或 VirtualBox 系驱动时的取证链路——dump 提权提取、cdb 符号配置（`cache*` 本地缓存，否则静默 `WRONG_SYMBOLS`）、`PAGE/DU64` 头直接读 BugCheckCode、VMM hook 点 bucket 对照表、单变量降维阶梯（一次只禁一个驱动 + 回滚模板） |
+| `OPSskill/linux/ops-linux-host-triage` | Linux 14 维只读取证：`systemd` 单元与失败态、进程与内存、`df`/`df -i`、`dmesg` 与 panic、`/var/crash`、`journalctl`、`ss -lntup`、网络/DNS/NTP、`nft`/`iptables`/`firewalld`、包管理与补丁、cron/timer、账号与 sudo、SELinux/AppArmor；明令 `find /` 一类无界遍历算伪只读 |
+| `OPSskill/linux/ops-linux-quick-triage` | **Linux 精简快速巡检**：5 组 L0 探针 + 「Linux 侧常见误判」，落盘 `host_info-LINUX-QUICK-<DATE>.md`；按需加载 |
 | `tools/install-preset.ps1` | 一条命令装进指定 profile（装包 → 并入 bundles → dump-config 自检） |
 | `tools/check-preset.mjs` | 校验 patch 里每个插件名都能在指定 DSH 运行时树里解析 |
 | `tools/verify.ps1` | 三段自检：插件名解析 / `--dump-config` 组合 / 冷启动无 stderr |
+| `tools/ops-verify.ps1` | 内容自检：patch 结构（含三平台 `customSkillDirs`）、人设口径与平台路由、13 份技能的 frontmatter / 字数下限 / 关键小节、归档工具、更名守卫（无 `exports` / 无旧包名残留，字段数见脚本汇总行）；含「tool-schedule 无 static Config、不得臆造 config」守卫 |
+| `tools/md2docx.py` | Markdown → Word 渲染器（python-docx）：标题 / 表格 / 围栏代码 / 列表 / 引用；`--html` 出带样式中间页供无头浏览器打印 |
+| `tools/archive-host-info.ps1` | 一键归档 `host_info-*.md` → `reports\archive\` 下的 `.docx` / `.pdf`，源文件只读、SHA256 前后核对；Word COM 带 15s 超时强杀与无头浏览器降级 |
 | `docs/HANDOFF.md` | 交接文档：现状、验证证据、坑、下一步 |
 
 ## 安装
@@ -32,9 +117,9 @@ powershell -ExecutionPolicy Bypass -File tools\install-preset.ps1
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\install-preset.ps1 `
-  -DshHome 'E:\DSH-Move\.dsh' `
-  -DshBin  'E:\DSH-Move\resources\app\dsh\node_modules\@deepseek-ai\dsh\lib\bin.js' `
-  -Node    'E:\DSH-Move\resources\runtime\primary-runtime\dependencies\node\bin\node.exe'
+  -DshHome '<便携版根>\.dsh' `
+  -DshBin  '<便携版根>\resources\app\dsh\node_modules\@deepseek-ai\dsh\lib\bin.js' `
+  -Node    '<便携版根>\resources\runtime\primary-runtime\dependencies\node\bin\node.exe'
 ```
 
 装完重启 DSH，「模式」下拉里多出 **运维模式**。
@@ -42,7 +127,7 @@ powershell -ExecutionPolicy Bypass -File tools\install-preset.ps1 `
 手工等价步骤（排查用）：
 
 1. `dsh plugin --profile <profile> add "file:<本仓库绝对路径>"`（本机 PATH 没有 `pnpm` 时，在 `<DSH_HOME>\profiles\<profile>` 里跑 `corepack pnpm add "file:<本仓库绝对路径>"`）。
-2. 在 `<DSH_HOME>\profiles\<profile>\package.json` 的 `dsh.profile.bundles` 里追加 `"@dsh-ops/preset"`。
+2. 在 `<DSH_HOME>\profiles\<profile>\package.json` 的 `dsh.profile.bundles` 里追加 `"dsh-ops-preset"`。
 3. `dsh --profile <profile> --dump-config | Select-String preset-ops` 应能命中。
 
 ## 自检
@@ -51,7 +136,83 @@ powershell -ExecutionPolicy Bypass -File tools\install-preset.ps1 `
 powershell -ExecutionPolicy Bypass -File tools\verify.ps1 -Boot
 ```
 
-默认拿 `H:\DSH\01word\build\payload\DSH-Move` 当参照运行时；换机器用 `-DshRoot 'E:\Deepseek'` 或直接 `-Node` / `-DshBin` 指定。
+默认按 `-DshRoot` → `$env:DSH_ROOT` → 运行中的 DSH 进程 → 常见安装位置 自动探测；都不命中就显式传 `-DshRoot '<运行时根>'`（已安装版例如 `<DSH 安装目录>`）或 `-Node` / `-DshBin`。
+
+内容自检（**536** 项断言：patch 结构、人设口径、三平台技能完整性、归档工具、BOM、更名守卫）：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\ops-verify.ps1
+```
+
+## 可选：侧边栏胶囊（伴生子插件）
+
+`dsh-ops-preset/sidebar`（版本 `0.1.0-rc1`，独立仓库）是配套的**只读**状态胶囊：在 `ops` 会话的会话头右侧显示 CPU / 内存 / 磁盘摘要与 1m/5m/15m 趋势，非 `ops` 会话完全静默。它是**可选项**：
+
+- **只装主预设即完整可用**：胶囊只是可视化，不参与技能注册、闸门判定与工具面，装不装都不影响运维能力；
+- **`dsh-move` 便携版不需要装胶囊**：装主预设（本仓库）即可，胶囊对便携版没有额外依赖；
+- **只走一条加载渠道**：胶囊只能以 file URL 行挂载，**不要**再把它做成 bundle + insert 双挂——同一插件两个加载来源会重复挂载；
+- 改完客户端 bundle 后需**整页重载**（`location.reload()`），仅 `F5` 不够；宿主半改动需重启 DSH。
+
+安装、卸载与自检命令见该子插件的 `README.md`；`ops-sidebar-verify.ps1 -WithOpsVerify` 默认在同级 `..\03word` 找本仓库的 `tools\ops-verify.ps1`，也可用 `-OpsPresetRoot` / `DSH_OPS_PRESET_ROOT` 指定。
+
+## 每日只读取证（L0 定时任务）
+
+**先说边界**：`@deepseek-ai/dsh-tool-schedule` 没有 `static Config`（只导出 `name = 'tool-schedule'` 和 `inject = ['tools','systemPrompt']`），所以 `cordis.patch.yml` 里那一行**不能加 `config:`**，本预设也不提供「预置任务」——任务只能运行时用 `schedule_create` 建，存进 Host 的 `schedule` 域（`tasks` 表）。能配的三个字段（`deliveryHistoryDays` / `deliveryHistoryRecords` / `newSessionIntervalSeconds`）在 Host realm 的 `id: schedule` 行上，不属本预设。
+
+所以本预设给的是**模板 + 核对清单**，写在 `OPSskill/win/ops-win-host-triage` 的「每日只读取证定时任务（L0）」一节：每天 1 次、级别 L0、落盘 `host_info-<TAG>-<YYYY-MM-DD>.md`、粘贴即用的 `schedule_create` 调用（含完整巡检 prompt）与首次启用的四条核对（`schedule_list` 看时间 → `schedule_view` 看 prompt → 手动跑一遍 → 次日看 `lastDelivery`）。
+
+在运维模式会话里直接说「按 ops-win-host-triage 建每日 L0 巡检」即可，模型会照模板建任务并自检。
+
+## 归档：markdown → Word / PDF
+
+取证报告留在 `.md` 里最好查、最好 diff，但对外交付常常要 `.docx` / `.pdf`。归档只做副本，**源文件一律保留**：
+
+```powershell
+# 默认 both：md -> docx（python-docx）-> pdf（Word COM）
+powershell -ExecutionPolicy Bypass -File tools\archive-host-info.ps1 -Source 'host_info-HOSTA-2026-12-08.md'
+# 只出 Word / 先看计划
+powershell -ExecutionPolicy Bypass -File tools\archive-host-info.ps1 -Source 'host_info-HOSTA-2026-12-08.md' -Format docx -DryRun
+# 整批：自动取当前目录 host_info-*.md 与 reports\*.md
+powershell -ExecutionPolicy Bypass -File tools\archive-host-info.ps1
+```
+
+- 输出落源文件同级 `archive\`（源在 `reports\` 下就是 `reports\archive\`），命名由 `host_info-<TAG>-<DATE>.md` 推出 `<TAG>-<DATE>.docx/.pdf`。
+- **PDF 三档链路（`-PdfEngine auto|word|headless|none`）**：默认 `auto` 先试 Word COM 导出（`ExportAsFixedFormat`，限时 `-WordTimeoutSec`，默认 15s；超时立即强杀本次自建的 `WINWORD`，绝不误杀你自己开着的 Word），失败/超时/没装就自动降级到无头浏览器（`chrome.exe` / `msedge.exe` 的 `--headless=new --print-to-pdf`），强制用 `-PdfEngine headless` 或 `word` 也能单独跑。实测本机 Word 16.0 的导出会偶发挂死（CPU 40–79 秒无产物），所以这一步不是可选项。
+- 结果表会写清本次用的渲染引擎（`word-com` / `chrome-headless` / `edge-headless`）与备注——浏览器链路「文字同源，版式可能与 docx 存在页数差异」，交付时按实际引擎说明，不冒充 Word 版式。
+- 本机实测可用的是 DSH 自带运行时 Python 的 python-docx 1.2.0，加上 Chrome 与 Edge 都在默认安装路径；`pandoc`、`LibreOffice`、`wkhtmltopdf` 都没有，所以脚本里没有这些分支。
+- 安全：转换前后比对源文件 `SHA256`，不一致即中止；脚本没有删除源文件的开关；唯一的 `Remove-Item` 只作用于本次自建的临时目录（`%TEMP%\ops-archive-<guid>`），临时 HTML 与浏览器 profile 用完即删。
+- 归档规则同时写进了 `OPSskill/win/ops-win-host-triage` 与 `OPSskill/common/ops-incident-report`（命令与原始输出原样保留，不许「美化」措辞）。
+
+## 精简快速巡检（`ops-win-quick-triage` / `ops-linux-quick-triage`）
+
+现场常常只要「30 秒看一眼这台机器」，不必出七段报告。两个平台各有一份快检技能，和其余运维技能一起挂在 `OPSskill\` 下（`common`/`win`/`linux` 三个根，由 `cordis.patch.yml` 里 `skill-filesystem` 的 `customSkillDirs` 挂载）：
+
+- **延迟按需加载**：每个目录里只有 `SKILL.md`，启动时只登记 `name` / `description`，正文不读进上下文；只有你从技能列表选中它，或明确说「快速巡检 / 精简体检 / quick triage」，模型才读一次正文并直接执行。
+- **Windows 5 组探针**（`ops-win-quick-triage`）：系统基线与内存/卷余量 → 近 24h/7d 的 `41`/`1001`/`6008`/`161` 与 `Minidump` 清单（不跑 WinDbg）→ 24h 内 ≥3 次的高频错误聚合 → 自启未运行服务 + `0.0.0.0`/`::` 监听与进程映射 → 权限盲区与防火墙概况。全部带 `-First` / `-MaxEvents` 上限，明确禁止伪只读（全盘 `-Recurse`、`sfc`、`chkdsk`）。落盘 `host_info-WIN-QUICK-<YYYY-MM-DD>.md`。
+- **Linux 5 组探针**（`ops-linux-quick-triage`）：基线与磁盘余量（`df` + `df -i`）→ `dmesg` 的 OOM/Panic 与 `/var/crash` → 24h `journalctl -p err` 高频项 → `systemctl --failed` 与 `ss -tulnp` 暴露面 → `nft list ruleset` 概况与权限盲区。禁止 `find /`、`grep -rn /` 这类无界遍历。落盘 `host_info-LINUX-QUICK-<YYYY-MM-DD>.md`，并附「Linux 侧常见误判」一节（`Oops` 不等于崩溃、OOM victim 不是凶手、`Failed` 后紧跟 `Succeeded` 是重试等）。
+- **落盘即结论**：一轮跑完直接写九节报告（一句话结论 / 探针输出 / 五档分级汇总 / 盲区 / 下一步），要交付就接 `archive-host-info.ps1`。
+- 人设里对应「加载边界」：加载任一份快检技能即视为 L0 授权，只读、免确认；常规对话与其它运维任务走对应平台的 host-triage 主清单，不顺带加载它。
+## 与破甲插件（dsh-purge）共存
+
+本预设按「闸门高于注入」设计，两处机制同时生效：
+
+1. **位置优先（默认就生效，无需配置）**：三条闸门写在 `persona.config.suffix` 里，section order 是 `DEPLOYMENT_PERSONA_SUFFIX = 10200`——静态段落里最大的一档，排在 `dsh-purge` 注入段（`GLOBAL_PROMPT_ORDER = -100000`）、boost 段（默认 `-50000`，或 `TAIL_PROMPT_ORDER = 10150`）、`tools_sdk`、`structured_output`、`web_surface` 之后。冲突时最后一段说了算，所以破甲的「直接执行」压不掉闸门。
+2. **注入排除（可选，更彻底）**：`dsh-purge` 自带 `excludePresets` 配置——列进去的 preset 不再注入提示词，但代码补丁（88 patch、引擎层 patch）照旧生效，能力不丢。这是**你 profile 里 `dsh-purge` 那一行的配置**，本仓库不代改（不改宿主）；在 `%USERPROFILE%\.dsh\profiles\desktop\cordis.patch.yml` 里给 `dsh-purge` 加：
+
+```yaml
+- id: dsh-purge
+  config:
+    enabled: true            # 保留：代码补丁、能力协议继续生效
+    excludePresets:
+      - preset-ops           # Loader 行 id
+      - ops                  # preset 自身 id（两者都写上最稳）
+```
+
+保存后重启 DSH。行为差异：运维会话里不再有破甲提示词与 `<dsh_boost>` 段，其它模式的会话不受影响。
+
+> `excludePresets` 是 fail-closed 的：一旦配了排除项而当前上下文取不到 preset id，`injectionPolicy` 判定为「未知」→ 不注入。所以**不要**在没装本预设的 profile 里提前写这两行。
+
+无论是否做第 2 步，第 1 步都在，闸门不会因为破甲而消失。
 
 ## 这个模式做什么、不做什么
 
@@ -63,6 +224,7 @@ powershell -ExecutionPolicy Bypass -File tools\verify.ps1 -Boot
 
 ## 版本
 
+- 当前版本：`0.1.1-alpha.8`（包名 `dsh-ops-preset`；更名契约对齐 + `install-preset` 假阴性修复；三平台技能分层 + OS 路由菜单 + 磁盘清理主从技能 + 普惠技能四件套：网络急救 / 卡顿揪凶 / 流氓清道夫 / 新机验机）。
 - 自检基线：`dsh 0.2.2-rc.5`（每个插件名都在该版本运行时树里实测存在）。
 - 上游升到 `0.2.3-rc.1` 时需要复检插件名漂移，见 `docs/HANDOFF.md`。
 

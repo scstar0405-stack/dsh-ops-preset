@@ -2,17 +2,18 @@
 #
 # 用法：
 #   powershell -ExecutionPolicy Bypass -File tools\verify.ps1
-#   powershell -ExecutionPolicy Bypass -File tools\verify.ps1 -DshRoot 'E:\Deepseek'
-#   powershell -ExecutionPolicy Bypass -File tools\verify.ps1 -DshRoot 'E:\DSH-Move' -Boot
+#   powershell -ExecutionPolicy Bypass -File tools\verify.ps1 -DshRoot '<DSH 安装目录>'
+#   powershell -ExecutionPolicy Bypass -File tools\verify.ps1 -DshRoot '<便携版根>' -Boot
 #
-# -DshRoot 指向任意一份 dsh 运行时根（便携 payload 根，或已安装版根，例如 E:\Deepseek）。
+# -DshRoot 指向任意一份 dsh 运行时根（便携 payload 根，或已安装版根，例如 <DSH 安装目录>）。
+# 不传时依次探测：$env:DSH_ROOT → 正在运行的 DSH 进程 → 常见安装位置；都不命中就用 -Node / -DshBin。
 #   便携 payload：<root>\resources\app\dsh\node_modules\@deepseek-ai\dsh\lib\bin.js
 #   已安装版同上（安装版也是 resources\app 布局），node 则取 <root>\resources\runtime\...\node.exe。
 # 全部通过时退出码 0，任何一步失败退出码 1。
 
 [CmdletBinding()]
 param(
-  [string]$DshRoot = 'H:\DSH\01word\build\payload\DSH-Move',
+  [string]$DshRoot = '',
   [string]$Node,
   [string]$DshBin,
   [switch]$Boot,
@@ -29,9 +30,43 @@ function Step([string]$name) { Write-Host "`n== $name" -ForegroundColor Cyan }
 function Pass([string]$detail) { Write-Host "  PASS  $detail" -ForegroundColor Green }
 function Fail([string]$detail) { Write-Host "  FAIL  $detail" -ForegroundColor Red; $script:failures++ }
 
-if (-not $Node) { $Node = Join-Path $DshRoot 'resources\runtime\primary-runtime\dependencies\node\bin\node.exe' }
-if (-not $DshBin) { $DshBin = Join-Path $DshRoot 'resources\app\dsh\node_modules\@deepseek-ai\dsh\lib\bin.js' }
-$dshPkgDir = Join-Path $DshRoot 'resources\app\dsh\node_modules\@deepseek-ai\dsh'
+# 运行时定位：-DshRoot 显式值 > $env:DSH_ROOT > 正在运行的 DSH/DeepSeek Harness 进程 > 常见安装位置。
+# 不把任何本机目录写死成默认值；都不命中时提示用 -Node / -DshBin 显式指定。
+function Resolve-DshRoot {
+  param([string]$Explicit)
+  if ($Explicit) { return $Explicit }
+  if ($env:DSH_ROOT) { return $env:DSH_ROOT }
+  $probe = @()
+  try {
+    $probe = @(Get-Process -ErrorAction SilentlyContinue |
+      Where-Object { $_.Path -and ($_.Path -match 'dsh|deepseek') } |
+      Select-Object -ExpandProperty Path -Unique)
+  } catch { $probe = @() }
+  foreach ($p in $probe) {
+    $dir = Split-Path -Parent $p
+    for ($i = 0; $i -lt 4 -and $dir; $i += 1) {
+      if (Test-Path (Join-Path $dir 'resources\app\dsh\node_modules\@deepseek-ai\dsh\lib\bin.js')) { return $dir }
+      $dir = Split-Path -Parent $dir
+    }
+  }
+  foreach ($c in @(
+      (Join-Path $env:LOCALAPPDATA 'Programs\DeepSeek Harness'),
+      (Join-Path $env:ProgramFiles 'DeepSeek Harness')
+    )) {
+    if ($c -and (Test-Path $c)) { return $c }
+  }
+  return ''
+}
+
+$DshRoot = Resolve-DshRoot $DshRoot
+if (-not $Node -and $DshRoot) { $Node = Join-Path $DshRoot 'resources\runtime\primary-runtime\dependencies\node\bin\node.exe' }
+if (-not $DshBin -and $DshRoot) { $DshBin = Join-Path $DshRoot 'resources\app\dsh\node_modules\@deepseek-ai\dsh\lib\bin.js' }
+$dshPkgDir = if ($DshBin) { Split-Path -Parent (Split-Path -Parent $DshBin) } else { '' }
+
+if (-not $DshBin) {
+  Write-Host "`n找不到 dsh 运行时：传 -DshRoot <便携 payload 根 / 安装根>，或 -Node / -DshBin 显式指定。" -ForegroundColor Red
+  exit 1
+}
 
 Step '前置检查'
 foreach ($pair in @(@('node.exe', $Node), @('dsh bin.js', $DshBin), @('dsh package dir', $dshPkgDir), @('cordis.patch.yml', $patch))) {
@@ -48,7 +83,7 @@ Step '1/3 插件名解析（每个 name 必须能在运行时树里找到）'
 if ($LASTEXITCODE -eq 0) { Pass '全部插件名解析成功' } else { Fail '存在解析不到的插件名（见上）' }
 
 Step '2/3 组合层（--patch 叠加后 dump-config 必须出现 preset-ops）'
-$scratch = Join-Path $env:TEMP ('dsh-ops-verify-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+$scratch = Join-Path $env:TEMP ('dsh-ops-preset-verify-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory -Force -Path $scratch | Out-Null
 $env:DSH_HOME = $scratch
 $dumpFile = Join-Path $scratch 'dump.log'

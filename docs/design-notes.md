@@ -1,8 +1,8 @@
 # 机制笔记：DSH 的「模式」是怎么长出来的
 
-这份笔记解释本仓库为什么只有一个 YAML，以及要往这个模式里加东西时该改哪里。所有路径都指向本机上的上游源码树
-`H:\DSH\01word\deepseek-harness-dsh-v0.2.2-rc.5\`（版本 `0.2.2-rc.5`），以及便携运行时
-`H:\DSH\01word\build\payload\DSH-Move\resources\app\dsh\`。
+这份笔记解释本仓库为什么只有一个 YAML，以及要往这个模式里加东西时该改哪里。所有路径都相对上游源码树
+`<dsh 源码树>\`（基线版本 `0.2.2-rc.5`），以及运行时布局
+`<运行时根>\resources\app\dsh\`（安装版与 dsh-move 便携版同构）。
 
 ## 1. 一行配置 = 一个模式
 
@@ -35,7 +35,7 @@ async *[Service.init]() { yield await this.ctx.agentPresets.register(this.config
 
 ```
 profile 的 package.json
-  dsh.profile.bundles: ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app", "@dsh-ops/preset"]
+  dsh.profile.bundles: ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app", "dsh-ops-preset"]
         │
         ▼  每个 bundle 的 package.json 里 dsh.bundle.patch 指向一个 cordis.patch.yml
         │
@@ -93,7 +93,7 @@ description: Use when ...
 ---
 ```
 
-2. 技能目录是通过 `skill-filesystem` 的 `customSkillDirs` 注册的，路径用 `createRequire(baseUrl).resolve('@dsh-ops/preset/package.json')` 反查包位置——**这就是 `package.json` 里刻意不写 `exports` 字段的原因**：写了会挡住 `package.json` 子路径解析，`customSkillDirs` 就指不到目录。
+2. 技能目录是通过 `skill-filesystem` 的 `customSkillDirs` 注册的，路径用 `createRequire(baseUrl).resolve('dsh-ops-preset/package.json')` 反查包位置——**这就是 `package.json` 里刻意不写 `exports` 字段的原因**：写了会挡住 `package.json` 子路径解析，`customSkillDirs` 就指不到目录。
 3. 技能是「按需加载」：名字和 description 进系统提示的工具目录，模型判断需要才读全文。所以 description 要写清触发场景（「排查某台主机」而不是「运维文档」）。
 
 ### 加一个子模式（比如只读的「巡检模式」）

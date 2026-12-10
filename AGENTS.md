@@ -11,11 +11,11 @@ powershell -ExecutionPolicy Bypass -File tools\verify.ps1 -Boot
 ```
 
 三段全 PASS 才算改对：插件名解析（29 个）、`--dump-config` 里出现 `preset-ops` 与「运维模式」、冷启动 stderr 为空。
-参照运行时默认是 `H:\DSH\01word\build\payload\DSH-Move`；用别的运行时传 `-DshRoot`，或 `-Node` / `-DshBin`。
+参照运行时按 `-DshRoot` → `$env:DSH_ROOT` → 运行中的 DSH 进程 → 常见安装位置 依次探测；探测不到就传 `-Node` / `-DshBin`。
 
 ## 硬规则
 
-1. **`package.json` 不要写 `exports`**。技能目录靠 `createRequire(baseUrl).resolve('@dsh-ops/preset/package.json')` 反查，`exports` 会挡掉这个子路径。
+1. **`package.json` 不要写 `exports`**。技能目录靠 `createRequire(baseUrl).resolve('dsh-ops-preset/package.json')` 反查，`exports` 会挡掉这个子路径。
 2. **`.ps1` 一律存成 UTF-8 with BOM**。本机是 Windows PowerShell 5.1，无 BOM 的中文会被按 ANSI 读成乱码并炸语法。用 `edit` 工具改完要补 BOM。
 3. **不要用 `$Home` 当参数名**（只读自动变量），用 `-DshHome`。**不要在 param 默认值里用 `$PSScriptRoot`**（此时为空）。
 4. **子进程要看到同一个 `DSH_HOME`**。否则 `dsh plugin` 会去操作 `%USERPROFILE%\.dsh`，污染本机原版数据。
@@ -24,6 +24,8 @@ powershell -ExecutionPolicy Bypass -File tools\verify.ps1 -Boot
 7. **改 `cordis.patch.yml` 里的插件名或 `config` 字段前，先对照运行时树里的 `static Config`**。字段名写错会直接抛校验错误，不会静默忽略。
 8. **提交信息用 UTF-8 无 BOM 文件**（`[IO.File]::WriteAllText(..., UTF8Encoding($false))` + `git commit -F`），否则主题行会带 `﻿`。
 
+- **版本号**：统一用预发布编号——迭代期 `<X.Y.Z>-alpha.<N>`（`<N>` 为纯数字，从 1 起，每次改动只递增 1，点号不可省）；确认正式版时去掉后缀直接写 `<X.Y.Z>`；不再使用 `rc` / `beta` 通道。改 `package.json` 的 `version` 必须同时改 `CHANGELOG.md` 顶部条目（`## <版本> — <日期>`），`tools/ops-verify.ps1` 会校验两者一致。`package.json` 不加 `exports`。
+- **改 `.ps1` 后必须复核 BOM**：本仓库脚本是 UTF-8 with BOM（PS 5.1 否则按 ANSI 读中文直接语法错）。`edit` 类工具会悄悄去掉 BOM，改完用 `[IO.File]::WriteAllText($p,$t,(New-Object Text.UTF8Encoding($true)))` 重写并验证前三字节 `EF BB BF`。
 ## 不要做
 
 - 不要改宿主（`apps\desktop-host`、`apps\desktop`）。本仓库只做 profile 层预设；宿主改动无法随预设分发，也无法适配原生 dsh。

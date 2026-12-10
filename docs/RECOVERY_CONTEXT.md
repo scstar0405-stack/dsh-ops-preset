@@ -1,0 +1,227 @@
+# RECOVERY_CONTEXT — 运维模式（dsh-ops-preset）项目上下文与排障记录
+
+> 已按发布要求**去本机化**：盘符路径、备份文件名、校验值、会话编号与主机标识全部移除或改写为占位符（`<repo>` / `<DSH_HOME>` / `<DSH 安装目录>` / `<便携版根>` / `<profile>` / `<U 盘>`）。
+> 保留的是**通用技术口径与排障经验**：版本规则、硬红线、安全模型、技能体系、工具链、机制结论、事故机理。安装与自检以 `README.md` 为准（脚本按自身位置解析，可用 `-DshRoot` / `-DshBin` / `-Node` 覆盖）。
+
+> 生成时间：2026-12-10（原始记录）；本版为对外发布的通用化版本。
+> 用途：新会话开工前读一遍，即可掌握项目坐标、版本规则、硬红线、已完成状态与待办。**本文只做事实与决策记录，不含过程性推测**；标「待确认」的条目请以磁盘实际状态为准。
+
+---
+
+## 1. 环境坐标（先认路）
+
+| 项目 | 值 |
+|---|---|
+| 运维模式仓库 | `<repo>`（本仓库，git 仓库，当前 `package.json` 版本 `0.1.1-alpha.8`） |
+| 包名 | `dsh-ops-preset`（旧包名 `@dsh-ops/preset` 为历史名，已更名统一，两名称语义等价） |
+| preset id | `ops` / `preset-ops` |
+| 侧边栏子项目 | `dsh-ops-preset/sidebar`（独立仓库，`0.1.0-rc1`） |
+| 便携宿主项目 | dsh-move（源码基于 DSH `0.2.2-rc.5`，产物为便携版目录） |
+| DSH 宿主安装 | `<DSH 安装目录>`（版本 `0.2.2-rc.5`，实现树 `<DSH 安装目录>\resources\app\dsh\`） |
+| DSH 用户目录 | `<DSH_HOME>`（profile：`profiles\<profile>`） |
+| 会话工作区 | 由宿主决定，默认在用户 Documents 下的 `deepseek-harness\default-workspace` |
+| Web GUI | `http://127.0.0.1:<port>/?token=...`（冷启动验证时口） |
+
+---
+
+## 2. 版本号规则（唯一权威，改版本只看这一节）
+
+1. 迭代期：`0.1.1-alpha.<N>`，`<N>` 为纯数字，无方括号、无多余后缀，表示第 N 次迭代。
+2. 正式候选：`0.1.1-rc.<N>`，`rc` 后面**必须带点**（历史上 `0.1.0-rc1` 已被纠正为 `0.1.0-rc.1`）。
+3. 历史版本序列已统一改写为：`0.1.0-alpha.1` … `0.1.0-alpha.8`、`0.1.0-rc.1`、`0.1.0-rc.2`；当前处于 `0.1.1-alpha.N` 段。
+4. 校验脚本里的版本断言使用正则 `^0\.1\.\d+-(alpha|rc)\.\d+$`，不要硬编码具体版本号。
+5. 规则写死在四处：`package.json`、`tools/ops-verify.ps1` 断言、`cordis.patch.yml` 的 `persona.suffix`、`CHANGELOG.md`。改版本必须四处同步。
+
+---
+
+## 3. 硬红线（违反即返工）
+
+1. **严禁修改宿主源码**：`apps\desktop-host`、`apps\desktop` 一行都不能动。
+2. `tool-fs` 保持 `applyPatch: false`。
+3. `package.json` **严禁添加 `exports` 字段**（sidebar 子包除外，它需要 `exports["./client"]`）。
+4. 所有 `.ps1` 脚本必须存为 **UTF-8 with BOM**。
+5. 技能隔离固定：`includeDefaultRoots: false` + `isolate: { skills: ops }`。
+6. 不为适配无关平台擅自加戏；改动前先只读核查并给出依据。
+
+---
+
+## 4. 安全模型（本项目的核心资产）
+
+### 4.1 三道闸门（一切写操作）
+**核对校验 → 危险操作确认 → 人工最后授权**。落到配置、人设（`persona.suffix` 的 `OPS-GATE-PRIORITY`）、技能触发规则中，可审计、可自检。
+
+### 4.2 授权分级 L0–L4
+- L0：纯只读，免授权直放（`Get-Service`/`Get-Process`/`Get-NetTCPConnection`/`Get-WinEvent`/`Get-CimInstance`/`Test-NetConnection` 一类）
+- L1：单机可逆小改，核对后可做
+- L2：影响面较大，需明确确认
+- L3：高危，双重确认
+- L4：禁止 / 必须人工操作
+
+### 4.3 删除影响分级 S0–S3（磁盘清理类技能共用底座）
+- S3 强锁区（`WinSxS`、`System32`、`SysWOW64`、引导/EFI/BCD、用户目录下的 `.dsh`/`.local` 等）**禁删**
+- S2 影响软件/运行时，S1 影响配置/缓存/个人数据，S0 临时文件/回收站
+- **扫描（L0 只读）与清理（三道闸门 + L1–L4）必须分离**，扫描阶段严禁删改。
+
+### 4.4 与外部「破甲」类插件（如 dsh-purge）的共存约定
+- ops 模式的规则、人设与审批闸门**优先级高于**这类插件注入的「无限制/直接执行」指令；
+- 但保留其在执行层释放的工具能力，不把运维模式阉割成纯聊天；
+- 只拦截「未经校验与授权的直接执行」；
+- 实施要点（已核实）：此类插件支持按 preset 排除提示词注入（`excludedPresetIds` 一类），排除注入的同时保留全局代码补丁。
+
+### 4.5 已知沙箱事实
+Windows 后端的文件沙箱（ACL）**不阻止**工作区外写入（桌面、`Documents`、`<DSH_HOME>`、`Temp` 均可写），真正的硬墙只有 OS 提权边界。因此**不能依赖沙箱兜底**，白名单与拦截规则必须显式写进技能与自检。
+
+---
+
+## 5. 技能体系
+
+### 5.1 目录分层
+```
+OPSskill/
+  common/     通用（跨平台）
+  win/        Windows 专用
+  linux/      Linux 专用
+```
+挂载方式：`cordis.patch.yml` 的 `skill-filesystem.customSkillDirs` 指向三个根，`includeDefaultRoots: false`，实现「运维模式下菜单只暴露 OPSskill」。
+
+### 5.2 菜单规范
+- 第一列标题固定为 `Skill`；
+- 内容格式 `<功能简称>.skill`（中文如 `主机排障.skill`，英文如 `HostTriage.skill`）；
+- 用途末尾用括号保留真实 slug 锚点，如 `（ops-win-host-triage）`，保证编号点选 / 名称输入 / 自然语言意图三条路由零歧义；
+- 表头、简称、用途、授权级别**随 DSH 当前语言自适应**（简体中文 / 英文），不硬编码单一语言。
+
+### 5.3 平台路由口令
+- 默认：按宿主 OS 自动加载（Windows → `common + win`；Linux → `common + linux`）
+- 手动：`winskill` / `linuxskill` / `allskill`（也接受「呼出 winskill」「全部技能」等说法）
+- 手动切换只切菜单视图，不改变本机实际可执行的探针能力。
+
+### 5.4 已落地技能（共 13 份）
+
+```
+OPSskill/
+  common/  ops-change-safety        变更护栏
+           ops-incident-report      事件报告
+  win/     ops-win-host-triage      主机排障
+           ops-win-quick-triage     快速巡检
+           ops-win-sysdisk-clean    系统盘清理
+           ops-win-fulldisk-clean   全盘清理
+           ops-win-net-rescue       网络急救
+           ops-win-perf-triage      卡顿揪凶
+           ops-win-adware-audit     流氓清道夫
+           ops-win-newpc-check      新机验机
+           ops-emulator-vmm-bsod    模拟器/虚拟化驱动蓝屏定因
+  linux/   ops-linux-host-triage    主机排障
+           ops-linux-quick-triage   快速巡检
+```
+
+菜单条数：Windows 宿主显示 **11 条**（common 2 + win 9），Linux 显示 **4 条**（common 2 + linux 2），`allskill` 显示 13 条。
+
+> 历史重构（`skills/` → `OPSskill/`）在 git 里表现为删除 + 新增，**不要误判为数据丢失**。
+
+---
+
+## 6. 工具与脚本（都在仓库 `tools\` 下）
+
+| 脚本 | 作用 |
+|---|---|
+| `verify.ps1` | 冷启动/启动验证，支持 `-Boot`；自动探测运行时，可用 `-DshRoot` / `-DshBin` / `-Node` 覆盖 |
+| `install-preset.ps1` | 把预设装进指定 profile（默认 `desktop`；会触发插件重载、刷新会话）；含旧包名迁移逻辑 |
+| `ops-verify.ps1` | 全量内容自检（断言数 **536** 项：532 + 更名守卫 4 项） |
+| `check-preset.mjs` | `npm run check` / `verify` 的校验入口 |
+| `archive-host-info.ps1` | `host_info-*.md` → Word/PDF 归档。Word COM 导出必须 **15 秒超时强杀 + 无头浏览器降级**（实测 Word COM 会挂死 40–79 秒无产物） |
+| `md2docx.py` | Markdown → docx（`python-docx`），保持代码块排版与源 `.md` 校验 |
+
+常用成对动作：**改完 → `verify.ps1 -Boot` → `ops-verify.ps1` →（需要时）`install-preset.ps1` → 刷新菜单核对技能数**。
+
+---
+
+## 7. 里程碑与版本演进（自检断言数）
+
+| 阶段 | 内容 | 版本 | 断言数 |
+|---|---|---|---|
+| 阶段一 | 外部插件兼容、优先级覆盖、三道闸门 | — | 51 → 92 |
+| 阶段二-1 | 危险命令显式白名单/黑名单 | v1.3.0 | 92 |
+| 阶段二-2 | 每日 L0 只读取证定时任务（tool-schedule） | v1.4.0 | 102 |
+| 阶段二-3 | host_info 自动转 Word/PDF 归档 | v1.5.0 | 102 |
+| 阶段三 | 归档超时降级 + 独立 OPSskill 快速巡检技能 | v1.6.0 | 170 |
+| 阶段四 | 菜单只暴露 OPSskill（隔离） | v1.7.0 | 170 |
+| 版本体系切换 | `0.1.0-alpha.N` / `rc.N` | 0.1.0-alpha.1 | 285 |
+| 菜单多语言 | `<功能简称>.skill` 渲染 + slug 锚点 | 0.1.0-alpha.2 级 | 285 |
+| 平台分层 | OPSskill 拆 common/win/linux + OS 自动路由 | 0.1.1-alpha.2 | 285 |
+| 磁盘清理 | 系统盘清理主技能 | 0.1.1-alpha.3 | 321 |
+| 磁盘清理 | 全盘清理附属技能 | 0.1.1-alpha.4 | 372 |
+| 普惠技能一 | 网络急救 + 卡顿揪凶 | 0.1.1-alpha.5 | 458 |
+| 普惠技能二 | 流氓清道夫 + 新机验机 | 0.1.1-alpha.6 | 526 |
+| 项目更名 | 统一为 `dsh-ops-preset` | 0.1.1-alpha.7 | 532 |
+| 更名契约对齐 | 假阴性识别 + 引用形状守卫 + 源名契约 | 0.1.1-alpha.8 | **536** |
+
+> 断言数只增不减；每次提交前必须 `verify.ps1 -Boot` 与 `ops-verify.ps1` 双绿。
+> 2026-12-10 `0.1.1-alpha.8`：`ops-verify.ps1` **536/536 PASS**（+4 更名守卫），`verify.ps1` 全绿。
+
+---
+
+## 8. dsh-move 便携化（并行主线，状态：已出可用产物）
+
+- 定位：基于 DSH 源码二次开发，**便携介质免安装运行**，与本机已装 DSH 互不冲突；`~\.dsh` 重定向到介质路径；最终封装单文件自解压 exe（自解压 → 选盘 → 释放 → 挂载 home）。
+- 关键决策：**不适配 Win7**（已放弃，随 rc 版本走）；默认工作区落在程序所在盘（已改源码）。
+- 产物：`<便携版根>`（含 `start.cmd` / `start-debug.cmd` / 运行目录）。
+- 已知坑：
+  - `~\.dsh` 内若残留旧 profile，便携版会读错 home；测试用的临时 `dsh-home` 残留（`%TEMP%` 下若干空壳目录）可直接清。
+  - `file:` 依赖的绝对路径会写进 `pnpm-lock.yaml`，换盘符后必须重跑安装器。
+- **技能目录解析机制（已实测证实）**：bundle 的 patch 用 `createRequire(baseUrl).resolve('dsh-ops-preset/package.json')` 定位自身包目录；**只有 bundle 真正装进 profile 才能解析**，仅用 `--patch` 覆盖层跑 `dump-config` 不会触发该表达式求值。
+
+---
+
+## 9. 侧边栏子项目（OPS 专属精简侧边栏）
+
+- 借鉴对象：开源只读可观测面板思路，**只取思路不搬重型 UI/驱动**。
+- 定位：仅在 `ops` 预设激活时出现；退出/折叠即停止采样，零后台常驻；只做 L0 只读态势感知 + 按需单次秒查，**不放任何写操作按钮**。
+- 机制结论（已核实，重要）：
+  - 客户端 UI 插件（`dsh.client`）是 **profile 级**，不能随某个 preset 挂载/卸载；
+  - 原因是 `client-modules` 只扫描**宿主 Loader** 的 entries，而 preset 的子条目位于 preset registry 自己持有的内存 `EntryTree` 中，不被扫到 → 浏览器侧拿不到 bundle；
+  - 因此落地路径只能是：包装进 profile（宿主行常驻）+ **客户端侧用 `projectionValues.agentPreset === 'ops'` 做门控显隐**，靠 `sessionId` / `useSessions` 取会话标识。
+- 现状（`0.1.0-rc1`）：只读面板（CPU / 内存 / 磁盘 / 负载 / 宿主进程内存）+ 会话数与 preset 分布；`253/253` 自检 PASS；改完客户端 bundle 需**整页重载**（`location.reload()`），仅 `F5` 不够。
+
+---
+
+## 10. 数据丢失事件的机理与恢复经验
+
+### 10.1 事件形态
+一次清理/更新动作把 `<DSH_HOME>` 整体重置：`sessions`、`storages`、凭据文件、匿名 id、`skills` 目录、profile 的 `package.json` 依赖清单被重建/清空，`cordis.patch.yml` 回退到种子默认；会话正文文件（`session.v4.jsonl.zstd`）随之丢失。根因未定罪（可能来自清理类技能或第三方优化软件），**未复现**。
+
+### 10.2 恢复经验（通用，任何机器适用）
+1. 先确认 DSH 主进程为 0，再动插件安装。
+2. 会话正文可从 `billion-context` 的会话库（`<会话库>\sessions\index.db`）全量导出——**这是唯一底本，应纳入自动备份**。
+3. 插件按 profile 重装：`install-preset.ps1` 写入 `dsh.profile.bundles`，再 `dump-config` 复核含 `preset-ops` / `运维模式`。
+4. 原生技能目录（`<DSH_HOME>\skills`）若不存在，需重新迁移；`OPSskill\` 下的技能不受影响（随 bundle 走）。
+5. 事后必须复核：`verify.ps1 -Boot` + `ops-verify.ps1` 双绿；菜单技能数 11/4/13。
+
+### 10.3 `dump-config` 对 `desktop` profile 的假阴性（必读）
+宿主对 `--profile desktop` 的 `--dump-config` 会被硬编码拒绝（源码里是 `rejectElectronProfile`），实际报错文本为 `error: profile "desktop" is managed exclusively by the Electron application`。两种措辞都必须认。`tools\install-preset.ps1` 已按此识别并降级为「黄色警告 + 退出码 0」；只有「退出码 0 却没 `preset-ops`」或「不认识的错」才算失败。
+
+真要校验 desktop profile 的组合结果，用目录联结把它映射成另一个名字再 dump：
+```
+New-Item -ItemType Junction -Path "$env:TEMP\dsh-probe\profiles\desktop-probe" -Target "<DSH_HOME>\profiles\desktop"
+$env:DSH_HOME="$env:TEMP\dsh-probe"; node <bin.js> --profile desktop-probe --dump-config
+```
+验证后删联结要用 `[System.IO.Directory]::Delete()`，**不要用 `Remove-Item -Recurse`**（会跟入目标删真文件）。
+
+---
+
+## 11. 下一步待办与盲区
+
+- [x] 重挂 `dsh-ops-preset` 并跑双绿自检（2026-12-10，536/536 PASS）
+- [ ] 启动后核对运维模式菜单 11 条、`winskill/linuxskill/allskill` 三口令是否正常
+- [ ] 回填外部插件的自定义补丁，复验「ops 闸门 > 破甲注入」
+- [ ] 恢复 `<DSH_HOME>\skills` 下的原生技能（至少 `ops-emulator-vmm-bsod`）
+- [ ] 侧边栏后续：门控显隐完善 + 只读单次秒查
+- [ ] 给会话库与 `.dsh\sessions` 配自动备份（这两处是唯一底本）
+
+盲区：
+1. 事件根因未定罪、未复现。
+2. 会话导出为「消息级正文」，不含客户端会话列表与附件实体；附件对象目录在重置后是否残留**待确认**。
+3. 旧迁移目录与新仓库的关系需现场核对，避免双份源码混用。
+
+---
+
+> 已从公开版本移除：个人盘符与目录名、备份文件名与 SHA256、会话编号与消息数、日志与导出文件路径、主机标识、U 盘资产盘点明细、外部插件安装路径。这些属于作者现场证据，不影响本仓库的安装与自检；需要追溯原始记录时查阅作者本地归档。
