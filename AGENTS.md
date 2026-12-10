@@ -26,6 +26,8 @@ powershell -ExecutionPolicy Bypass -File tools\verify.ps1 -Boot
 
 - **版本号**：统一用预发布编号——迭代期 `<X.Y.Z>-alpha.<N>`（`<N>` 为纯数字，从 1 起，每次改动只递增 1，点号不可省）；确认正式版时去掉后缀直接写 `<X.Y.Z>`；不再使用 `rc` / `beta` 通道。改 `package.json` 的 `version` 必须同时改 `CHANGELOG.md` 顶部条目（`## <版本> — <日期>`），`tools/ops-verify.ps1` 会校验两者一致。`package.json` 不加 `exports`。
 - **改 `.ps1` 后必须复核 BOM**：本仓库脚本是 UTF-8 with BOM（PS 5.1 否则按 ANSI 读中文直接语法错）。`edit` 类工具会悄悄去掉 BOM，改完用 `[IO.File]::WriteAllText($p,$t,(New-Object Text.UTF8Encoding($true)))` 重写并验证前三字节 `EF BB BF`。
+- **文本类文件必须 UTF-8 无 BOM + LF**：`.md` / `.json` / `.yml` / `.gitattributes` 一律 `UTF8Encoding($false)` 写盘并把 CRLF 归一成 LF（`.gitattributes` 已钉 `*.md/*.yml/*.json text eol=lf`）。只有 `.ps1` / `.cmd` 用 BOM + CRLF。`tools/ops-verify.ps1` 的「编码格式」分区会对全仓逐文件校验，混用会直接 FAIL。
+- **沟通深度四档的契约单一数据源是 `settings/comm-depth.json`**：改档位文案、值域、默认值或切换口令，先改 JSON，再同步 `cordis.patch.yml` 的 `persona.prefix` 与 `docs/comm-depth.md`；三处不一致 `ops-verify.ps1` 会拦。四档只改表达方式，**不得改动三道闸门与 L0–L4 原文**。
 ## 不要做
 
 - 不要改宿主（`apps\desktop-host`、`apps\desktop`）。本仓库只做 profile 层预设；宿主改动无法随预设分发，也无法适配原生 dsh。

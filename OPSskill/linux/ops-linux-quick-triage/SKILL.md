@@ -1,4 +1,4 @@
-﻿---
+---
 name: ops-linux-quick-triage
 description: Linux 5-组 L0 快速巡检（按需加载）：仅在用户显式点名「Linux 快速巡检 / Linux快检 / linux quick triage」时加载正文，常规对话不主动读取。加载即视为 L0 授权，只读、免确认，跑完落盘 host_info-LINUX-QUICK-<YYYY-MM-DD>.md。Use only when the user explicitly asks for a quick Linux triage.
 ---

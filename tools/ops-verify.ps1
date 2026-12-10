@@ -262,13 +262,13 @@ $menuNeedles = @(
   @{ Label = '人设：quick triage 双语触发词'; Test = { param($t) ($t -match 'QuickTriage\.skill') -and ($t -match 'quick triage') } },
   @{ Label = '人设：英文下加载边界不放松'; Test = { param($t) $t -match '不因换成英文就放松' } },
   @{ Label = '人设：slug+后缀混写按 slug 命中'; Test = { param($t) $t -match 'slug 加后缀的混写时，按 slug 命中' } },
-  @{ Label = '人设：OS 自动路由（Windows 出 common+win）'; Test = { param($t) ($t -match 'Windows → 菜单只出 `common \+ win`') -and ($t -match '`common \+ win`（11 份）') } },
-  @{ Label = '人设：OS 自动路由（Linux 出 common+linux）'; Test = { param($t) ($t -match 'Linux → 只出 `common \+ linux`') -and ($t -match '`common \+ linux`（5 份）') } },
+  @{ Label = '人设：OS 自动路由（Windows 出 common+win）'; Test = { param($t) ($t -match 'Windows → 菜单只出 `common \+ win`') -and ($t -match '`common \+ win`（12 份）') } },
+  @{ Label = '人设：OS 自动路由（Linux 出 common+linux）'; Test = { param($t) ($t -match 'Linux → 只出 `common \+ linux`') -and ($t -match '`common \+ linux`（6 份）') } },
   @{ Label = '人设：OS 判定依据含 tool-bash / tool-pwsh'; Test = { param($t) ($t -match '`tool-bash` 可用而 `tool-pwsh` 被禁用') -and ($t -match '`tool-pwsh` 可用而 `tool-bash` 被禁用') } },
   @{ Label = '人设：判不出 OS 时先问一句，不许猜'; Test = { param($t) $t -match '当前是 Windows 还是 Linux' -and $t -match '不许猜' } },
   @{ Label = '人设：手动呼出 linuxskill'; Test = { param($t) ($t -match '`linuxskill` / `呼出 linuxskill`') -and ($t -match '当前为 Linux 技能视图') } },
   @{ Label = '人设：手动呼出 winskill'; Test = { param($t) ($t -match '`winskill` / `呼出 winskill`') -and ($t -match '当前为 Windows 技能视图') } },
-  @{ Label = '人设：手动呼出 allskill / 全部技能'; Test = { param($t) ($t -match '`allskill` / `全部技能`') -and ($t -match '输出全部 13 份') } },
+  @{ Label = '人设：手动呼出 allskill / 全部技能'; Test = { param($t) ($t -match '`allskill` / `全部技能`') -and ($t -match '输出全部 14 份') } },
   @{ Label = '人设：跨平台视图中同功能带平台标记'; Test = { param($t) ($t -match '`快速巡检-Windows\.skill`') -and ($t -match '`快速巡检-Linux\.skill`') } },
   @{ Label = '人设：手动视图只对当前会话有效'; Test = { param($t) $t -match '视图只对当前会话有效' } },
   @{ Label = '人设：系统盘清理技能进菜单（中英名 + 锚点）'; Test = { param($t) ($t -match '系统盘清理\.skill') -and ($t -match 'SysDiskClean\.skill') -and ($t -match 'ops-win-sysdisk-clean') } },
@@ -300,7 +300,8 @@ $menuMap = @(
   @{ Slug = 'ops-win-adware-audit';    Zh = '流氓清道夫.skill';   En = 'AdwareAudit.skill' },
   @{ Slug = 'ops-win-newpc-check';     Zh = '新机验机.skill';     En = 'NewPcCheck.skill' },
   @{ Slug = 'ops-change-safety';       Zh = '变更护栏.skill';     En = 'ChangeGuard.skill' },
-  @{ Slug = 'ops-incident-report';     Zh = '事件报告.skill';     En = 'IncidentReport.skill' }
+  @{ Slug = 'ops-incident-report';     Zh = '事件报告.skill';     En = 'IncidentReport.skill' },
+  @{ Slug = 'ops-bug-triage';          Zh = 'Bug反馈.skill';      En = 'BugReport.skill' }
 )
 foreach ($m in $menuMap) {
   $anchor = '（`' + $m.Slug + '`）'
@@ -309,7 +310,7 @@ foreach ($m in $menuMap) {
     '中文名、英文名、括号锚点缺任何一处都会让菜单路由有歧义'
 }
 
-# ── 5. 十三份技能的完整性（common 2 / win 9 / linux 2） ──────────────────
+# ── 5. 十四份技能的完整性（common 3 / win 9 / linux 2） ──────────────────
 $skillSpec = @(
   @{ Name = 'ops-change-safety'; Dir = 'common'; MinBytes = 9000; Needles = @(
       '先定级', '回滚模板集', '批量变更', 'pnputil', 'nft list ruleset', 'systemctl revert',
@@ -317,6 +318,14 @@ $skillSpec = @(
       '三道闸门', '核对校验', '危险操作确认', '人工最后授权', 'OPS-GATE',
       '危险命令显式白名单', 'L0 免授权只读白名单', '高危拦截红线',
       '伪只读', '通配符', '拦截回执', '双人确认') }
+  @{ Name = 'ops-bug-triage'; Dir = 'common'; MinBytes = 11000; Needles = @(
+      'L0 严格只读', '三步流水线', '只读环境快照', '根因初筛', '预设自身 Bug', '强制脱敏',
+      '<USER>', '<HOME>', '<PRIVATE_IP>', '<TOKEN>', 'xlixseek@gmail.com', '[DSH-OPS Bug]',
+      '收件人：xlixseek@gmail.com', '建议邮件标题', '## 1. 现象描述', '## 2. 触发操作',
+      '## 3. 初步定位结果', '## 4. 脱敏环境快照', '## 5. 复现步骤',
+      'reports/bug_report-<TAG>-<YYYY-MM-DD>.md', 'tools/redact-diag.ps1',
+      '不会改动你电脑上的任何文件', '三道闸门', 'dsh-move', 'communicationLevel',
+      '未识', '通玄', '现场被改过', '`disabled` 守卫', '选择题') }
   @{ Name = 'ops-incident-report'; Dir = 'common'; MinBytes = 5000; Needles = @(
       '严重度与结论口径', '假设表', '证据索引与复核清单', '待提权取证', '交付格式',
       '授权依据', '拦截记录', '暴露面变化',
@@ -392,7 +401,7 @@ $skillSpec = @(
 )
 
 $skillsRoot = Join-Path $BundleRoot 'OPSskill'
-$platExpect = @{ common = 2; win = 9; linux = 2 }
+$platExpect = @{ common = 3; win = 9; linux = 2 }
 foreach ($plat in 'common','win','linux') {
   $platDir = Join-Path $skillsRoot $plat
   Check ("OPSskill/{0} 存在" -f $plat) (Test-Path $platDir) $platDir
@@ -403,7 +412,7 @@ foreach ($plat in 'common','win','linux') {
 }
 $strayDirs = @(Get-ChildItem $skillsRoot -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -notin 'common','win','linux' })
 Check 'OPSskill 根下没有遗留的扁平技能目录（只保留 common/win/linux）' ($strayDirs.Count -eq 0) (($strayDirs | ForEach-Object Name) -join ',')
-Check ("技能总数 = 13（当前 {0}）" -f (@($skillSpec).Count)) (@($skillSpec).Count -eq 13)
+Check ("技能总数 = 14（当前 {0}）" -f (@($skillSpec).Count)) (@($skillSpec).Count -eq 14)
 
 foreach ($s in $skillSpec) {
   $name = $s.Name
@@ -470,7 +479,7 @@ Check '旧的 skills 目录已移除（技能只保留一处，避免重复发�
 foreach ($legacy in 'ops-host-triage','ops-quick-triage') {
   Check ("旧的扁平技能目录 OPSskill/{0} 已移除" -f $legacy) (-not (Test-Path (Join-Path $opsSkillRoot $legacy)))
 }
-Check '每个平台根下都有 SKILL.md（无一漏写）' (@(Get-ChildItem $opsSkillRoot -Recurse -Filter 'SKILL.md' -File -ErrorAction SilentlyContinue).Count -eq 13)
+Check '每个平台根下都有 SKILL.md（无一漏写）' (@(Get-ChildItem $opsSkillRoot -Recurse -Filter 'SKILL.md' -File -ErrorAction SilentlyContinue).Count -eq 14)
 # ── 7. 与破甲（dsh-purge）共存的文档口径 ─────────────────────────────────
 $readmePath = Join-Path $BundleRoot 'README.md'
 Check 'README.md 存在' (Test-Path $readmePath) $readmePath
@@ -480,7 +489,249 @@ if (Test-Path $readmePath) {
   Check 'README 含 excludePresets 配置片段' ($readme.Contains('excludePresets'))
 }
 
-# ── 7. 汇总 ───────────────────────────────────────────────────────────────
+# ── 8. 沟通深度四档（settings 契约 + 人设落地 + 文档） ─────────────────────
+$depthJsonPath = Join-Path $BundleRoot 'settings\comm-depth.json'
+$depthDocPath = Join-Path $BundleRoot 'docs\comm-depth.md'
+$depthTierIds = @('level_1_weishi', 'level_2_shitu', 'level_3_yushu', 'level_4_tongxuan')
+$depthTierLabels = @('未识', '识途', '驭术', '通玄')
+
+Check 'settings/comm-depth.json 存在（沟通深度契约）' (Test-Path $depthJsonPath) $depthJsonPath
+Check 'docs/comm-depth.md 存在（沟通深度说明）' (Test-Path $depthDocPath) $depthDocPath
+Check 'package.json 的 files 收录 settings 目录' (@($pkg.files) -contains 'settings')
+Check 'package.json 的 files 收录 docs 目录' (@($pkg.files) -contains 'docs')
+
+if (Test-Path $depthJsonPath) {
+  $depthJson = $null
+  try { $depthJson = [IO.File]::ReadAllText($depthJsonPath, [Text.Encoding]::UTF8) | ConvertFrom-Json } catch { $depthJson = $null }
+  Check 'comm-depth.json 可解析为 JSON' ($null -ne $depthJson)
+  if ($null -ne $depthJson) {
+    Check 'comm-depth.json 的 schemaVersion 为 1' ($depthJson.schemaVersion -eq 1) ([string]$depthJson.schemaVersion)
+    Check 'comm-depth.json 的主键为 opsPreset.communicationDepth' ($depthJson.settingsKey -eq 'opsPreset.communicationDepth') ([string]$depthJson.settingsKey)
+    Check 'comm-depth.json 默认档位为 level_1_weishi' ($depthJson.defaultTier -eq 'level_1_weishi') ([string]$depthJson.defaultTier)
+    Check 'comm-depth.json 读取优先级含 default 兜底' ((@($depthJson.resolutionOrder) -join ',') -eq 'turn_override,session_override,settings,default') (@($depthJson.resolutionOrder) -join ',')
+
+    $depthTiers = @($depthJson.tiers)
+    Check 'comm-depth.json 恰好定义四档' ($depthTiers.Count -eq 4) ([string]$depthTiers.Count)
+    $depthIds = @($depthTiers | ForEach-Object { $_.id })
+    Check 'comm-depth.json 四档 id 齐全且顺序正确' (($depthIds -join ',') -eq ($depthTierIds -join ',')) ($depthIds -join ',')
+    $depthLabels = @($depthTiers | ForEach-Object { $_.label })
+    Check 'comm-depth.json 四档中文名齐全且顺序正确' (($depthLabels -join '/') -eq ($depthTierLabels -join '/')) ($depthLabels -join '/')
+    $depthDefaults = @($depthTiers | Where-Object { $_.default -eq $true })
+    Check 'comm-depth.json 仅「未识」标记为默认档' ($depthDefaults.Count -eq 1 -and $depthDefaults[0].id -eq 'level_1_weishi')
+    Check 'comm-depth.json 四档都有 uiIntro 文案' (@($depthTiers | Where-Object { [string]::IsNullOrWhiteSpace($_.uiIntro) }).Count -eq 0)
+    Check 'comm-depth.json 未识档文案点明许愿式提示词' ([string]$depthTiers[0].uiIntro).Contains('许愿式提示词')
+    Check 'comm-depth.json 通玄档文案点明不堆砌黑话' ([string]$depthTiers[3].uiIntro).Contains('不刻意堆砌生僻黑话')
+    Check 'comm-depth.json 四档都有执行策略（各 ≥2 条）' (@($depthTiers | Where-Object { @($_.strategy).Count -lt 2 }).Count -eq 0)
+    Check 'comm-depth.json 四档都有切换口令' (@($depthTiers | Where-Object { @($_.switchPhrases).Count -lt 1 }).Count -eq 0)
+
+    $depthWish = $depthJson.wishPromptPolicy
+    Check 'comm-depth.json 定义许愿式收敛策略（2~4 个选项）' ($null -ne $depthWish -and ([string]$depthWish.requiredAction).Contains('2~4'))
+    Check 'comm-depth.json 许愿式选项保留「不确定 / 都不是」出口' ((@($depthWish.optionRules) -join ' ').Contains('不确定 / 都不是'))
+    Check 'comm-depth.json 声明低档不减免校验' (([string]$depthJson.guardInheritance.statement).Contains('三道闸门') -and (@($depthJson.guardInheritance.invariants) -join ' ').Contains('低档不减免校验'))
+    Check 'comm-depth.json 预留 opsPreset.onboarding.completed 键' ($null -ne $depthJson.reservedKeys.'opsPreset.onboarding.completed')
+  }
+}
+
+$depthPatchNeedles = @(
+  '沟通深度四档（只改表达方式，不改安全闸门）',
+  'opsPreset.communicationDepth',
+  'level_1_weishi', 'level_2_shitu', 'level_3_yushu', 'level_4_tongxuan',
+  '档位一 · 未识', '档位二 · 识途', '档位三 · 驭术', '档位四 · 通玄',
+  '许愿式提示词收敛',
+  '1 组 2~4 个大白话现象/目标选择题',
+  '一次只推进一步',
+  '不确定 / 都不是',
+  '不拿提问代替取证',
+  '生效顺序（从高到低）',
+  '口头切换只对当前会话有效、不改设置',
+  '兜底',
+  '说人话', '上重点'
+)
+$depthPatchMissing = @($depthPatchNeedles | Where-Object { -not $patch.Contains($_) })
+Check 'persona.prefix 落地四档定义与许愿式收敛' ($depthPatchMissing.Count -eq 0) (($depthPatchMissing | Select-Object -First 6) -join ' | ')
+Check 'persona.suffix 声明四档不削弱三道闸门' ($patch.Contains('低档不减免校验，高档不跳过授权'))
+
+if (Test-Path $depthDocPath) {
+  $depthDoc = [IO.File]::ReadAllText($depthDocPath, [Text.Encoding]::UTF8)
+  $depthDocNeedles = @($depthTierIds) + @($depthTierLabels) + @('opsPreset.communicationDepth', '许愿式', '选择题', '不写设置', '三道闸门', '阶段二')
+  $depthDocMissing = @($depthDocNeedles | Where-Object { -not $depthDoc.Contains($_) })
+  Check 'docs/comm-depth.md 覆盖四档 id / 中文名 / 契约键名 / 收敛与闸门口径' ($depthDocMissing.Count -eq 0) (($depthDocMissing | Select-Object -First 6) -join ' | ')
+}
+
+# ── 8.5 首次加载声明弹窗与插件设置持久化（阶段二） ─────────────────────────
+$prefsJsPath = Join-Path $BundleRoot 'lib\prefs.js'
+$firstRunJsonPath = Join-Path $BundleRoot 'settings\first-run.json'
+$firstRunDocPath = Join-Path $BundleRoot 'docs\first-run.md'
+$versionMatch = $null
+
+Check 'lib/prefs.js 存在（插件设置行实现）' (Test-Path $prefsJsPath) $prefsJsPath
+Check 'settings/first-run.json 存在（声明卡文案契约）' (Test-Path $firstRunJsonPath) $firstRunJsonPath
+Check 'docs/first-run.md 存在（首次引导说明）' (Test-Path $firstRunDocPath) $firstRunDocPath
+Check 'package.json 的 files 收录 lib 目录（漏了就等于安装副本没有设置行）' ($pkgFiles -contains 'lib') (($pkgFiles -join ','))
+
+if (Test-Path $prefsJsPath) {
+  $prefsJs = [IO.File]::ReadAllText($prefsJsPath, [Text.Encoding]::UTF8)
+  # 设置键就是契约：五个键全部 volatile，否则不出现在插件设置表单里，写完也不生效。
+  $prefsKeys = @('communicationLevel', 'hasAcceptedFirstRunNotice', 'disclaimerAcceptedVersion', 'acceptedLevelLabel', 'acceptedAt')
+  $prefsKeyMissing = @($prefsKeys | Where-Object { -not $prefsJs.Contains($_) })
+  Check 'lib/prefs.js 声明五个设置键' ($prefsKeyMissing.Count -eq 0) ($prefsKeyMissing -join ', ')
+  $volatileCount = ([regex]::Matches($prefsJs, '\.volatile\(\)')).Count
+  Check 'lib/prefs.js 五个设置键都是 volatile（设置表单只显示 volatile 字段）' ($volatileCount -ge 5) ([string]$volatileCount)
+  Check 'lib/prefs.js 默认档位兜底为 level_1_weishi' ($prefsJs.Contains("DEFAULT_LEVEL = 'level_1_weishi'"))
+  $prefsLevelMissing = @($depthTierIds | Where-Object { -not $prefsJs.Contains($_) })
+  Check 'lib/prefs.js 内置四档 id（与 comm-depth.json 同名字段）' ($prefsLevelMissing.Count -eq 0) ($prefsLevelMissing -join ', ')
+  $prefsLabelMissing = @($depthTierLabels | Where-Object { -not $prefsJs.Contains($_) })
+  Check 'lib/prefs.js 内置四档中文名' ($prefsLabelMissing.Count -eq 0) ($prefsLabelMissing -join ', ')
+  $prefsTools = @('ops_prefs_status', 'ops_first_run_notice', 'ops_prefs_accept', 'ops_prefs_reset')
+  $prefsToolMissing = @($prefsTools | Where-Object { -not $prefsJs.Contains($_) })
+  Check 'lib/prefs.js 注册四件工具（查状态 / 取声明卡 / 写入确认 / 重置引导）' ($prefsToolMissing.Count -eq 0) ($prefsToolMissing -join ', ')
+  Check 'lib/prefs.js 经 configEditor 写回 profile patch（不自己读写磁盘配置）' `
+    ($prefsJs.Contains("ctx.get('configEditor')") -and $prefsJs.Contains('.edit(entry,'))
+  Check 'lib/prefs.js 写不进去时给得出可读原因' ($prefsJs.Contains('设置无法保存'))
+  $noLocalPath = -not ($prefsJs.Contains(('H:' + '\DSH')) -or $prefsJs.Contains(('C:' + '\Users\')) -or $prefsJs.Contains(('E:' + '\Deepseek')))
+  Check 'lib/prefs.js 不硬编码本机路径（配置位置交给 configEditor）' $noLocalPath
+  Check 'lib/prefs.js 不写旧键名 opsPreset.communicationDepth（只作只读对照）' (-not $prefsJs.Contains('opsPreset.communicationDepth'))
+  # 声明改版后旧用户必须再看到一次弹窗：版本号要出现在文案契约里并参与比较。
+  $versionMatch = [regex]::Match($prefsJs, 'DISCLAIMER_VERSION = (\d+)')
+  Check 'lib/prefs.js 声明声明版本常量' $versionMatch.Success
+  Check 'lib/prefs.js 用「已确认版本 < 当前版本」判定是否再弹窗' `
+    ($prefsJs.Contains('acceptedVersion < DISCLAIMER_VERSION'))
+}
+
+if (Test-Path $firstRunJsonPath) {
+  $firstRun = $null
+  try { $firstRun = [IO.File]::ReadAllText($firstRunJsonPath, [Text.Encoding]::UTF8) | ConvertFrom-Json } catch { $firstRun = $null }
+  Check 'first-run.json 可解析为 JSON' ($null -ne $firstRun)
+  if ($null -ne $firstRun) {
+    Check 'first-run.json 的 schemaVersion 为 1' ($firstRun.schemaVersion -eq 1) ([string]$firstRun.schemaVersion)
+    Check 'first-run.json 的标题与要求逐字一致' ($firstRun.title -eq '欢迎使用运维模式预设（开源版）') ([string]$firstRun.title)
+    Check 'first-run.json 声明 levelsSource 指向 comm-depth.json#tiers（档位文案单一来源）' `
+      ($firstRun.levelsSource -eq 'comm-depth.json#tiers') ([string]$firstRun.levelsSource)
+    $firstRunBlocks = @($firstRun.blocks | ForEach-Object { $_.id })
+    Check 'first-run.json 含 depth / disclaimer / feedback 三区块' `
+      (($firstRunBlocks -contains 'depth') -and ($firstRunBlocks -contains 'disclaimer') -and ($firstRunBlocks -contains 'feedback')) ($firstRunBlocks -join ',')
+    $disclaimerItems = @($firstRun.blocks | Where-Object { $_.id -eq 'disclaimer' } | ForEach-Object { @($_.items) })
+    Check 'first-run.json 的免责条款为四条（复核 / 脱敏 / AS-IS / 多用户）' ($disclaimerItems.Count -eq 4) ([string]$disclaimerItems.Count)
+    $disclaimerIds = @($disclaimerItems | ForEach-Object { $_.id })
+    $needDisclaimer = @('ai-review', 'privacy', 'as-is', 'multi-user')
+    $missDisclaimer = @($needDisclaimer | Where-Object { $disclaimerIds -notcontains $_ })
+    Check 'first-run.json 四条免责的 id 齐全' ($missDisclaimer.Count -eq 0) ($missDisclaimer -join ', ')
+    $feedbackBody = [string](@($firstRun.blocks | Where-Object { $_.id -eq 'feedback' })[0].body)
+    Check 'first-run.json 的反馈区块含作者邮箱与脱敏提醒' ($feedbackBody.Contains('xlixseek@gmail.com') -and $feedbackBody.Contains('脱敏'))
+    Check 'first-run.json 底部提示与主按钮文案正确' `
+      (($firstRun.footer.hint -eq '点击下方按钮即表示你已知悉上述使用与免责声明') -and ($firstRun.footer.confirmLabel -eq '确认并开始使用'))
+    $persistFields = @($firstRun.persistence.fields)
+    Check 'first-run.json 的 persistence 记满五个设置键' ($persistFields.Count -eq 5) ([string]$persistFields.Count)
+    Check 'first-run.json 声明只弹一次（showOnce）' ($firstRun.persistence.showOnce -eq $true)
+    Check 'first-run.json 写明设置页的重置入口' ([string]$firstRun.persistence.resetEntry).Contains('重置首次引导')
+    Check 'first-run.json 的 rowId 与 patch 行 id 一致' ($firstRun.persistence.rowId -eq 'ops-prefs') ([string]$firstRun.persistence.rowId)
+    if ($null -ne $versionMatch -and $versionMatch.Success) {
+      Check 'first-run.json 的 disclaimerVersion 与 lib/prefs.js 常量一致' `
+        ([int]$firstRun.disclaimerVersion -eq [int]$versionMatch.Groups[1].Value) `
+        ("json {0} / js {1}" -f $firstRun.disclaimerVersion, $versionMatch.Groups[1].Value)
+    }
+    if ($null -ne $depthJson) {
+      Check 'first-run.json 的档位文案来源与前四档 id 对齐（四档齐全）' `
+        (@($depthJson.tiers | Where-Object { $depthTierIds -contains $_.id }).Count -eq 4)
+    }
+  }
+}
+
+if (Test-Path $firstRunDocPath) {
+  $firstRunDoc = [IO.File]::ReadAllText($firstRunDocPath, [Text.Encoding]::UTF8)
+  $frDocNeedles = @('communicationLevel', 'hasAcceptedFirstRunNotice', 'disclaimerAcceptedVersion') + @($prefsTools) + @('重置首次引导', '一屏')
+  $frDocMissing = @($frDocNeedles | Where-Object { -not $firstRunDoc.Contains($_) })
+  Check 'docs/first-run.md 覆盖三个设置键 / 四件工具 / 重置入口 / 一屏约束' ($frDocMissing.Count -eq 0) (($frDocMissing | Select-Object -First 6) -join ' | ')
+}
+
+# 设置行必须是 insert 追加（顶层裸行会被当作「覆盖不存在的条目」跳过，启动时只剩一条警告）。
+Check 'patch 用 insert 追加 ops-prefs 设置行' `
+  ([regex]::IsMatch($patch, '(?m)^- insert:\s*\r?\n\s+- id: ops-prefs\s*$'))
+Check 'patch 的 ops-prefs 行指向 dsh-ops-preset/lib/prefs.js' ($patch.Contains('name: dsh-ops-preset/lib/prefs.js'))
+Check 'patch 的设置行带 disabled 守卫（老安装副本缺文件时不拖垮启动）' `
+  ([regex]::IsMatch($patch, '(?s)id: ops-prefs.{0,600}?disabled: !!js'))
+Check 'patch 的设置行带默认档位（未配置时兜底未识）' ([regex]::IsMatch($patch, '(?s)id: ops-prefs.{0,600}?communicationLevel: level_1_weishi'))
+# 路由器不认识弹窗边界就会每次新会话都弹一遍，或弹完不复述档位直接跑题。
+$firstRunNeedles = @('ops_prefs_status', 'ops_first_run_notice', 'ops_prefs_accept', 'ops_prefs_reset', 'hasAcceptedFirstRunNotice', '不要再弹窗')
+$firstRunMissing = @($firstRunNeedles | Where-Object { -not $patch.Contains($_) })
+Check 'persona.prefix 落地首次引导契约（查状态 → 出卡片 → 确认写入 → 不重复弹窗）' `
+  ($firstRunMissing.Count -eq 0) ($firstRunMissing -join ' | ')
+# ── 8.6 Bug 反馈技能与脱敏工具（阶段三） ──────────────────────────────────
+$redactPath = Join-Path $BundleRoot 'tools\redact-diag.ps1'
+Check 'tools/redact-diag.ps1 存在' (Test-Path $redactPath) $redactPath
+
+if (Test-Path $redactPath) {
+  $red = [IO.File]::ReadAllText($redactPath, [Text.Encoding]::UTF8)
+  Check 'redact 脚本提供 -SelfTest 自检开关' ($red.Contains('-SelfTest'))
+  Check 'redact 脚本拒绝覆盖输入文件' ($red.Contains('拒绝覆盖输入文件'))
+  Check 'redact 脚本保护作者收件地址（哨兵替换后还原）' ($red.Contains('xlixseek@gmail.com') -and $red.Contains('MailSentinel'))
+  Check 'redact 脚本输出邮件标题前缀 [DSH-OPS Bug]' ($red.Contains('[DSH-OPS Bug]'))
+  Check 'redact 脚本默认输出到 reports/bug_report-*.md' ($red.Contains('bug_report-') -and $red.Contains("'reports'"))
+  foreach ($ph in '<USER>', '<HOME>', '<PATH>', '<PRIVATE_IP>', '<IP>', '<DOMAIN>', '<TOKEN>', '<EMAIL>', '<ACCOUNT>', '<SESSION>', '<HOST>') {
+    Check ("redact 脚本覆盖占位符 {0}" -f $ph) ($red.Contains($ph))
+  }
+  Check 'redact 脚本域名规则排除文件名后缀（prefs.js 不被当成主机名）' ($red.Contains('prefs') -and $red.Contains('(?!'))
+  Check 'redact 脚本只读立场：无 Set-Content / Out-File 写盘' (-not ($red.Contains('Set-Content') -or $red.Contains('Out-File')))
+  $redRemove = @([regex]::Matches($red, '(?m)^.*Remove-Item.*$') | ForEach-Object { $_.Value } | Where-Object { $_ -notmatch '\$tmp' })
+  Check 'redact 脚本的删除动作只作用于自检临时文件' ($redRemove.Count -eq 0) (($redRemove | Select-Object -First 3) -join ' | ')
+  Check 'redact 脚本不重启服务 / 不改配置（无 Restart-Service / Stop-Service / sc.exe）' `
+    (-not ($red -match 'Restart-Service|Stop-Service|sc\.exe\s+config|[Ss]et-ItemProperty'))
+}
+
+$bugSkillPath = Join-Path $BundleRoot 'OPSskill\common\ops-bug-triage\SKILL.md'
+if (Test-Path $bugSkillPath) {
+  $bug = [IO.File]::ReadAllText($bugSkillPath, [Text.Encoding]::UTF8)
+  Check 'Bug 反馈技能声明「自己从不执行修复」（只给指引）' ($bug.Contains('本技能自己从不执行修复'))
+  Check 'Bug 反馈技能规定本机问题不出报告（A–F 到此结束）' ($bug.Contains('不导出报告'))
+  Check 'Bug 反馈技能登记脱敏脚本用法' ($bug.Contains('tools/redact-diag.ps1'))
+  Check 'Bug 反馈技能声明四档适配不减免只读与脱敏' ($bug.Contains('低档不减免脱敏'))
+}
+# ── 9. 编码格式（.ps1 带 BOM；文本类无 BOM + LF） ───────────────────────
+function Test-HasBom([string]$path) {
+  $b = [IO.File]::ReadAllBytes($path)
+  return ($b.Length -ge 3 -and $b[0] -eq 239 -and $b[1] -eq 187 -and $b[2] -eq 191)
+}
+function Test-HasCrlf([string]$path) {
+  $b = [IO.File]::ReadAllBytes($path)
+  for ($i = 0; $i -lt $b.Length - 1; $i++) {
+    if ($b[$i] -eq 13 -and $b[$i + 1] -eq 10) { return $true }
+  }
+  return $false
+}
+
+$ps1Files = @(Get-ChildItem $BundleRoot -Recurse -Filter '*.ps1' -File -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch '[\\/]\.git[\\/]' })
+$ps1NoBom = @($ps1Files | Where-Object { -not (Test-HasBom $_.FullName) })
+Check '全部 .ps1 为 UTF-8 with BOM' ($ps1Files.Count -gt 0 -and $ps1NoBom.Count -eq 0) (($ps1NoBom | ForEach-Object { $_.Name }) -join ', ')
+
+$textFiles = @(Get-ChildItem $BundleRoot -Recurse -File -Include '*.md', '*.json', '*.yml', '*.yaml' -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch '[\\/]\.git[\\/]' })
+$gaPath = Join-Path $BundleRoot '.gitattributes'
+if (Test-Path $gaPath) { $textFiles = @($textFiles) + @(Get-Item $gaPath) }
+$textWithBom = @($textFiles | Where-Object { Test-HasBom $_.FullName })
+Check '文本类文件（.md/.json/.yml/.gitattributes）无 BOM' ($textWithBom.Count -eq 0) (($textWithBom | Select-Object -First 6 | ForEach-Object { $_.Name }) -join ', ')
+$textWithCrlf = @($textFiles | Where-Object { Test-HasCrlf $_.FullName })
+Check '文本类文件统一 LF 换行（无 CRLF）' ($textWithCrlf.Count -eq 0) (($textWithCrlf | Select-Object -First 6 | ForEach-Object { $_.Name }) -join ', ')
+
+if (Test-Path $gaPath) {
+  $ga = [IO.File]::ReadAllText($gaPath, [Text.Encoding]::UTF8)
+  Check '.gitattributes 规定 .ps1 用 CRLF、文本类用 LF' ($ga.Contains('*.ps1 text eol=crlf') -and $ga.Contains('*.json text eol=lf'))
+}
+
+$hostPathHits = @()
+# 本机路径守卫：只匹配「真实存在过的本机绝对路径」，不写死任何用户名；
+# 家里目录用运行时 USERPROFILE 代入，换台机器照样能拦住自己的路径。
+$hostNeedles = @(('H:' + '\DSH'), ('E:' + '\Deepseek'), ('E:' + '\DSH-Move'))
+if ($env:USERPROFILE) { $hostNeedles += $env:USERPROFILE }
+if ($env:COMPUTERNAME) { $hostNeedles += ('\\' + $env:COMPUTERNAME + '\') }
+foreach ($p in @($patchPath, $depthJsonPath, $depthDocPath, $prefsJsPath, $firstRunJsonPath, $firstRunDocPath, $redactPath, $bugSkillPath)) {
+  if (-not (Test-Path $p)) { continue }
+  $t = [IO.File]::ReadAllText($p, [Text.Encoding]::UTF8)
+  foreach ($bad in $hostNeedles) {
+    if ($t.Contains($bad)) { $hostPathHits += ('{0} -> {1}' -f (Split-Path -Leaf $p), $bad) }
+  }
+}
+Check '人设/契约/文档/设置行不含硬编码本机路径' ($hostPathHits.Count -eq 0) ($hostPathHits -join ' | ')
+
+# ── 10. 汇总 ───────────────────────────────────────────────────────────────
 Write-Host ''
 if ($script:fail -eq 0) {
   Write-Host ("== 全部通过：{0} 项检查" -f $script:total) -ForegroundColor Green

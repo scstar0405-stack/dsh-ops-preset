@@ -78,11 +78,24 @@ if ($failures) { Write-Host "`n前置检查失败，先修路径（-DshRoot / -N
 # 但仍要清掉，避免后续 -Boot 阶段误判。
 Remove-Item Env:\ELECTRON_RUN_AS_NODE -ErrorAction SilentlyContinue
 
-Step '1/3 插件名解析（每个 name 必须能在运行时树里找到）'
+Step '1/4 插件名解析（每个 name 必须能在运行时树里找到）'
 & $Node $checker $dshPkgDir $patch
 if ($LASTEXITCODE -eq 0) { Pass '全部插件名解析成功' } else { Fail '存在解析不到的插件名（见上）' }
 
-Step '2/3 组合层（--patch 叠加后 dump-config 必须出现 preset-ops）'
+Step '2/4 运行时自检（lib/prefs.js 真跑一遍：注册、读写设置、重置）'
+$selftest = Join-Path $root 'tools\plugin-selftest.mjs'
+& $Node $selftest $dshPkgDir
+if ($LASTEXITCODE -eq 0) { Pass '插件设置行运行时自检通过' } else { Fail '插件设置行运行时自检失败（见上）' }
+
+# 脱敏工具跑一遍自带样例：这一步只读，不碰用户配置。
+$redact = Join-Path $root 'tools\redact-diag.ps1'
+if (Test-Path $redact) {
+  $null = & powershell -NoProfile -ExecutionPolicy Bypass -File $redact -SelfTest 2>&1
+  if ($LASTEXITCODE -eq 0) { Pass '诊断脱敏脚本自检通过（21 项）' } else { Fail '诊断脱敏脚本自检失败（见上）' }
+} else {
+  Fail 'tools/redact-diag.ps1 缺失，Bug 反馈导出无脱敏出口'
+}
+Step '3/4 组合层（--patch 叠加后 dump-config 必须出现 preset-ops 与 ops-prefs）'
 $scratch = Join-Path $env:TEMP ('dsh-ops-preset-verify-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory -Force -Path $scratch | Out-Null
 $env:DSH_HOME = $scratch
@@ -96,10 +109,18 @@ if ($LASTEXITCODE -ne 0) {
   Pass (("dump-config 出现 preset-ops，" + [string]((Get-Item $dumpFile).Length) + " B"))
   $nameLine = Select-String -Path $dumpFile -Pattern 'name:\s*运维模式' | Select-Object -First 1
   if ($nameLine) { Pass '预设中文名「运维模式」已进入组合配置' } else { Fail '组合配置里找不到「运维模式」这个名字' }
+  # 设置行必须作为 insert 追加在根上（顶层裸行会被当成「覆盖不存在的条目」直接跳过），
+  # 并且 profile patch 之后才能按 id 找到它写回设置。
+  $prefsRow = Select-String -Path $dumpFile -Pattern '^\s*-\s*id:\s*ops-prefs\s*$' | Select-Object -First 1
+  if ($prefsRow) { Pass '插件设置行 ops-prefs 已进入组合配置' } else { Fail '组合配置里没有 ops-prefs 设置行' }
+  $prefsGuard = Select-String -Path $dumpFile -Pattern 'communicationLevel:\s*level_1_weishi' | Select-Object -First 1
+  if ($prefsGuard) { Pass '设置行带默认档位 level_1_weishi' } else { Fail '设置行缺少默认档位' }
+  $jsGuard = Select-String -Path $dumpFile -Pattern 'dsh-ops-preset/lib/prefs\.js' | Select-Object -First 1
+  if ($jsGuard) { Pass '设置行指向 dsh-ops-preset/lib/prefs.js' } else { Fail '设置行的 name 不是 lib/prefs.js' }
 }
 
 if ($Boot) {
-  Step '3/3 冷启动（能起服务、stderr 为空说明所有行都激活成功）'
+  Step '4/4 冷启动（能起服务、stderr 为空说明所有行都激活成功）'
   $out = Join-Path $scratch 'boot.log'
   $err = Join-Path $scratch 'boot.err'
   $proc = Start-Process -FilePath $Node -PassThru -WindowStyle Hidden `
@@ -116,7 +137,7 @@ if ($Boot) {
   if ($ready) { Pass ('服务已就绪：' + ((Select-String -Path $out -Pattern 'dsh web: http' | Select-Object -First 1).Line.Trim())) } else { Fail "没等到服务就绪（日志 $out）" }
   if ($errSize -eq 0) { Pass 'stderr 为空：所有插件行激活成功' } elseif ($errSize -gt 0) { Fail "stderr 非空（$errSize B，见 $err）" }
 } else {
-  Step '3/3 冷启动（已跳过，加 -Boot 启用）'
+  Step '4/4 冷启动（已跳过，加 -Boot 启用）'
 }
 
 Remove-Item Env:\DSH_HOME -ErrorAction SilentlyContinue

@@ -1,19 +1,37 @@
 // 校验 ops preset bundle 里每个插件名都能在当前 payload 运行时树里解析到。
 import { createRequire } from 'node:module'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 
 const dshPkgDir = process.argv[2] // <payload>\resources\app\dsh\node_modules\@deepseek-ai\dsh
 const patchFile = process.argv[3]
 const require_ = createRequire(join(dshPkgDir, 'package.json'))
 
+// bundle 自己的模块行（name 以自己的包名开头，例如 dsh-ops-preset/lib/prefs.js）不可能在
+// payload 树里解析到——它由安装进 profile 的 bundle 副本提供，所以按 bundle 根的相对文件校验。
+const bundleRoot = dirname(patchFile)
+let ownPackage = ''
+try {
+  ownPackage = JSON.parse(readFileSync(join(bundleRoot, 'package.json'), 'utf8')).name ?? ''
+} catch {
+  ownPackage = ''
+}
+
 const text = readFileSync(patchFile, 'utf8')
-const names = [...text.matchAll(/^\s*-?\s*name:\s*'([^']+)'/gm)].map((m) => m[1])
+// 只收「像包名/模块说明符」的值：配置里的展示名（例如 preset 的 name: 运维模式）不是插件名，
+// 不能被当成要解析的目标。
+const packageSpec = /^\s*-?\s*name:\s*'?((?:@[a-z0-9-]+\/)?[a-z0-9][a-z0-9._-]*(?:\/[A-Za-z0-9._-]+)*)'?\s*$/gim
+const names = [...text.matchAll(packageSpec)].map((m) => m[1].trim())
 
 const unique = [...new Set(names)]
 const missing = []
 for (const name of unique) {
   if (name.startsWith('cordis:')) continue
+  if (ownPackage && name.startsWith(`${ownPackage}/`)) {
+    const relative = name.slice(ownPackage.length + 1)
+    if (!existsSync(join(bundleRoot, relative))) missing.push(`${name} :: bundle 内缺少文件 ${relative}`)
+    continue
+  }
   try {
     require_.resolve(`${name}/package.json`)
   } catch (error) {

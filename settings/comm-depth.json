@@ -1,0 +1,120 @@
+{
+  "schemaVersion": 1,
+  "contract": "dsh-ops-preset/communication-depth",
+  "settingsKey": "opsPreset.communicationDepth",
+  "legacyKeys": ["ops.communicationDepth"],
+  "defaultTier": "level_1_weishi",
+  "resolutionOrder": [
+    "turn_override",
+    "session_override",
+    "settings",
+    "default"
+  ],
+  "resolutionNotes": [
+    "turn_override：本轮用户显式指定（含自然语言口令、选择项、设置面板改动）。",
+    "session_override：本会话内用户此前口头切过的档位，仅存活于当前会话，不写设置。",
+    "settings：插件设置中的当前档位，跨会话持久。",
+    "default：以上都拿不到时兜底为 level_1_weishi（未识）。",
+    "值不在 tiers[].id 之内视为无效：整值丢弃并回落 default，不做近似档猜测。"
+  ],
+  "guardInheritance": {
+    "statement": "四档只控制沟通深度、术语密度与澄清交互方式；L0–L4 定级、三道闸门（核对校验 / 危险操作确认 / 人工最后授权）、只读优先与高危二次确认在所有档位同等生效。",
+    "invariants": [
+      "低档不减免校验：未识档可以把术语换成大白话，但变更单、备份路径、回滚命令一项都不能少。",
+      "高档不跳过授权：通玄档默认用户懂行，但 L2 中断窗口、L3 暴露面、L4 不可逆项仍要等明确授权。",
+      "许愿式收敛不替代取证：缺信息时先做 L0 只读取证，再用查到的现象出选择题。"
+    ]
+  },
+  "wishPromptPolicy": {
+    "definition": "用户只给了症状或愿望，未给出对象、范围、时间窗、期望结果中的任何一项，即判定为许愿式提示词。",
+    "examples": [
+      "电脑卡了帮我修好",
+      "连不上怎么办",
+      "帮我弄快点",
+      "清理一下"
+    ],
+    "requiredAction": "禁止长篇猜测，直接给出 1 组 2~4 个大白话现象/目标选择题，一次只推进一步。",
+    "optionRules": [
+      "题干一句话，问的是现象或目标，不是原理。",
+      "选项使用日常说法，不塞专业名词与英文黑话。",
+      "末尾保留「不确定 / 都不是」出口，选了出口就换一条更具体的问法。"
+    ],
+    "afterAnswer": "用户选完后给下一步动作，并附状态确认选项（好了 / 还不行 / 不确定），确认前不叠加新分支。",
+    "exemption": "只读取证不因缺信息停手：能直接查的先查（L0 免授权），查完拿现象出选择题。"
+  },
+  "tiers": [
+    {
+      "id": "level_1_weishi",
+      "order": 1,
+      "label": "未识",
+      "labelEn": "Uninitiated",
+      "default": true,
+      "uiIntro": "如果没有计算机基础知识、不清楚自己的水平，或者经常给 Agent 发“帮我修好 / 怎么弄”这类许愿式提示词，请选择该模式。回答会尽量用简短大白话，遇到模糊需求时主动弹出选择题带你一步步确认。",
+      "strategy": [
+        "极简大白话：短句优先，先给直接能做的动作，不解释底层原理。",
+        "全面替换专业术语与英文黑话为日常大白话，不保留未翻译的行话。",
+        "高危操作用一句直白大白话提醒后果，例如「这一步会把数据清掉，删了找不回来」。",
+        "许愿式提问强收敛：必须直接给出 1 组 2~4 个大白话现象/目标选择题，每次只推进一步，选完再给下一步动作与状态确认选项。"
+      ],
+      "termDensity": "none",
+      "clarification": "mandatory_choice_group",
+      "switchPhrases": ["说人话", "简单点", "别讲原理", "我看不懂"]
+    },
+    {
+      "id": "level_2_shitu",
+      "order": 2,
+      "label": "识途",
+      "labelEn": "Path-aware",
+      "default": false,
+      "uiIntro": "具备基础电脑常识，希望看懂操作原因。回答会用通俗语言给出清晰步骤，遇关键概念顺手作简短白话说明，必要时通过轻量选择题确认环境与目标。",
+      "strategy": [
+        "紧凑清晰：给「操作步骤 + 一句话通俗原因」，不复述常识。",
+        "保留常见技术词，但首次出现时在括号内附简短大白话翻译。",
+        "遇到模糊需求时补 1 组轻量环境/目标选择题，不展开长篇假设。"
+      ],
+      "termDensity": "translated_on_first_use",
+      "clarification": "light_choice_group",
+      "switchPhrases": ["讲清为什么", "通俗一点", "给点解释"]
+    },
+    {
+      "id": "level_3_yushu",
+      "order": 3,
+      "label": "驭术",
+      "labelEn": "Skill-wielder",
+      "default": false,
+      "uiIntro": "熟悉常规运维或开发流程，能看懂命令、日志与配置。回答会跳过基础科普，直接给排查路径、执行步骤与回滚点，仅在缺关键参数时简短确认。",
+      "strategy": [
+        "结构化输出：排查路径、可执行命令、验证点与回滚方案。",
+        "正常使用标准行业术语，不做基础科普、不加白话注解。",
+        "仅在缺少关键 OS / 日志 / 变更范围变量时简短询问一句，不追问已可推断的信息。"
+      ],
+      "termDensity": "standard_terms",
+      "clarification": "parameter_only",
+      "switchPhrases": ["直接给命令", "按运维来", "跳过科普"]
+    },
+    {
+      "id": "level_4_tongxuan",
+      "order": 4,
+      "label": "通玄",
+      "labelEn": "Deep-adept",
+      "default": false,
+      "uiIntro": "具备扎实底层与排障经验，追求高信息密度。回答会对关键专业名词做高亮强调便于扫读，直击根因、状态流转与边界权衡，不刻意堆砌生僻黑话。",
+      "strategy": [
+        "零入门打断，直接按高阶假设与约束推演。",
+        "对关键专业名词使用加粗（**术语**）做视觉高亮，方便快速扫读。",
+        "直击根因、状态流转与边界权衡，保持人类可读的清晰表达，不刻意堆砌生僻黑话。"
+      ],
+      "termDensity": "highlighted_terms",
+      "clarification": "assume_and_flag",
+      "switchPhrases": ["上重点", "说透根因", "信息密度高一点"]
+    }
+  ],
+  "reservedKeys": {
+    "opsPreset.onboarding.completed": {
+      "type": "boolean",
+      "default": false,
+      "phase": "stage2",
+      "note": "首次加载弹窗是否已展示；阶段一仅登记键名，不读取、不写入。"
+    }
+  }
+}

@@ -15,7 +15,7 @@
 
 ## 版本号规范
 
-当前版本：**`0.1.1-alpha.8`**。规则只有两条，历史 `0.1.0-alpha.1`–`0.1.0-alpha.9` 条目与 `0.1.0-rc.1`/`rc.2` 属旧体系（CHANGELOG 里原文保留）：
+当前版本：**`0.1.1-alpha.11`**。规则只有两条，历史 `0.1.0-alpha.1`–`0.1.0-alpha.9` 条目与 `0.1.0-rc.1`/`rc.2` 属旧体系（CHANGELOG 里原文保留）：
 
 - **迭代期**：`<X.Y.Z>-alpha.<N>`，`N` 从 1 开始，每改动一次只递增 1（`0.1.1-alpha.1` → `0.1.1-alpha.2`…）。点号是分隔符，`alpha1` / `alpha-1` / `alpha.01` 不接受。
 - **转正**：在同一 `<X.Y.Z>` 上确认正式版时去掉后缀，直接写 `<X.Y.Z>`（例如 `0.1.1`）。
@@ -27,7 +27,7 @@
 
 运维模式的人设里给技能菜单定了统一渲染口径：第一列标题固定 `Skill`，内容用 `<功能简称>.skill`，用途列末尾用括号标真实 slug，点编号、说展示名、说真实 slug、说自然语言意图都落到同一份技能。
 
-技能按平台分三组：`common`（跨平台 2 份）、`win`（Windows 9 份）、`linux`（Linux 2 份），共 13 份。菜单默认**按当前 OS 自动过滤**：Windows 只出 `common + win`（11 份），Linux 只出 `common + linux`（4 份）。判定靠工具面（`tool-bash` 可用而 `tool-pwsh` 被禁用 ⇒ Linux；反之 ⇒ Windows），判不出一句就问，不许猜。跨平台审阅时用口令手动呼出：`linuxskill`（Linux 视图）、`winskill`（Windows 视图）、`allskill` / `全部技能`（13 份全出，带平台标记）。
+技能按平台分三组：`common`（跨平台 3 份）、`win`（Windows 9 份）、`linux`（Linux 2 份），共 14 份。菜单默认**按当前 OS 自动过滤**：Windows 只出 `common + win`（12 份），Linux 只出 `common + linux`（5 份）。判定靠工具面（`tool-bash` 可用而 `tool-pwsh` 被禁用 ⇒ Linux；反之 ⇒ Windows），判不出一句就问，不许猜。跨平台审阅时用口令手动呼出：`linuxskill`（Linux 视图）、`winskill`（Windows 视图）、`allskill` / `全部技能`（14 份全出，带平台标记）。
 
 中文（Windows 视图）：
 
@@ -44,6 +44,7 @@
 | 9 | `新机验机.skill` | 新机与二手验机：硬件画像/SMART/电池/激活/BitLocker 密钥（`ops-win-newpc-check`） | L0 只读核验 / 调整走闸门 |
 | 10 | `变更护栏.skill` | 变更单、备份回滚、复验，含 Linux 回滚模板（`ops-change-safety`） | L1–L4 按级门禁 |
 | 11 | `事件报告.skill` | 七段报告骨架 + 归档（`ops-incident-report`） | L0 只读免授权 |
+| 12 | `Bug反馈.skill` | 预设报错/工具异常：只读根因初筛 + 强制脱敏导出反馈（`ops-bug-triage`） | L0 只读 / 写盘只落报告 |
 
 中文（Linux 视图）：
 
@@ -53,6 +54,7 @@
 | 2 | `Linux快检.skill` | 5 组 L0 探针 / 30 秒体检（`ops-linux-quick-triage`） | L0 只读免授权 |
 | 3 | `变更护栏.skill` | 变更单、备份回滚、复验，含 systemd/apt/dnf/nft 模板（`ops-change-safety`） | L1–L4 按级门禁 |
 | 4 | `事件报告.skill` | 七段报告骨架 + 归档（`ops-incident-report`） | L0 只读免授权 |
+| 5 | `Bug反馈.skill` | 预设报错/工具异常：只读根因初筛 + 强制脱敏导出反馈（`ops-bug-triage`） | L0 只读 / 写盘只落报告 |
 
 英文（Windows view）：
 
@@ -69,6 +71,7 @@
 | 9 | `NewPcCheck.skill` | New/used PC check: hardware profile, SMART, battery, activation, BitLocker recovery key (`ops-win-newpc-check`) | L0 read-only / gated changes |
 | 10 | `ChangeGuard.skill` | Change plans, backups, rollback（`ops-change-safety`） | L1–L4 gated |
 | 11 | `IncidentReport.skill` | Seven-section report + archive（`ops-incident-report`） | L0 read-only |
+| 12 | `BugReport.skill` | Preset/tool failures: read-only triage + redacted bug report（`ops-bug-triage`） | L0 read-only / report is the only write |
 
 英文（Linux view）：
 
@@ -78,8 +81,49 @@
 | 2 | `LinuxQuickTriage.skill` | 5 L0 probes / 30-second check（`ops-linux-quick-triage`） | L0 read-only |
 | 3 | `ChangeGuard.skill` | Change plans, backups, rollback（`ops-change-safety`） | L1–L4 gated |
 | 4 | `IncidentReport.skill` | Seven-section report + archive（`ops-incident-report`） | L0 read-only |
+| 5 | `BugReport.skill` | Preset/tool failures: read-only triage + redacted bug report（`ops-bug-triage`） | L0 read-only / report is the only write |
 
 语言判定顺序（人设原文）：系统/指令层指定语言 → 本轮用户消息语言 → 本会话用户最近一次主动说出的自然语言 → 简体中文。`Skill` 列名与 `.skill` 后缀是格式锚点，任何语言下都不翻译；只翻译功能简称、用途与授权级别。宿主 UI 的 `locale.preference` 只作用于界面文案、不进模型上下文，因此不作为判断依据。
+
+## 沟通深度四档（未识 / 识途 / 驭术 / 通玄）
+
+同一个「运维模式」，表达深度可调。四档**只改沟通方式**——术语密度、解释深度、澄清交互——**不改任何安全闸门**：L0–L4 定级、三道闸门、只读优先、高危二次确认在所有档位同等生效（低档不减免校验，高档不跳过授权）。
+
+| 档位 | 枚举值 | UI 简介（设置项文案） | 执行策略 |
+|---|---|---|---|
+| **未识**（默认） | `level_1_weishi` | 如果没有计算机基础知识、不清楚自己的水平，或者经常给 Agent 发“帮我修好 / 怎么弄”这类许愿式提示词，请选择该模式。回答会尽量用简短大白话，遇到模糊需求时主动弹出选择题带你一步步确认。 | 极简大白话：短句优先、先给能直接做的动作、不解释原理；专业术语与英文黑话全部换成日常说法；高危操作用一句大白话点明后果；**许愿式提示词强制收敛成 1 组 2~4 个现象/目标选择题**，一次只推进一步 |
+| **识途** | `level_2_shitu` | 具备基础电脑常识，希望看懂操作原因。回答会用通俗语言给出清晰步骤，遇关键概念顺手作简短白话说明，必要时通过轻量选择题确认环境与目标。 | 紧凑清晰：「步骤 + 一句话通俗原因」；常见技术词保留，首次出现时括号内附大白话翻译；模糊需求补 1 组轻量环境/目标选择题 |
+| **驭术** | `level_3_yushu` | 熟悉常规运维或开发流程，能看懂命令、日志与配置。回答会跳过基础科普，直接给排查路径、执行步骤与回滚点，仅在缺关键参数时简短确认。 | 结构化：排查路径 → 可执行命令 → 验证点 → 回滚方案；标准行业术语、不做科普；只在缺关键 OS / 日志 / 变更范围参数时简短问一句 |
+| **通玄** | `level_4_tongxuan` | 具备扎实底层与排障经验，追求高信息密度。回答会对关键专业名词做高亮强调便于扫读，直击根因、状态流转与边界权衡，不刻意堆砌生僻黑话。 | 零入门打断，按高阶假设与约束推演；关键专业名词用 **加粗** 高亮便于扫读；直击根因与边界权衡，不堆生僻黑话 |
+
+**设置键**：`opsPreset.communicationDepth`（兼容只读回退 `ops.communicationDepth`），值域为上面四个枚举，默认 `level_1_weishi`。未配置、读不到、值不认识 → 一律按 **未识** 兜底，不猜「大概想要高档」；口头切换只活在本会话，用户说「以后都这样」才提示去设置里改。
+
+**对话里临时换档（识别即生效，不用解释编号）**：说人话 / 简单点 / 别讲原理 → 未识；讲清为什么 / 通俗一点 → 识途；直接给命令 / 按运维来 → 驭术；上重点 / 说透根因 / 信息密度高一点 → 通玄。
+
+**许愿式提问怎么收敛**：输入只给症状或愿望、缺对象/范围/时间窗/期望结果任一项（「电脑卡了帮我修好」「连不上怎么办」「清理一下」）即视为许愿式提示词。禁止长篇猜测，直接给 1 组 2~4 个大白话现象/目标选择题，一次只推进一步，末尾留「不确定 / 都不是」出口，选完给下一步动作 + 「好了 / 还不行 / 不确定」确认项。**例外**：只读取证不因缺信息停手——能直接查的先查（L0 免授权），拿查到的现象出选择题。
+
+契约细节见 `docs/comm-depth.md` 与 `settings/comm-depth.json`；首次加载弹窗与插件设置持久化见下节。
+
+## 首次加载声明弹窗与插件设置（阶段二）
+
+装进 profile 后，插件设置页会多出一行 **`ops-prefs`**（运维模式预设的设置行）。它只有三件「跨会话要记住的东西」：
+
+| 设置键 | 类型 | 默认 | 作用 |
+|---|---|---|---|
+| `communicationLevel` | 四档枚举 | `level_1_weishi` | 当前沟通深度档位，人设路由器优先读它 |
+| `hasAcceptedFirstRunNotice` | 布尔 | `false` | 首次加载声明是否已确认；为 `true` 后新会话不再自动弹窗 |
+| `disclaimerAcceptedVersion` | 整数 | `0` | 已确认的声明版本；小于当前声明版本（`1`）时会再提示一次 |
+
+另有 `acceptedLevelLabel` / `acceptedAt` 两个只读对照字段（确认时选中的档位中文名与 ISO 时间），不参与路由判定。
+
+**首次弹窗**：新会话先查一次状态，未确认就渲染一次声明卡——标题、四档单选（默认选中「未识」）、四条必读声明（AI 辅助与命令复核 / 隐私与脱敏 / 免责 AS-IS / 多用户与本地设置）、Bug 反馈渠道、底部「确认并开始使用」。声明卡文案来自 `settings/first-run.json`，四档名称与 UI 简介直接取 `comm-depth.json` 的 `tiers`（**只有一份原文**，不会两处漂移）。点确认后写入设置行，**之后新会话不再弹窗、不再追问档位**。
+
+**换人或重看（两条路都能走）**：
+
+- **插件设置里改字段**：设置行 `ops-prefs` 的表单字段就是入口——把 `hasAcceptedFirstRunNotice` 关回 `false`（或把 `disclaimerAcceptedVersion` 调到低于当前版本、或直接改 `communicationLevel`）即可，下一次新会话自动重新弹窗。这就是契约里那条「查看使用与免责声明 / 重置首次引导」入口的落地形式：宿主设置页按 volatile 字段渲染表单，不需要额外客户端组件。
+- **对话里说一句**：说「换人用 / 重新看声明 / 重置首次引导」，模型会调 `ops_prefs_reset`——`notice_only` 保留当前档位只重看声明，`full` 连档位一起回默认「未识」，重置后下一轮重新走一遍确认。
+
+**约束**：弹窗只改表达与澄清方式，`L0`–`L4` 定级、三道闸门、只读优先在任何档位、任何确认状态下同样生效。说明见 `docs/first-run.md`。
 
 ## 目录
 
@@ -88,11 +132,12 @@
 | `package.json` | 包声明 + `dsh.bundle.patch` 指向下面的 patch |
 | `cordis.patch.yml` | 唯一一条 `insert`：`preset-ops`（`id: ops`、`name: 运维模式`、`order: 30`）+ 人设 + 工具面 |
 | `OPSskill/` | **运维模式的私有技能根**：`skill-filesystem` 挂 `common`/`win`/`linux` 三个子目录（它只扫直接子目录、不递归），预设自带私有 `skills` 注册表，所以运维会话的技能菜单里不会出现宿主自带/用户级/项目级的技能 |
-| `OPSskill/common/` | 跨平台技能：`ops-change-safety`、`ops-incident-report` |
+| `OPSskill/common/` | 跨平台技能（3 份）：`ops-change-safety`、`ops-incident-report`、`ops-bug-triage` |
 | `OPSskill/win/` | Windows 技能（9 份）：`ops-win-host-triage`、`ops-win-quick-triage`、`ops-emulator-vmm-bsod`、`ops-win-sysdisk-clean`、`ops-win-fulldisk-clean`、`ops-win-net-rescue`、`ops-win-perf-triage`、`ops-win-adware-audit`、`ops-win-newpc-check` |
 | `OPSskill/linux/` | Linux 技能（2 份）：`ops-linux-host-triage`、`ops-linux-quick-triage` |
 | `OPSskill/common/ops-change-safety` | 变更单模板、备份与回滚命令、四步复验、七条陷阱；回滚模板覆盖 Windows（服务/驱动/防火墙）与 Linux（systemd drop-in、apt 版本回装、dnf history、nft/iptables/firewalld 快照） |
 | `OPSskill/common/ops-incident-report` | 七段运维报告骨架 |
+| `OPSskill/common/ops-bug-triage` | **只读诊断与脱敏 Bug 反馈**（`Bug反馈.skill`）：第一步 8 项只读环境快照（版本号、安装位置、当前档位、标准版/`dsh-move` 便携版、OS、核心配置完整性、自检摘要）→ 第二步 A–J 根因分流（本机环境/误配置 vs 预设自身 Bug，前者只给指引、不出报告）→ 第三步 10 条脱敏规则 + 五段标准化报告（收件人 `xlixseek@gmail.com`、标题前缀 `[DSH-OPS Bug]`）；写盘唯一出口是 `reports/bug_report-<TAG>-<YYYY-MM-DD>.md` |
 | `OPSskill/win/ops-win-host-triage` | Windows 14 维只读取证：系统基线、服务进程、端口连接、磁盘日志、计划任务自启、网络/DNS/代理/时间、防火墙、补丁、账号审计、崩溃与 WinDbg；含「每日只读取证定时任务（L0）」调度模板与归档 |
 | `OPSskill/win/ops-win-quick-triage` | **Windows 精简快速巡检**（`quick triage`）：5 组 L0 只读探针，落盘 `host_info-WIN-QUICK-<DATE>.md`；按需加载，不随会话预读正文 |
 | `OPSskill/win/ops-win-net-rescue` | **上网急救**（`网络急救.skill`）：四方向结论卡（本地没连上 / DNS 抽风 / 代理残留 / 目标侧）+ 五步 L0 链（网卡与 IP·DNS、网关→纯 IP→域名三层、系统代理与 WinHTTP、hosts 条目核查、关键服务与时钟）+ L1–L3 修复定级 + 八条误判 |
@@ -106,8 +151,11 @@
 | `OPSskill/linux/ops-linux-quick-triage` | **Linux 精简快速巡检**：5 组 L0 探针 + 「Linux 侧常见误判」，落盘 `host_info-LINUX-QUICK-<DATE>.md`；按需加载 |
 | `tools/install-preset.ps1` | 一条命令装进指定 profile（装包 → 并入 bundles → dump-config 自检） |
 | `tools/check-preset.mjs` | 校验 patch 里每个插件名都能在指定 DSH 运行时树里解析 |
-| `tools/verify.ps1` | 三段自检：插件名解析 / `--dump-config` 组合 / 冷启动无 stderr |
-| `tools/ops-verify.ps1` | 内容自检：patch 结构（含三平台 `customSkillDirs`）、人设口径与平台路由、13 份技能的 frontmatter / 字数下限 / 关键小节、归档工具、更名守卫（无 `exports` / 无旧包名残留，字段数见脚本汇总行）；含「tool-schedule 无 static Config、不得臆造 config」守卫 |
+| `tools/verify.ps1` | 四段自检：插件名解析 / **插件设置行运行时自检**（含脱敏脚本 `-SelfTest` 21 项） / `--dump-config` 组合（含 `ops-prefs`） / 冷启动无 stderr |
+| `tools/ops-verify.ps1` | 内容自检：patch 结构（含三平台 `customSkillDirs`）、人设口径与平台路由、14 份技能的 frontmatter / 字数下限 / 关键小节、归档工具、更名守卫（无 `exports` / 无旧包名残留，字段数见脚本汇总行）、**沟通深度四档契约与落点**、**首次弹窗与设置持久化契约**、**诊断脱敏管线（脚本自检 / 拒绝覆盖输入 / 作者邮箱哨兵 / 占位符齐全 / 只读立场）**、**全仓编码格式（`.ps1` 带 BOM；文本类无 BOM + LF）**；含「tool-schedule 无 static Config、不得臆造 config」守卫 |
+| `tools/redact-diag.ps1` | **诊断脱敏器**（`-InFile` / `-OutFile` / `-Tag WIN|LINUX` / `-Template` / `-SelfTest`）：一次过替换主机名、用户名、家目录、绝对路径、私网/公网 IP、域名、Token、账号、会话标识，作者邮箱例外保留；输入=输出直接拒绝 |
+| `lib/prefs.js` | **插件设置行实现**（patch 条目 `ops-prefs`）：五个 volatile 设置键 + 四件工具 `ops_prefs_status` / `ops_first_run_notice` / `ops_prefs_accept` / `ops_prefs_reset`，写入经 `configEditor` 落 profile patch |
+| `docs/comm-depth.md` | 沟通深度四档说明：配置键与值域、读取优先级与容错、四档文案与策略、许愿式收敛判定与示例、闸门继承清单、阶段二/三衔接 |
 | `tools/md2docx.py` | Markdown → Word 渲染器（python-docx）：标题 / 表格 / 围栏代码 / 列表 / 引用；`--html` 出带样式中间页供无头浏览器打印 |
 | `tools/archive-host-info.ps1` | 一键归档 `host_info-*.md` → `reports\archive\` 下的 `.docx` / `.pdf`，源文件只读、SHA256 前后核对；Word COM 带 15s 超时强杀与无头浏览器降级 |
 | `docs/HANDOFF.md` | 交接文档：现状、验证证据、坑、下一步 |
@@ -158,7 +206,7 @@ powershell -ExecutionPolicy Bypass -File tools\verify.ps1 -Boot
 
 默认按 `-DshRoot` → `$env:DSH_ROOT` → 运行中的 DSH 进程 → 常见安装位置 自动探测；都不命中就显式传 `-DshRoot '<运行时根>'`（已安装版例如 `<DSH 安装目录>`）或 `-Node` / `-DshBin`。
 
-内容自检（**536** 项断言：patch 结构、人设口径、三平台技能完整性、归档工具、BOM、更名守卫）：
+内容自检（**603** 项断言：patch 结构、人设口径、三平台技能完整性、归档工具、BOM、更名守卫）：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\ops-verify.ps1
@@ -244,7 +292,7 @@ powershell -ExecutionPolicy Bypass -File tools\archive-host-info.ps1
 
 ## 版本
 
-- 当前版本：`0.1.1-alpha.8`（包名 `dsh-ops-preset`；更名契约对齐 + `install-preset` 假阴性修复；三平台技能分层 + OS 路由菜单 + 磁盘清理主从技能 + 普惠技能四件套：网络急救 / 卡顿揪凶 / 流氓清道夫 / 新机验机）。
+- 当前版本：`0.1.1-alpha.11`（包名 `dsh-ops-preset`；**只读诊断与脱敏 Bug 反馈技能 `ops-bug-triage` + `tools/redact-diag.ps1` 脱敏器（21 项自检）**；首次加载声明弹窗 + 插件设置持久化（四档档位 / 确认标记 / 重看与重置入口）；沟通深度四档（未识 / 识途 / 驭术 / 通玄）+ 许愿式提问收敛 + settings 契约；更名契约对齐 + `install-preset` 假阴性修复；三平台技能分层 + OS 路由菜单 + 磁盘清理主从技能 + 普惠技能四件套：网络急救 / 卡顿揪凶 / 流氓清道夫 / 新机验机）。
 - 自检基线：`dsh 0.2.2-rc.5`（每个插件名都在该版本运行时树里实测存在）。
 - 上游升到 `0.2.3-rc.1` 时需要复检插件名漂移，见 `docs/HANDOFF.md`。
 

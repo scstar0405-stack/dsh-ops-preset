@@ -7,7 +7,7 @@
 
 - 仓库根：`<repo>`（独立 git 仓库）
 - 前身：作者另一个私有仓库中的初版（包名曾为 `@dsh-ops/preset`，属历史名，已改名到 `dsh-ops-preset`）
-- 版本：`0.1.1-alpha.8`（预发布编号，规则见 CHANGELOG 末尾「版本号规范」），自检基线 DSH `0.2.2-rc.5`
+- 版本：`0.1.1-alpha.11`（预发布编号，规则见 CHANGELOG 末尾「版本号规范」），自检基线 DSH `0.2.2-rc.5`
 - 一句话：给 DSH 加「运维模式」的**纯声明式 profile bundle**，原生 dsh 与 dsh-move 便携版通用。
 
 ---
@@ -20,6 +20,7 @@
 | 包声明 | `package.json` | `dsh-ops-preset`，`dsh.bundle.patch → ./cordis.patch.yml` |
 | 技能（common） | `OPSskill/common/ops-change-safety/SKILL.md` | 20.8 KB |
 | 技能（common） | `OPSskill/common/ops-incident-report/SKILL.md` | 7.7 KB |
+| 技能（common） | `OPSskill/common/ops-bug-triage/SKILL.md` | 15.7 KB（只读诊断 + 强制脱敏导出 Bug 反馈） |
 | 技能（win） | `OPSskill/win/ops-win-host-triage/SKILL.md` | 21.2 KB |
 | 技能（win） | `OPSskill/win/ops-win-quick-triage/SKILL.md` | 6.0 KB |
 | 技能（win） | `OPSskill/win/ops-emulator-vmm-bsod/SKILL.md` | 11.8 KB |
@@ -34,7 +35,10 @@
 | 安装器 | `tools/install-preset.ps1` | 装包 + 并入 `dsh.profile.bundles` + dump-config 自检 |
 | 名字解析检查 | `tools/check-preset.mjs` | 逐个 `resolve(<name>/package.json)` |
 | 三段自检 | `tools/verify.ps1` | 名字解析 / 组合层 / 冷启动（`-Boot`） |
+| 诊断脱敏器 | `tools/redact-diag.ps1` | 用户名 / 路径 / IP / 域名 / Token / 账号一次过替换，`-SelfTest` 21 项，拒绝覆盖输入 |
 | 机制笔记 | `docs/design-notes.md` | 预设链路、加工具/加技能/加子模式的方法、版本漂移清单 |
+| 沟通深度契约 | `settings/comm-depth.json` | 四档 id / 中文名 / UI 文案 / 策略 / 切换口令 / 读取优先级 / 许愿式收敛 / 闸门继承 |
+| 沟通深度说明 | `docs/comm-depth.md` | 键名与值域、兜底与容错、四档示例、阶段二/三衔接 |
 
 模式本身：`id: ops`、显示名 **运维模式**、`order: 30`（排在标准/PTC/极简/创造之后）。
 
@@ -62,23 +66,28 @@ powershell -ExecutionPolicy Bypass -File <repo>\tools\verify.ps1 -Boot
   PASS  dsh package dir → ...\node_modules\@deepseek-ai\dsh
   PASS  cordis.patch.yml → <repo>\cordis.patch.yml
 
-== 1/3 插件名解析（每个 name 必须能在运行时树里找到）
-checked 30 names
+== 1/4 插件名解析（每个 name 必须能在运行时树里找到）
+checked 31 names
 all plugin names resolve in the payload runtime
   PASS  全部插件名解析成功
 
-== 2/3 组合层（--patch 叠加后 dump-config 必须出现 preset-ops）
+== 2/4 运行时自检（lib/prefs.js 真跑一遍：注册、读写设置、重置）
+plugin-selftest: 49 项全部通过
+  PASS  插件设置行运行时自检通过
+  PASS  诊断脱敏脚本自检通过（21 项）
+
+== 3/4 组合层（--patch 叠加后 dump-config 必须出现 preset-ops）
   PASS  dump-config 出现 preset-ops
   PASS  预设中文名「运维模式」已进入组合配置
 
-== 3/3 冷启动（能起服务、stderr 为空说明所有行都激活成功）
+== 4/4 冷启动（能起服务、stderr 为空说明所有行都激活成功）
   PASS  服务已就绪：dsh web: http://127.0.0.1:<port>/?token=...
   PASS  stderr 为空：所有插件行激活成功
 
 全部通过。
 ```
 
-内容自检（`tools/ops-verify.ps1`，当前断言数 **536**）：`== 全部通过：536 项检查`。
+内容自检（`tools/ops-verify.ps1`，当前断言数 **663**）：`== 全部通过：663 项检查`。
 
 安装器端到端（从零，profile 不存在；`-DshHome` 指向一次性目录以免污染真实 profile）：
 
@@ -113,7 +122,7 @@ base=file:///<DSH_HOME>/profiles/none/      ← 未安装该包的 profile
 
 两个推论，别踩：
 
-1. **`verify.ps1` 的 2/3 段（`--patch` + 未装包的临时 profile）不会触发这个表达式**——`customSkillDirs` 是行实例化时才求值的，所以 dump-config 过了不代表技能路径能解析。技能路径要用「已装进 profile」的方式验（上面这段）。
+1. **`verify.ps1` 的 3/4 段（`--patch` + 未装包的临时 profile）不会触发这个表达式**——`customSkillDirs` 是行实例化时才求值的，所以 dump-config 过了不代表技能路径能解析。技能路径要用「已装进 profile」的方式验（上面这段）。
 2. 这也解释了为什么 `package.json` 不能写 `exports`：`exports` 会挡住 `dsh-ops-preset/package.json` 这个子路径，解析直接抛错，技能一个都加载不到。
 
 ---
@@ -177,6 +186,7 @@ powershell -ExecutionPolicy Bypass -File <repo>\tools\install-preset.ps1 `
 
 按「用户价值 / 改到哪一层」排序，括号里是影响面：
 
+0. ~~沟通深度阶段二~~（**已完成，见下「首次弹窗与设置持久化（0.1.1-alpha.10）」**）：首次加载弹窗按 `settings/comm-depth.json` 的 `tiers[].uiIntro` 展示四档并让用户选一次，选择写入 `opsPreset.communicationDepth` 持久化；阶段三再与侧边栏胶囊联动展示当前档位。契约已在阶段一定稿（`docs/comm-depth.md`），**不要再改键名与枚举**。
 1. **真正在 GUI 里验收**（bundle）：把模式装进 `desktop` profile → 下拉出现「运维模式」→ 跑一轮真任务看人设是否生效。**最该先做，因为没有 GUI 验收就只是静态自检。**
 2. **危险命令拦截**（bundle + 一个 hook 插件，`~150 行`）：在 tool 执行前匹配 `format`/`rm -rf`/`DROP TABLE`/`shutdown` 等模式，命中则要求显式确认。纯插件层可做（`packages/host/tool` 的执行钩子），与预设一起装。
 3. **审计留痕**（插件，`~200 行`）：把每次工具调用写成 `audit.jsonl`（时间/主机/命令/退出码/是否只读），放 `<DSH_HOME>\ops\audit.jsonl`，再加一个 `tool-ops-audit` 查询工具。运维场景的硬需求。
@@ -197,6 +207,38 @@ powershell -ExecutionPolicy Bypass -File <repo>\tools\install-preset.ps1 `
 
 本仓库是独立 git 仓库（`main` 分支），基线提交见 `git log`；是否配置 remote 以仓库当前状态为准。
 提交约定：语义化前缀 + 中文正文可混排，但**提交信息文件必须是 UTF-8 无 BOM**（用 `[IO.File]::WriteAllText(..., UTF8Encoding($false))` + `git commit -F`），否则主题行会带 `﻿`。
+
+## 沟通深度四档（0.1.1-alpha.9）
+
+四档（未识 / 识途 / 驭术 / 通玄）已在 `persona.prefix` 落地，契约在 `settings/comm-depth.json`，说明在 `docs/comm-depth.md`。要点：`opsPreset.communicationDepth` 单键、四枚举、默认 `level_1_weishi`、未配置/读不到/值不认识一律兜底未识；口头切换只活当前会话、不写设置。四档只改表达层，L0–L4 与三道闸门原文未动。「许愿式提示词」= 缺对象/范围/时间窗/期望结果任一项，处理方式是 1 组 2~4 个大白话选择题、一次推进一步、末尾留「不确定 / 都不是」出口，L0 只读取证先查再问。`ops-verify.ps1` 第 8 分区（四档契约与落点）与第 9 分区（`.ps1` 带 BOM、文本类无 BOM + LF）会拦回归。
+
+## 首次弹窗与设置持久化（0.1.1-alpha.10）
+
+阶段二把阶段一的「口头档位」变成「跨会话记得住的设置」。三层落地：
+
+1. **插件设置行 `ops-prefs`**（`lib/prefs.js`，patch 里用 `- insert:` 追加到根）：5 个 volatile 键——`communicationLevel`（四档枚举，默认 `level_1_weishi`）、`hasAcceptedFirstRunNotice`（bool，默认 false）、`disclaimerAcceptedVersion`（int，默认 0）、`acceptedLevelLabel`、`acceptedAt`（两项只读对照）。四个工具：`ops_prefs_status`（读状态 + 该不该弹）、`ops_first_run_notice`（返回整张声明卡）、`ops_prefs_accept`（写档位 + 确认标记 + 版本 + 时间）、`ops_prefs_reset`（`notice_only` 保档重看 / `full` 连档回默认）。
+2. **声明卡文案唯一来源**：`settings/first-run.json` 存标题/副标题/三区块/四条免责/反馈/底部按钮，`levelsSource` 指向 `comm-depth.json#tiers`——四档名称与 UI 简介不复制第二份，`tools/plugin-selftest.mjs` 逐字比对两处，谁改漏谁掉断言。
+3. **写入路径**：`ctx.get('configEditor')` → `editor.edit(entry, change)` 落 profile patch 顶层条目；缺 `configEditor` 或条目时报 `设置无法保存…`，不静默失败。
+
+两个踩过的硬坑（别再踩）：
+
+- **patch 顶层裸行不能新增条目**。`@deepseek-ai/dsh-app-boot` 的 `applyPatches` 只认 `insert` 新建：无 `insert` 时按 `id` 查已有条目，查不到就 `warn` + `continue`。所以设置行必须是 `- insert:` 块；而 config-editor 写回的是顶层 `{id,name,config}`，正好按 id 命中这个 insert 条目。
+- **工具参数的可选字段不能写 `required: false`**。`dsh-tools` 转 JSON Schema 时只接受「存在即 true」，否则 `JsonSchemaError: parameters.mode.required must be true when present`。可选就整行省略。
+
+自检：`tools/plugin-selftest.mjs` 49 项（临时目录造最小包布局真跑一次 `apply`：注册、读写、重置、非法输入、缺依赖报错、以及从 patch 原文抽 `disabled: !!js` 守卫表达式实测「没装→跳过、装了→生效」）；`tools/ops-verify.ps1` 第 8.5 分区 33 项；`tools/verify.ps1` 变四段。当前合计 **603** 项静态断言 + 49 项运行时自检。
+## 只读诊断与脱敏 Bug 反馈（0.1.1-alpha.11）
+
+阶段三加的是「用户遇到异常时能自助）」这条链路：`OPSskill/common/ops-bug-triage/SKILL.md` + `tools/redact-diag.ps1`。
+
+1. **技能是 L0 严格只读**：8 项环境快照全部走只读命令（版本号、包名与安装位置、当前档位、标准版 vs `dsh-move`、OS、核心配置完整性、自检摘要、宿主报错原文），写盘只有一个出口 `reports/bug_report-<TAG>-<YYYY-MM-DD>.md`，技能自己从不执行修复。
+2. **A–J 分流是这道坎的关键**：A 没装/装错位、B 前置依赖缺失、C 目录权限、D JSON/YAML 语法损坏、E 环境变量缺失、F 老版本残留 ⇒ 本机环境问题，按当前档位给指引后**到此结束、不导出报告**；G 宿主版本漂移、H 预设规则冲突、I 代码缺陷、J 未知 ⇒ 才进报告流程。少了这层分流，技能会把自己没装好的锅甩给上游。
+3. **脱敏是硬底线**：`tools/redact-diag.ps1` 按长到短一次性替换主机名、用户名、家目录、绝对路径、私网/公网 IP、域名、Token、账号、会话标识；域名规则带后缀负向前瞻（否则 `prefs.js` 会被当成主机名吃掉）；作者邮箱用哨兵保护，不会被自己的邮箱规则抹掉；输入=输出直接拒绝。
+4. **报告格式固定**：收件人 `xlixseek@gmail.com`、标题 `[DSH-OPS Bug] <异常摘要> (v<版本> / <档位>)`、五段正文（现象 / 触发操作 / 初步定位 / 脱敏环境快照 / 复现步骤），用户直接整段复制发信。
+5. **档位适配**：未识/识途先说一句「不会改动你电脑上的任何文件」再给 2~4 个大白话选择题；驭术/通玄 直接给根因结论与结构化报告。四档都不减免脱敏。
+
+自检：`tools/ops-verify.ps1` 第 8.6 分区 23 项 + 技能本体 40+ needle；`tools/verify.ps1` 步骤 2/4 追加 `-SelfTest` 21 项。当前合计 **663** 项静态断言。
+
+一个编码坑（本轮踩到，已修）：批量改写 `cordis.patch.yml` 与 `tools/ops-verify.ps1` 时，行内反引号曾被误替换成字母 `c`（`\`common + win\`` → `ccommon + winc`），续行反引号被打掉后 `Check 'x' \`` 的测试表达式会变成独立语句、断言静默失效（脚本仍 exit 0）。修复方式：以 `HEAD` 版本为参照逐行比对还原，再用「反引号数量/续行孤立行/ParseFile 零错误」三条自检兜住；以后改这两个文件请用编辑器或 `write` 工具写整段文本，不要用命令行的字符串替换拼接反引号。
 
 ## 更名记录（0.1.1-alpha.7）
 

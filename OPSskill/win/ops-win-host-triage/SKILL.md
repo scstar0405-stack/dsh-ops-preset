@@ -1,4 +1,4 @@
-﻿---
+---
 name: ops-win-host-triage
 description: Use when triaging a Windows host as a sysadmin — a 14-dimension read-only evidence sweep (identity, services, processes, ports and exposure, disks, memory and dumps, crashes, drivers, event logs, scheduled tasks, network/DNS/proxy/time, firewall, patches, accounts and blind spots). Loading it grants no permission to modify the host; every command is L0 read-only. 中文：Windows 主机 14 维只读取证，仅在需要现场排障时加载正文。
 ---
