@@ -1,9 +1,9 @@
 {
   "name": "dsh-ops-preset",
-  "version": "0.1.1-alpha.15",
+  "version": "0.1.1-alpha.16",
   "private": true,
   "type": "module",
-  "description": "运维模式（Ops Mode）：面向 Windows / Linux 主机、服务与网络的现场排障与变更执行预设。纯声明式 bundle，可装入任意 DSH profile（原生 dsh 与 dsh-move 便携版通用）。",
+  "description": "运维模式（Ops Mode）：面向小白到专家的 Windows / Linux 系统排障 Agent 预设。纯声明式 bundle，任意 DSH profile 可装（原生 dsh 与 dsh-move 便携版通用）：大白话提问 + 四档沟通深度，先只读后动手、变更带确认护栏。",
   "keywords": [
     "dsh-bundle",
     "dsh-agent-preset",

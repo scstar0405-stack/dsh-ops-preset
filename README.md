@@ -13,9 +13,48 @@
 - **不改他人**：只 `insert` 一行 `@deepseek-ai/dsh-agent-preset`，不动 profile 里任何已有行，卸载即消失。
 - **两边通用**：同一份目录既能装进原生 dsh 的 profile，也能装进 `dsh-move` 便携版的 `.dsh` —— 因为「模式」本身就是 profile 层的一行配置。
 
+## 定位：给所有人用的 Windows / Linux 系统排障预设
+
+这个预设不是「运维专家的专用面板」，而是**从完全不懂到资深运维共用同一套排障流程**：谁在提问、它怎么听懂你、能替你动手到哪一级，三件事分开控制。
+
+| 你是谁 | 默认档位 | 看到的回答 |
+|---|---|---|
+| 完全不懂电脑，只会说「帮我修好」「连不上怎么办」 | **未识**（默认） | 不长篇猜，先给 2~4 个一眼能懂的选项让你点；一句话说清这步会不会丢数据；修完给「好了 / 还不行」确认项 |
+| 懂一点，想听懂原因 | **识途** | 步骤 + 一句话通俗原因；专业词首次出现附白话翻译 |
+| 熟悉运维或开发，能读命令与日志 | **驭术** | 排查路径 → 可执行命令 → 验证点 → 回滚方案，跳过科普 |
+| 资深排障，要信息密度 | **通玄** | 关键术语加粗扫读，直击根因、状态流转与边界权衡 |
+
+同一台机器、同一个问题，两种提问的差别：
+
+- **小白**问「C 盘红了怎么办」→ 先用 `系统盘清理.skill`（`ops-win-sysdisk-clean`）跑一轮 L0 只读扫描（免授权），给一张「谁占了空间」的人话清单；再说清哪些能删、删了会怎样，等你点头才动手，删完给复验命令。
+- **专家**说「按 ops-win-sysdisk-clean 出 S0–S3 分级，S3 一律不碰，给回滚」→ 直接给分级表 + 清理提案 + 复验与回滚命令，不解释基础概念。
+
+**四档只改沟通方式，不改安全闸门**：L0–L4 定级、三道闸门（核对校验 → 危险操作确认 → 人工最后授权）、只读优先在任何档位同等生效。
+
+- **先只读，后动手**：排查阶段默认只跑只读命令（看状态、看日志、看配置、测连通），L0 免授权直接做；要写、要重启、要删、要改配置，先给影响面与回滚，再等一句「执行」。
+- **变更带护栏**：每次写入先定级（L1 配置 / L2 服务启停 / L3 网络与防火墙 / L4 驱动与内核），附备份路径、完整回滚命令与复验命令；命中 L4 红线直接给拦截回执（目标 / 为什么危险 / 可逆性 / 替代方案）。
+- **首条回复带状态角标**：每个新会话的第一条回复，第一行是 `〔档位 · 安全档 · 状态〕`，例如 `〔未识 · L0 只读 · 三道闸门生效〕`、`〔驭术 · L2 已授权 · 三道闸门生效〕` —— 一眼看到「当前用哪档、已授权到哪一级」。角标只是状态提示，不替代变更单、不替代当次确认。
+- **出问题能反馈**：预设本身报错、技能菜单或路由不对时走 `Bug反馈.skill`（`ops-bug-triage`）：只读初筛 → 判定是本机环境还是预设缺陷 → 过 `tools/redact-diag.ps1` 脱敏后落一份 `reports/bug_report-<TAG>-<YYYY-MM-DD>.md`；用户名、家目录、绝对路径、IP、域名、Token、账号一律换占位符，写盘只有这一个出口。
+- **顺手能看能交付**：取证报告可归档成 Word / PDF（`tools/archive-host-info.ps1`），源 `.md` 始终保留。
+
+### 预设卡片简介（`设置 → Agent 预设`）
+
+卡片上那行简介是刻意压短的（**59 字**，卡片按单/双行截断，长文案只会被吃掉尾巴）：
+
+> 面向小白到专家的 Windows / Linux 系统排障预设：大白话提问、四档沟通深度，先只读后动手、变更前先确认。
+
+### 关于「模式说明 / 如何使用」
+
+这两处引导**当前宿主没有挂载点**，实测结论（`dsh 0.2.2-rc.5`）：
+
+- 设置页里「模式说明 / 如何使用」两个按钮只在 `presetGuide(row.id, ...)` 返回非空时才渲染（`dsh-client-ui-agent-preset/src/client/AgentPresetSection.tsx:115`、`:142-147`）；而 `presetGuide` 只对 `standard` / `ptc` / `minimal` / `cordis` 四个**内置** id 有硬编码文案（`PresetGuideDialog.tsx:19-23`、`:32-33`：`trust === 'system'` 才查表，用户/自定义预设一律拿 `undefined`）。
+- 预设定义类型 `PresetDefinition`（`dsh-agent-preset-registry/src/definition.ts`）只有 `id` / `name` / `description` / `order` / `plugins` 五个字段，`@deepseek-ai/dsh-agent-preset` 的 `static Config` 同构，**没有** guide / usage / modeDescription 之类字段可写。
+
+所以本仓库不编造无效字段（写了也不会被渲染），而是把「模式说明 / 如何使用」放进文档并逐版对齐：本 README 的「定位」「沟通深度四档」「首次加载声明弹窗与插件设置」「安装」「自检」五节就是完整的模式说明与使用指引，卡片只保留一行简介。
+
 ## 版本号规范
 
-当前版本：**`0.1.1-alpha.13`**。规则只有两条，历史 `0.1.0-alpha.1`–`0.1.0-alpha.9` 条目与 `0.1.0-rc.1`/`rc.2` 属旧体系（CHANGELOG 里原文保留）：
+当前版本：**`0.1.1-alpha.16`**。规则只有两条，历史 `0.1.0-alpha.1`–`0.1.0-alpha.9` 条目与 `0.1.0-rc.1`/`rc.2` 属旧体系（CHANGELOG 里原文保留）：
 
 - **迭代期**：`<X.Y.Z>-alpha.<N>`，`N` 从 1 开始，每改动一次只递增 1（`0.1.1-alpha.1` → `0.1.1-alpha.2`…）。点号是分隔符，`alpha1` / `alpha-1` / `alpha.01` 不接受。
 - **转正**：在同一 `<X.Y.Z>` 上确认正式版时去掉后缀，直接写 `<X.Y.Z>`（例如 `0.1.1`）。
@@ -130,7 +169,7 @@
 | 路径 | 作用 |
 |---|---|
 | `package.json` | 包声明 + `dsh.bundle.patch` 指向下面的 patch |
-| `cordis.patch.yml` | 两条 `insert`：`preset-ops`（`id: ops`、`name: 运维模式`、`order: 30`）+ 人设 + 工具面；以及 `ops-prefs` / `ops-preset-ui` 两个设置条目 |
+| `cordis.patch.yml` | 两条 `insert`：`preset-ops`（`id: ops`、`name: 运维模式`、`order: 30`、59 字卡片简介）+ 人设（含四档沟通深度、首条回复状态角标、技能菜单规范）+ 工具面；以及 `ops-prefs` / `ops-preset-ui` 两个设置条目 |
 | `OPSskill/` | **运维模式的私有技能根**：`skill-filesystem` 挂 `common`/`win`/`linux` 三个子目录（它只扫直接子目录、不递归），预设自带私有 `skills` 注册表，所以运维会话的技能菜单里不会出现宿主自带/用户级/项目级的技能 |
 | `OPSskill/common/` | 跨平台技能（3 份）：`ops-change-safety`、`ops-incident-report`、`ops-bug-triage` |
 | `OPSskill/win/` | Windows 技能（9 份）：`ops-win-host-triage`、`ops-win-quick-triage`、`ops-emulator-vmm-bsod`、`ops-win-sysdisk-clean`、`ops-win-fulldisk-clean`、`ops-win-net-rescue`、`ops-win-perf-triage`、`ops-win-adware-audit`、`ops-win-newpc-check` |
@@ -158,6 +197,7 @@
 | `ui/` | **插件设置卡（独立客户端包 `dsh-ops-preset-ui`）**：`ui/lib/client.js` 是浏览器 bundle（`window.__ModuleLoader__.load`），经 `configForms` 读写 `ops-prefs`，把四档切换卡注册到 `plugins.item` 槽位；`ui/lib/index.js` 是宿主侧空壳，只为让 Loader 里有一条条目（客户端模块只从 Loader 条目发现）。单独成包的原因：`dsh-ops-preset` 的 `package.json` 必须保持无 `exports` 字段，而客户端 bundle 的发现依赖 `exports['./client']` |
 | `tools/check-ui-bundle.mjs` | 设置卡 bundle 的装载契约守卫：在 Node 里用假宿主执行 `ui/lib/client.js`，验证模块 id、`apply`/`inject`、`plugins.item` 注册、`inject()` 交出的控制器与 `summary` 文案；`tools/verify.ps1` 第 2 步调用它 |
 | `docs/comm-depth.md` | 沟通深度四档说明：配置键与值域、读取优先级与容错、四档文案与策略、许愿式收敛判定与示例、闸门继承清单、阶段二/三衔接 |
+| `docs/first-run.md` | 首次加载声明弹窗与 `ops-prefs` 设置持久化：三键契约、四件工具、重置与重看路径、状态角标与档位的关系 |
 | `tools/md2docx.py` | Markdown → Word 渲染器（python-docx）：标题 / 表格 / 围栏代码 / 列表 / 引用；`--html` 出带样式中间页供无头浏览器打印 |
 | `tools/archive-host-info.ps1` | 一键归档 `host_info-*.md` → `reports\archive\` 下的 `.docx` / `.pdf`，源文件只读、SHA256 前后核对；Word COM 带 15s 超时强杀与无头浏览器降级 |
 | `docs/HANDOFF.md` | 交接文档：现状、验证证据、坑、下一步 |
@@ -208,7 +248,7 @@ powershell -ExecutionPolicy Bypass -File tools\verify.ps1 -Boot
 
 默认按 `-DshRoot` → `$env:DSH_ROOT` → 运行中的 DSH 进程 → 常见安装位置 自动探测；都不命中就显式传 `-DshRoot '<运行时根>'`（已安装版例如 `<DSH 安装目录>`）或 `-Node` / `-DshBin`。
 
-内容自检（**603** 项断言：patch 结构、人设口径、三平台技能完整性、归档工具、BOM、更名守卫）：
+内容自检（**716** 项断言：patch 结构、人设口径、三平台技能完整性、沟通深度契约、首次弹窗与设置持久化、脱敏管线、卡片简介与首条状态角标、BOM 与换行、更名守卫）：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\ops-verify.ps1
@@ -294,7 +334,7 @@ powershell -ExecutionPolicy Bypass -File tools\archive-host-info.ps1
 
 ## 版本
 
-- 当前版本：`0.1.1-alpha.15`（包名 `dsh-ops-preset`；**只读诊断与脱敏 Bug 反馈技能 `ops-bug-triage` + `tools/redact-diag.ps1` 脱敏器（21 项自检）**；首次加载声明弹窗 + 插件设置持久化（四档档位 / 确认标记 / 重看与重置入口）；沟通深度四档（未识 / 识途 / 驭术 / 通玄）+ 许愿式提问收敛 + settings 契约；更名契约对齐 + `install-preset` 假阴性修复；三平台技能分层 + OS 路由菜单 + 磁盘清理主从技能 + 普惠技能四件套：网络急救 / 卡顿揪凶 / 流氓清道夫 / 新机验机）。
+- 当前版本：`0.1.1-alpha.16`（包名 `dsh-ops-preset`；**全人群定位收口 + 预设卡片简介压到 59 字 + 新会话首条回复状态角标 `〔档位 · 安全档 · 状态〕` + 「模式说明 / 如何使用」宿主能力核查结论**；只读诊断与脱敏 Bug 反馈技能 `ops-bug-triage` + `tools/redact-diag.ps1` 脱敏器（21 项自检）；首次加载声明弹窗 + 插件设置持久化（四档档位 / 确认标记 / 重看与重置入口）；沟通深度四档（未识 / 识途 / 驭术 / 通玄）+ 许愿式提问收敛 + settings 契约；三平台技能分层 + OS 路由菜单 + 磁盘清理主从技能 + 普惠技能四件套：网络急救 / 卡顿揪凶 / 流氓清道夫 / 新机验机）。
 - 自检基线：`dsh 0.2.2-rc.5`（每个插件名都在该版本运行时树里实测存在）。
 - 上游升到 `0.2.3-rc.1` 时需要复检插件名漂移，见 `docs/HANDOFF.md`。
 

@@ -763,6 +763,35 @@ if (Test-Path $readmePath) {
   Check 'README 不再宣称「不需要额外客户端组件」' (-not $readme.Contains('不需要额外客户端组件'))
   Check 'README 说明四档由 dsh-ops-preset-ui 卡片提供' ($readme.Contains('dsh-ops-preset-ui') -and $readme.Contains('plugins.item'))
 }
+# ── 8.8 卡片简介与首条状态角标（全人群定位文案契约） ──────────────────────
+# 设置页卡片按单/双行截断（AgentPresetSection.tsx 的 CardDescription），简介超长只会被
+# 吃掉尾巴；「模式说明 / 如何使用」当前宿主不渲染（presetGuide 只认四个内置 id），所以
+# 定位必须落在 README 与 docs 里，卡片只留一行 85 字以内的简介。
+$descMatch = [regex]::Match($patch, '(?m)^        description: (.+)$')
+$cardDesc = ''
+if ($descMatch.Success) { $cardDesc = $descMatch.Groups[1].Value.Trim() }
+Check 'patch 的预设卡片简介存在（preset-ops.config.description）' ($cardDesc.Length -gt 0) $cardDesc
+Check '卡片简介 ≤ 85 字（卡片单/双行截断，长文案会丢尾巴）' ($cardDesc.Length -le 85) ([string]$cardDesc.Length)
+$descNeedles = @('小白', '专家', 'Windows', 'Linux', '预设', '四档', '只读', '确认')
+$descMissing = @($descNeedles | Where-Object { -not $cardDesc.Contains($_) })
+Check '卡片简介点明全人群定位与四档 / 只读优先 / 变更确认' ($descMissing.Count -eq 0) ($descMissing -join ' | ')
+$badgeNeedles = @('新会话首条回复的状态角标', '〔未识 · L0 只读 · 三道闸门生效〕', '档位 · 安全档 · 状态', '不许先写后要', '不再重复角标')
+$badgeMissing = @($badgeNeedles | Where-Object { -not $patch.Contains($_) })
+Check 'persona.prefix 落地首条状态角标（格式 + 示例 + 三段口径）' ($badgeMissing.Count -eq 0) ($badgeMissing -join ' | ')
+Check '角标声明不替代变更单 / 当次确认（不拿角标当授权）' `
+  ($patch.Contains('不替代变更单、不替代当次确认') -and $patch.Contains('不因为角标里写过')) `
+  '角标被当成授权就等于自己给自己开后门'
+if (Test-Path $depthDocPath) {
+  $bdDoc = [IO.File]::ReadAllText($depthDocPath, [Text.Encoding]::UTF8)
+  Check 'docs/comm-depth.md 覆盖首条状态角标契约' ($bdDoc.Contains('〔档位 · 安全档 · 状态〕') -and $bdDoc.Contains('不替代变更单'))
+}
+if (Test-Path $readmePath) {
+  $bdReadme = [IO.File]::ReadAllText($readmePath, [Text.Encoding]::UTF8)
+  Check 'README 覆盖全人群定位与卡片简介原文' `
+    ($bdReadme.Contains('定位：给所有人用的 Windows / Linux 系统排障预设') -and $bdReadme.Contains($cardDesc))
+  Check 'README 记明「模式说明 / 如何使用」的宿主 schema 限制' `
+    ($bdReadme.Contains('presetGuide') -and $bdReadme.Contains('PresetDefinition') -and $bdReadme.Contains('模式说明 / 如何使用'))
+}
 # ── 9. 编码格式（.ps1 带 BOM；文本类无 BOM + LF） ───────────────────────
 function Test-HasBom([string]$path) {
   $b = [IO.File]::ReadAllBytes($path)
