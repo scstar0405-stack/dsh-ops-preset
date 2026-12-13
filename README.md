@@ -62,11 +62,22 @@
 
 约束：`package.json` 的 `version` 必须匹配 `^\d+\.\d+\.\d+(?:-alpha\.[1-9]\d*)?$`，且与 `CHANGELOG.md` 顶部条目一致；`tools/ops-verify.ps1` 断言版本格式（含 `0.1.1-alpha1`、`0.1.1-rc.1`、`0.1.1-alpha.01` 等反例必须被拒，`0.1.1-alpha.1`、`0.1.1` 必须被接受）、CHANGELOG 顶部一致性，以及本小节的规则原文存在。
 
+## 工具集自检（起手核对 / 防压缩复检 / 缺口按需提醒）
+
+预设里写的工具名不等于当前宿主真挂了那个工具：宿主升级会改名，用户装别的 bundle 会换工具面，预设有意关掉的（`apply_patch` / `interrupt_agent`）还不算缺口。工具集自检就是给「自信调用不存在的工具」和「一上来罗列一堆缺工具」这两个毛病各上一道闸。
+
+- **契约**：`settings/tool-selfcheck.json`（12 分类 / 39 工具 / `excluded` 白名单），单一数据源。
+- **判定**：`lib/toolcheck-core.js` 纯函数，输出 `ok` / `degraded` / `blocked` 三态；平台过滤后 Windows 与 Linux 各 38 项（对侧 shell 不参与）。
+- **入口**：`lib/toolcheck.js` 注册只读工具 `ops_tool_snapshot`（`reason`：`session-start` / `first-turn` / `menu` / `after-compaction` / `task-gap` / `manual`，`need` 点名本步要用的工具）。
+- **四时机**：① 新会话起手（含用户第一句就是唤出菜单 / 换档）先核对，把 `工具 已核检 N/M` 并进首条角标，**无任务目标时不列全量缺口**；② 上下文压缩后复检并明确写「已重新核对当前工具集」；③ 菜单 / `toolcheck` 口令出全表；④ 某一步真要用的工具不在才提醒，且必须二选一——能降级就说清缺什么、换成什么继续，不能降级就说清卡在哪、怎么补。`available` 里没有的工具不许写进结论。
+
+机制细节与加工具流程见 `docs/tool-selfcheck.md`，口径见技能 `OPSskill/common/ops-tool-selfcheck`。
+
 ## 技能菜单展示（`<功能简称>.skill` + 多语言 + 平台路由）
 
 运维模式的人设里给技能菜单定了统一渲染口径：第一列标题固定 `Skill`，内容用 `<功能简称>.skill`，用途列末尾用括号标真实 slug，点编号、说展示名、说真实 slug、说自然语言意图都落到同一份技能。
 
-技能按平台分三组：`common`（跨平台 3 份）、`win`（Windows 9 份）、`linux`（Linux 2 份），共 14 份。菜单默认**按当前 OS 自动过滤**：Windows 只出 `common + win`（12 份），Linux 只出 `common + linux`（5 份）。判定靠工具面（`tool-bash` 可用而 `tool-pwsh` 被禁用 ⇒ Linux；反之 ⇒ Windows），判不出一句就问，不许猜。跨平台审阅时用口令手动呼出：`linuxskill`（Linux 视图）、`winskill`（Windows 视图）、`allskill` / `全部技能`（14 份全出，带平台标记）。
+技能按平台分三组：`common`（跨平台 4 份）、`win`（Windows 9 份）、`linux`（Linux 2 份），共 15 份。菜单默认**按当前 OS 自动过滤**：Windows 只出 `common + win`（13 份），Linux 只出 `common + linux`（6 份）。判定靠工具面（`tool-bash` 可用而 `tool-pwsh` 被禁用 ⇒ Linux；反之 ⇒ Windows），判不出一句就问，不许猜。跨平台审阅时用口令手动呼出：`linuxskill`（Linux 视图）、`winskill`（Windows 视图）、`allskill` / `全部技能`（15 份全出，带平台标记）；`toolcheck` / `工具自检` 直接出工具快照表。
 
 中文（Windows 视图）：
 
@@ -191,9 +202,15 @@
 | `tools/install-preset.ps1` | 一条命令装进指定 profile（装包 → 并入 bundles → dump-config 自检） |
 | `tools/check-preset.mjs` | 校验 patch 里每个插件名都能在指定 DSH 运行时树里解析 |
 | `tools/verify.ps1` | 四段自检：插件名解析 / **插件设置行运行时自检**（含脱敏脚本 `-SelfTest` 21 项） / `--dump-config` 组合（含 `ops-prefs`） / 冷启动无 stderr |
-| `tools/ops-verify.ps1` | 内容自检：patch 结构（含三平台 `customSkillDirs`）、人设口径与平台路由、14 份技能的 frontmatter / 字数下限 / 关键小节、归档工具、更名守卫（无 `exports` / 无旧包名残留，字段数见脚本汇总行）、**沟通深度四档契约与落点**、**首次弹窗与设置持久化契约**、**诊断脱敏管线（脚本自检 / 拒绝覆盖输入 / 作者邮箱哨兵 / 占位符齐全 / 只读立场）**、**全仓编码格式（`.ps1` 带 BOM；文本类无 BOM + LF）**；含「tool-schedule 无 static Config、不得臆造 config」守卫 |
+| `tools/ops-verify.ps1` | 内容自检：patch 结构（含三平台 `customSkillDirs`）、人设口径与平台路由、15 份技能的 frontmatter / 字数下限 / 关键小节、归档工具、更名守卫（无 `exports` / 无旧包名残留，字段数见脚本汇总行）、**沟通深度四档契约与落点**、**首次弹窗与设置持久化契约**、**诊断脱敏管线（脚本自检 / 拒绝覆盖输入 / 作者邮箱哨兵 / 占位符齐全 / 只读立场）**、**工具集核对契约（JSON ↔ core ↔ js ↔ patch ↔ skill ↔ docs 五处对账）**、**全仓编码格式（`.ps1` 带 BOM；文本类无 BOM + LF）**；含「tool-schedule 无 static Config、不得臆造 config」守卫 |
 | `tools/redact-diag.ps1` | **诊断脱敏器**（`-InFile` / `-OutFile` / `-Tag WIN|LINUX` / `-Template` / `-SelfTest`）：一次过替换主机名、用户名、家目录、绝对路径、私网/公网 IP、域名、Token、账号、会话标识，作者邮箱例外保留；输入=输出直接拒绝 |
 | `lib/prefs.js` | **插件设置行实现**（patch 条目 `ops-prefs`）：五个 volatile 设置键 + 四件工具 `ops_prefs_status` / `ops_first_run_notice` / `ops_prefs_accept` / `ops_prefs_reset`，写入经 `configEditor` 落 profile patch |
+| `lib/toolcheck.js` | **工具自检行实现**（patch 条目 `ops-toolcheck`）：只读宿主 `ctx.tools.schemas()`，与 `settings/tool-selfcheck.json` 对照，注册只读工具 `ops_tool_snapshot`（`reason` 六个枚举 + `need` 点名）；刻意无 `Config`、不写任何配置 |
+| `lib/toolcheck-core.js` | 工具自检的纯判定层（零 import）：平台过滤、契约对照、三态 `verdict`、角标 / 复检句 / 菜单表文案 |
+| `settings/tool-selfcheck.json` | **工具契约单一数据源**：12 个分类（各带 `degrade` / `fix`）+ 39 个工具（`level` / `platform`）+ `excluded`（`apply_patch` / `interrupt_agent`，有意关闭 ≠ 缺口） |
+| `OPSskill/common/ops-tool-selfcheck` | **工具自检技能**（`工具自检.skill` / `ToolCheck.skill`，L0 只读）：三步流水线（取快照 → 对照 → 三态结论）+ 首轮克制 / 复检显式 / 缺口两分支口径 + 契约维护方法 |
+| `docs/tool-selfcheck.md` | 工具自检的机制说明：契约字段、判定函数、六个 `reason`、四时机与两条分支、加工具流程 |
+| `tools/toolcheck-selftest.mjs` | 工具自检行的运行时守卫：临时布局里加载 `lib/toolcheck.js`，断言注册、契约结构、平台过滤、三态、复检文案、菜单表与 `disabled` 守卫（47 项） |
 | `ui/` | **插件设置卡（独立客户端包 `dsh-ops-preset-ui`）**：`ui/lib/client.js` 是浏览器 bundle（`window.__ModuleLoader__.load`），经 `configForms` 读写 `ops-prefs`，把四档切换卡注册到 `plugins.item` 槽位；`ui/lib/index.js` 是宿主侧空壳，只为让 Loader 里有一条条目（客户端模块只从 Loader 条目发现）。单独成包的原因：`dsh-ops-preset` 的 `package.json` 必须保持无 `exports` 字段，而客户端 bundle 的发现依赖 `exports['./client']` |
 | `tools/check-ui-bundle.mjs` | 设置卡 bundle 的装载契约守卫：在 Node 里用假宿主执行 `ui/lib/client.js`，验证模块 id、`apply`/`inject`、`plugins.item` 注册、`inject()` 交出的控制器与 `summary` 文案；`tools/verify.ps1` 第 2 步调用它 |
 | `docs/comm-depth.md` | 沟通深度四档说明：配置键与值域、读取优先级与容错、四档文案与策略、许愿式收敛判定与示例、闸门继承清单、阶段二/三衔接 |

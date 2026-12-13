@@ -262,13 +262,13 @@ $menuNeedles = @(
   @{ Label = '人设：quick triage 双语触发词'; Test = { param($t) ($t -match 'QuickTriage\.skill') -and ($t -match 'quick triage') } },
   @{ Label = '人设：英文下加载边界不放松'; Test = { param($t) $t -match '不因换成英文就放松' } },
   @{ Label = '人设：slug+后缀混写按 slug 命中'; Test = { param($t) $t -match 'slug 加后缀的混写时，按 slug 命中' } },
-  @{ Label = '人设：OS 自动路由（Windows 出 common+win）'; Test = { param($t) ($t -match 'Windows → 菜单只出 `common \+ win`') -and ($t -match '`common \+ win`（12 份）') } },
+  @{ Label = '人设：OS 自动路由（Windows 出 common+win）'; Test = { param($t) ($t -match 'Windows → 菜单只出 `common \+ win`') -and ($t -match '`common \+ win`（13 份）') } },
   @{ Label = '人设：OS 自动路由（Linux 出 common+linux）'; Test = { param($t) ($t -match 'Linux → 只出 `common \+ linux`') -and ($t -match '`common \+ linux`（6 份）') } },
   @{ Label = '人设：OS 判定依据含 tool-bash / tool-pwsh'; Test = { param($t) ($t -match '`tool-bash` 可用而 `tool-pwsh` 被禁用') -and ($t -match '`tool-pwsh` 可用而 `tool-bash` 被禁用') } },
   @{ Label = '人设：判不出 OS 时先问一句，不许猜'; Test = { param($t) $t -match '当前是 Windows 还是 Linux' -and $t -match '不许猜' } },
   @{ Label = '人设：手动呼出 linuxskill'; Test = { param($t) ($t -match '`linuxskill` / `呼出 linuxskill`') -and ($t -match '当前为 Linux 技能视图') } },
   @{ Label = '人设：手动呼出 winskill'; Test = { param($t) ($t -match '`winskill` / `呼出 winskill`') -and ($t -match '当前为 Windows 技能视图') } },
-  @{ Label = '人设：手动呼出 allskill / 全部技能'; Test = { param($t) ($t -match '`allskill` / `全部技能`') -and ($t -match '输出全部 14 份') } },
+  @{ Label = '人设：手动呼出 allskill / 全部技能'; Test = { param($t) ($t -match '`allskill` / `全部技能`') -and ($t -match '输出全部 15 份') } },
   @{ Label = '人设：跨平台视图中同功能带平台标记'; Test = { param($t) ($t -match '`快速巡检-Windows\.skill`') -and ($t -match '`快速巡检-Linux\.skill`') } },
   @{ Label = '人设：手动视图只对当前会话有效'; Test = { param($t) $t -match '视图只对当前会话有效' } },
   @{ Label = '人设：系统盘清理技能进菜单（中英名 + 锚点）'; Test = { param($t) ($t -match '系统盘清理\.skill') -and ($t -match 'SysDiskClean\.skill') -and ($t -match 'ops-win-sysdisk-clean') } },
@@ -398,10 +398,16 @@ $skillSpec = @(
       '5 组探针', 'host_info-LINUX-QUICK', 'dmesg', 'oom-kill', '/var/crash',
       'journalctl -p err', 'systemctl --failed', 'ss -tulnp', 'nft list ruleset',
       '分级', '按需加载', '不主动', 'L0', '伪只读', 'find /') }
+  @{ Name = 'ops-tool-selfcheck'; Dir = 'common'; MinBytes = 4000; Needles = @(
+      '工具自检', 'ops_tool_snapshot', 'settings/tool-selfcheck.json', 'L0',
+      'session-start', 'menu', 'after-compaction', 'task-gap', 'manual',
+      '已重新核对当前工具集', 'badge', 'verdict', 'available', 'missingRequired', 'extra', 'excluded',
+      '降级', '补齐', '不假装', '不编造', '无任务目标', '首轮克制',
+      '契约维护', 'table', '不写盘', '按需加载') }
 )
 
 $skillsRoot = Join-Path $BundleRoot 'OPSskill'
-$platExpect = @{ common = 3; win = 9; linux = 2 }
+$platExpect = @{ common = 4; win = 9; linux = 2 }
 foreach ($plat in 'common','win','linux') {
   $platDir = Join-Path $skillsRoot $plat
   Check ("OPSskill/{0} 存在" -f $plat) (Test-Path $platDir) $platDir
@@ -412,7 +418,7 @@ foreach ($plat in 'common','win','linux') {
 }
 $strayDirs = @(Get-ChildItem $skillsRoot -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -notin 'common','win','linux' })
 Check 'OPSskill 根下没有遗留的扁平技能目录（只保留 common/win/linux）' ($strayDirs.Count -eq 0) (($strayDirs | ForEach-Object Name) -join ',')
-Check ("技能总数 = 14（当前 {0}）" -f (@($skillSpec).Count)) (@($skillSpec).Count -eq 14)
+Check ("技能总数 = 15（当前 {0}）" -f (@($skillSpec).Count)) (@($skillSpec).Count -eq 15)
 
 foreach ($s in $skillSpec) {
   $name = $s.Name
@@ -479,7 +485,7 @@ Check '旧的 skills 目录已移除（技能只保留一处，避免重复发�
 foreach ($legacy in 'ops-host-triage','ops-quick-triage') {
   Check ("旧的扁平技能目录 OPSskill/{0} 已移除" -f $legacy) (-not (Test-Path (Join-Path $opsSkillRoot $legacy)))
 }
-Check '每个平台根下都有 SKILL.md（无一漏写）' (@(Get-ChildItem $opsSkillRoot -Recurse -Filter 'SKILL.md' -File -ErrorAction SilentlyContinue).Count -eq 14)
+Check '每个平台根下都有 SKILL.md（无一漏写）' (@(Get-ChildItem $opsSkillRoot -Recurse -Filter 'SKILL.md' -File -ErrorAction SilentlyContinue).Count -eq 15)
 # ── 7. 与破甲（dsh-purge）共存的文档口径 ─────────────────────────────────
 $readmePath = Join-Path $BundleRoot 'README.md'
 Check 'README.md 存在' (Test-Path $readmePath) $readmePath
@@ -792,6 +798,91 @@ if (Test-Path $readmePath) {
   Check 'README 记明「模式说明 / 如何使用」的宿主 schema 限制' `
     ($bdReadme.Contains('presetGuide') -and $bdReadme.Contains('PresetDefinition') -and $bdReadme.Contains('模式说明 / 如何使用'))
 }
+# ── 8.9 工具集核对契约（起手核对 / 防压缩复检 / 任务缺工具按需提醒） ──────
+# 这条链路有四处必须同口径：settings/tool-selfcheck.json（契约）→ lib/toolcheck-core.js
+# （判定与文案）→ lib/toolcheck.js（宿主注册）→ patch 的 persona 段 + 菜单行 + skill + docs。
+# 少一处就会出现「自检说齐、话术却报缺」的错位，所以这里逐处对账，不靠人眼。
+$toolcheckJsonPath = Join-Path $BundleRoot 'settings/tool-selfcheck.json'
+$toolcheckJsPath = Join-Path $BundleRoot 'lib/toolcheck.js'
+$toolcheckCorePath = Join-Path $BundleRoot 'lib/toolcheck-core.js'
+$toolcheckSkillPath = Join-Path $BundleRoot 'OPSskill/common/ops-tool-selfcheck/SKILL.md'
+$toolcheckDocPath = Join-Path $BundleRoot 'docs/tool-selfcheck.md'
+
+Check 'settings/tool-selfcheck.json 存在（工具契约单一数据源）' (Test-Path $toolcheckJsonPath) $toolcheckJsonPath
+Check 'lib/toolcheck-core.js 存在（纯判定逻辑）' (Test-Path $toolcheckCorePath) $toolcheckCorePath
+Check 'lib/toolcheck.js 存在（宿主注册入口）' (Test-Path $toolcheckJsPath) $toolcheckJsPath
+Check 'OPSskill/common/ops-tool-selfcheck/SKILL.md 存在' (Test-Path $toolcheckSkillPath) $toolcheckSkillPath
+Check 'docs/tool-selfcheck.md 存在（契约与口径说明）' (Test-Path $toolcheckDocPath) $toolcheckDocPath
+
+if ((Test-Path $toolcheckJsonPath) -and (Test-Path $toolcheckJsPath) -and (Test-Path $toolcheckCorePath)) {
+  $contract = [IO.File]::ReadAllText($toolcheckJsonPath, [Text.Encoding]::UTF8) | ConvertFrom-Json
+  $coreText = [IO.File]::ReadAllText($toolcheckCorePath, [Text.Encoding]::UTF8)
+  $jsText = [IO.File]::ReadAllText($toolcheckJsPath, [Text.Encoding]::UTF8)
+
+  Check '契约 schemaVersion = 1' ($contract.schemaVersion -eq 1) ([string]$contract.schemaVersion)
+  Check '契约 contract = ops-toolcheck' ($contract.contract -eq 'ops-toolcheck') ([string]$contract.contract)
+  Check '契约探测工具名 = ops_tool_snapshot' ($contract.probe -eq 'ops_tool_snapshot') ([string]$contract.probe)
+  Check '契约工具数 ≥ 30（覆盖宿主真实集合，不是手写几个充数）' (@($contract.tools).Count -ge 30) ([string]@($contract.tools).Count)
+  Check '每个工具都写全 name / label / category / level / platform' `
+    (@($contract.tools | Where-Object { -not $_.name -or -not $_.label -or -not $_.category -or -not $_.level -or -not $_.platform }).Count -eq 0)
+  Check 'level 只允许 required / 可选 optional' `
+    (@($contract.tools | Where-Object { $_.level -notin 'required', 'optional' }).Count -eq 0)
+  Check 'platform 只允许 any / win32 / posix' `
+    (@($contract.tools | Where-Object { $_.platform -notin 'any', 'win32', 'posix' }).Count -eq 0)
+  Check '契约把 ops_tool_snapshot 自己也列为 required（自检工具必须自证）' `
+    (@($contract.tools | Where-Object { $_.name -eq 'ops_tool_snapshot' -and $_.level -eq 'required' }).Count -eq 1)
+  Check 'pwsh 标 win32、bash 标 posix（平台过滤有据可依）' `
+    (@($contract.tools | Where-Object { $_.name -eq 'pwsh' -and $_.platform -eq 'win32' }).Count -eq 1 -and `
+     @($contract.tools | Where-Object { $_.name -eq 'bash' -and $_.platform -eq 'posix' }).Count -eq 1)
+  Check 'excluded 记录 apply_patch（预设有意关闭 ≠ 缺口）' (@($contract.excluded | Where-Object { $_.name -eq 'apply_patch' }).Count -eq 1)
+  Check 'excluded 记录 interrupt_agent（预设有意关闭 ≠ 缺口）' (@($contract.excluded | Where-Object { $_.name -eq 'interrupt_agent' }).Count -eq 1)
+  Check '每个分类都有 degrade 与 fix 文案（缺工具时说得清下一步）' `
+    (@($contract.categories | Where-Object { -not $_.degrade -or -not $_.fix }).Count -eq 0)
+  Check '契约分类数 ≥ 8（按用途分组，不做一锅炖）' (@($contract.categories).Count -ge 8) ([string]@($contract.categories).Count)
+
+  $coreNeedles = @(
+    'session-start', 'after-compaction', 'task-gap', 'menu',
+    '工具 已核检', '已重新核对当前工具集', '这一步做不下去', '替代方案',
+    '| 分类 | 工具 | 状态 |', '才允许写进结论'
+  )
+  $coreMissing = @($coreNeedles | Where-Object { -not $coreText.Contains($_) })
+  Check 'toolcheck-core 落地 reason 枚举 / 角标 / 复检句 / 三态文案 / 菜单表' ($coreMissing.Count -eq 0) ($coreMissing -join ' | ')
+  Check 'toolcheck-core 不给「降级」留空话（必须给出替代工具或补齐方式）' `
+    ($coreText.Contains('degrade') -and $coreText.Contains('fix') -and $coreText.Contains('missingRequired'))
+  Check 'toolcheck.js 绑定同一份契约文件（settings/tool-selfcheck.json）' `
+    ($jsText.Contains('settings/tool-selfcheck.json') -and $jsText.Contains("'ops-toolcheck'"))
+  Check 'toolcheck.js 声明 inject = tools（否则读不到注册表）' ($jsText.Contains("inject = ['tools']"))
+  Check 'toolcheck.js 对拿不到注册表给出可读原因（不静默返回空清单）' `
+    ($jsText.Contains('拿不到真实工具清单') -and $jsText.Contains('无法核对当前工具集'))
+  Check 'toolcheck.js 不写任何配置（核对是只读动作，模块级变量足够）' `
+    (-not $jsText.Contains('writeFile') -and -not $jsText.Contains('configEditor(') -and -not $jsText.Contains('ops_prefs_accept'))
+
+  $toolcheckPatchNeedles = @(
+    'OPS-TOOLCHECK', 'ops_tool_snapshot', 'session-start', 'after-compaction', 'task-gap',
+    '已重新核对当前工具集', '首轮克制', '不许写进结论', '能降级就继续', '无法继续就反馈',
+    '| 工具自检 | `工具自检.skill` | `ToolCheck.skill` | `ops-tool-selfcheck` |',
+    'id: ops-toolcheck', 'dsh-ops-preset/lib/toolcheck.js'
+  )
+  $toolcheckPatchMissing = @($toolcheckPatchNeedles | Where-Object { -not $patch.Contains($_) })
+  Check 'patch 落地工具自检四块（起手核对 / 防压缩复检 / 菜单自检 / 缺口两分支）' `
+    ($toolcheckPatchMissing.Count -eq 0) ($toolcheckPatchMissing -join ' | ')
+  Check 'patch 把人设首轮口径写清「无任务目标时不列全量缺口」' `
+    ($patch.Contains('没有具体任务目标时') -and $patch.Contains('不逐条罗列'))
+  Check 'patch 保留「表里可用的工具才允许写进结论」这条真实性约束' ($patch.Contains('才允许写进结论'))
+
+  if (Test-Path $toolcheckSkillPath) {
+    $tcSkill = [IO.File]::ReadAllText($toolcheckSkillPath, [Text.Encoding]::UTF8)
+    $tcSkillMissing = @(@('ops_tool_snapshot', 'L0', '已重新核对当前工具集', '降级', '补齐', '不编造', 'tool-selfcheck.json') | Where-Object { -not $tcSkill.Contains($_) })
+    Check 'ops-tool-selfcheck/SKILL.md 与契约同口径（工具名 / 复检句 / 两分支 / 契约出处）' `
+      ($tcSkillMissing.Count -eq 0) ($tcSkillMissing -join ' | ')
+  }
+  if (Test-Path $toolcheckDocPath) {
+    $tcDoc = [IO.File]::ReadAllText($toolcheckDocPath, [Text.Encoding]::UTF8)
+    $tcDocMissing = @(@('settings/tool-selfcheck.json', 'ops_tool_snapshot', 'session-start', 'after-compaction', 'task-gap', '已重新核对当前工具集', 'verdict') | Where-Object { -not $tcDoc.Contains($_) })
+    Check 'docs/tool-selfcheck.md 覆盖契约、四个 reason 与三态口径' ($tcDocMissing.Count -eq 0) ($tcDocMissing -join ' | ')
+  }
+}
+
 # ── 9. 编码格式（.ps1 带 BOM；文本类无 BOM + LF） ───────────────────────
 function Test-HasBom([string]$path) {
   $b = [IO.File]::ReadAllBytes($path)
@@ -828,7 +919,7 @@ $hostPathHits = @()
 $hostNeedles = @(('H:' + '\DSH'), ('E:' + '\Deepseek'), ('E:' + '\DSH-Move'))
 if ($env:USERPROFILE) { $hostNeedles += $env:USERPROFILE }
 if ($env:COMPUTERNAME) { $hostNeedles += ('\\' + $env:COMPUTERNAME + '\') }
-foreach ($p in @($patchPath, $depthJsonPath, $depthDocPath, $prefsJsPath, $firstRunJsonPath, $firstRunDocPath, $redactPath, $bugSkillPath, $uiPkgPath, $uiHostPath, $uiClientPath)) {
+foreach ($p in @($patchPath, $depthJsonPath, $depthDocPath, $prefsJsPath, $firstRunJsonPath, $firstRunDocPath, $redactPath, $bugSkillPath, $uiPkgPath, $uiHostPath, $uiClientPath, $toolcheckJsonPath, $toolcheckJsPath, $toolcheckCorePath, $toolcheckDocPath, $toolcheckSkillPath)) {
   if (-not (Test-Path $p)) { continue }
   $t = [IO.File]::ReadAllText($p, [Text.Encoding]::UTF8)
   foreach ($bad in $hostNeedles) {

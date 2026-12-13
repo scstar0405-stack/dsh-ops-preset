@@ -7,7 +7,7 @@
 
 - 仓库根：`<repo>`（独立 git 仓库）
 - 前身：作者另一个私有仓库中的初版（包名曾为 `@dsh-ops/preset`，属历史名，已改名到 `dsh-ops-preset`）
-- 版本：`0.1.1-alpha.11`（预发布编号，规则见 CHANGELOG 末尾「版本号规范」），自检基线 DSH `0.2.2-rc.5`
+- 版本：`0.1.1-alpha.17`（预发布编号，规则见 CHANGELOG 末尾「版本号规范」），自检基线 DSH `0.2.2-rc.5`
 - 一句话：给 DSH 加「运维模式」的**纯声明式 profile bundle**，原生 dsh 与 dsh-move 便携版通用。
 
 ---
@@ -21,6 +21,9 @@
 | 技能（common） | `OPSskill/common/ops-change-safety/SKILL.md` | 20.8 KB |
 | 技能（common） | `OPSskill/common/ops-incident-report/SKILL.md` | 7.7 KB |
 | 技能（common） | `OPSskill/common/ops-bug-triage/SKILL.md` | 15.7 KB（只读诊断 + 强制脱敏导出 Bug 反馈） |
+| 技能（common） | `OPSskill/common/ops-tool-selfcheck/SKILL.md` | 工具自检（L0 只读：仓起手核对 / 防压缩复检 / 缺口两分支） |
+| 工具契约 | `settings/tool-selfcheck.json` | 12 分类 / 39 工具 / `excluded` 两条（单一数据源） |
+| 工具自检入口 | `lib/toolcheck.js` + `lib/toolcheck-core.js` | patch 条目 `ops-toolcheck`，注册只读工具 `ops_tool_snapshot` |
 | 技能（win） | `OPSskill/win/ops-win-host-triage/SKILL.md` | 21.2 KB |
 | 技能（win） | `OPSskill/win/ops-win-quick-triage/SKILL.md` | 6.0 KB |
 | 技能（win） | `OPSskill/win/ops-emulator-vmm-bsod/SKILL.md` | 11.8 KB |
@@ -179,6 +182,10 @@ powershell -ExecutionPolicy Bypass -File <repo>\tools\install-preset.ps1 `
 | 技能加进 `OPSskill/<平台>/` 后菜单看不到 | `@deepseek-ai/dsh-skill-filesystem` 只扫 `customSkillDirs` 的**直接**子目录（`<root>/<name>/SKILL.md`），不递归 | 三个平台根全部写进 `customSkillDirs`；技能目录必须直接躺在根下一层 |
 | 菜单里混进另一平台的技能 | 没按 OS 过滤，或每次输出整份清单 | persona「平台路由」四条：按 `tool-bash` / `tool-pwsh` 可用性判定 + 一条只读命令复核；判不出就问一句，不许猜；手动视图（`linuxskill` / `winskill` / `allskill`）只对当前会话有效 |
 | `file:` 依赖换机器后失效 | pnpm 把绝对路径写进 `pnpm-lock.yaml`（本仓库已 gitignore 该文件） | 换机或换盘符后重跑安装器 |
+| 工具自检把「预设有意关闭」报成缺口 | 把 `excluded` 当成了 `tools` 的一部分 | 契约里 `excluded` 单独一份，菜单单独一节；`apply_patch` / `interrupt_agent` 不算缺口 |
+| 工具自检说的工具名和宿主真名对不上 | 凭印象写 `name`（`read_image` 与 `read` 是两个工具） | 先在运行时树里 grep `defineTool({ name:` 再写进 `settings/tool-selfcheck.json`；`tools/toolcheck-selftest.mjs` 会对照契约结构 |
+| 想给 `ops-toolcheck` 加 `Config` 存「上次快照」 | 那要经 `configEditor` 写 profile patch，只读核对不该写盘 | 不写 `Config`：压缩前后同一进程，模块级 `lastSignature` 就够 |
+| `plugin-selftest` 抓住的是 `ops-prefs` 的守卫 | patch 里现在有两条 `disabled: !!js` 行，正则取第一个匹配 | 已验证：`ops-prefs` 行在前，取到的就是它；`ops-toolcheck` 的守卫由 `toolcheck-selftest.mjs` 按 `id: ops-toolcheck` 锚定后单独断言 |
 
 ---
 
@@ -239,6 +246,25 @@ powershell -ExecutionPolicy Bypass -File <repo>\tools\install-preset.ps1 `
 自检：`tools/ops-verify.ps1` 第 8.6 分区 23 项 + 技能本体 40+ needle；`tools/verify.ps1` 步骤 2/4 追加 `-SelfTest` 21 项。当前合计 **663** 项静态断言。
 
 一个编码坑（本轮踩到，已修）：批量改写 `cordis.patch.yml` 与 `tools/ops-verify.ps1` 时，行内反引号曾被误替换成字母 `c`（`\`common + win\`` → `ccommon + winc`），续行反引号被打掉后 `Check 'x' \`` 的测试表达式会变成独立语句、断言静默失效（脚本仍 exit 0）。修复方式：以 `HEAD` 版本为参照逐行比对还原，再用「反引号数量/续行孤立行/ParseFile 零错误」三条自检兜住；以后改这两个文件请用编辑器或 `write` 工具写整段文本，不要用命令行的字符串替换拼接反引号。
+
+## 工具集自检（0.1.1-alpha.17）
+
+这一轮补的是「预设写的工具名 ≠ 宿主真挂了那个工具」这件事。以前两种错法：把没挂的工具当有（编命令、编输出），或者一上来把可选工具的缺口全列一遍（刷屏且没行动价值）。
+
+1. **契约是单一数据源**：`settings/tool-selfcheck.json` —— 12 分类（每组带 `degrade` 改用什么 / `fix` 怎么补）、39 工具（`level` = `required`｜`optional`，`platform` = `any`｜`win32`｜`posix`）、`excluded` 两条（`apply_patch`、`interrupt_agent`，**有意关闭 ≠ 缺口**）。平台过滤后 Windows / Linux 各 38 项，对侧 shell 不参与（`pwsh` 标 `win32`、`bash` 标 `posix`）。
+2. **判定是纯函数**：`lib/toolcheck-core.js`（零 import）—— `planExpectations` / `compareToolset` / `signatureOf` / `badgeText` / `noticeText` / `menuText`；三态 `verdict`：`ok`（齐全）/ `degraded`（缺可选，给替代）/ `blocked`（缺必用，或 `need` 点名的工具不在）。话术全在这一个文件里，避免 persona 与技能各说一套。
+3. **入口刻意不做设置**：`lib/toolcheck.js`（patch 条目 `ops-toolcheck`，`inject: ['tools']`）只读 `ctx.tools.schemas()`（退 `definitions()`）与契约文件，注册只读工具 `ops_tool_snapshot`（`reason`：`session-start` / `first-turn` / `menu` / `after-compaction` / `task-gap` / `manual`，`need` 点名本步要用的工具）。**不给它写 `Config`**：要「记住上次快照」就得经 `configEditor` 写 profile patch，而核对本身是只读动作；压缩前后同一进程，模块级 `lastSignature` 足够。拿不到注册表时抛可读原因，不静默返回空清单。
+4. **四时机**：① 新会话起手（含首句就是唤出菜单 / 换档 / 换语言）先核对，把 `工具 已核检 N/M` 并进首条角标，**无任务目标时只报 `missingRequired`**；② 上下文压缩后复检，正文第一句必须写「已重新核对当前工具集」并点出增减；③ 菜单 / `toolcheck` 出全表（末尾固定「表里可用的工具才允许写进结论」）；④ 某一步真要用的工具不在才提醒。
+5. **缺口只有两条分支**：能降级 → 说清缺什么、换成 `degrade` 给的替代（现有只读命令 / 换工具 / 请用户贴输出）继续；不能降级 → 说清卡在哪一步、怎么补（取 `fix`）。`available` 里没有的工具不许写进结论。
+
+自检：`tools/toolcheck-selftest.mjs` 47 项（临时布局真跑 `apply`：契约结构、平台过滤、全齐 / 缺必用 / 缺可选 / `need` 命中、菜单表、错误可读性、patch 里 `ops-toolcheck` 的 `disabled` 守卫）；`tools/ops-verify.ps1` 第 8.9 分区约 30 项做 JSON ↔ core ↔ js ↔ patch ↔ SKILL ↔ docs 五处对账；合计 **775** 项静态断言 + 47 项运行时自检。`tools/verify.ps1` 第 2/3 步已把这条行纳入。
+
+本轮踩到的四个小坑（都已修，记下来省下次）：
+
+- `edit` 工具改 `.ps1` 会悄悄去掉 BOM → PS 5.1 按 ANSI 读出一片乱码并报 `Unexpected token`。改完必须重写 BOM，`ops-verify` 的编码分区会拦。
+- `toolcheck.js` 注释里写了 `configEditor` 三个字，`ops-verify` 的「不写配置」断言用 `Contains` 会误伤 → 断言改成匹配 `configEditor(` 与 `writeFile`。
+- 技能 needle 用了「不假装 / 无任务目标 / 按需加载」，正文里是「不假装调用 / 无任务目标时 / 本技能跟着触发词走」→ 补正文措辞，不改 needle 口径（口径比措辞重要）。
+- 自检用例里以为 `office_render` 缺失，实际它在 `all` 清单里 → 造缺口必须同时从注册表里剔掉，否则 `degraded` 分支测不到。
 
 ## 更名记录（0.1.1-alpha.7）
 

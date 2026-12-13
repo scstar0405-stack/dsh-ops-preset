@@ -1,0 +1,142 @@
+{
+  "schemaVersion": 1,
+  "contract": "ops-toolcheck",
+  "probe": "ops_tool_snapshot",
+  "baseline": "0.2.2-rc.5",
+  "notes": [
+    "工具清单是「本预设的挂载行在运行时应给出的模型可见工具」，不代表宿主一定装了这一版。",
+    "核对以宿主运行时 ctx.tools 的实际注册结果为准：JSON 只做对照，不做断言。",
+    "platform = win32 / posix 的条目只在自己的平台参与核对；对侧平台缺席不算缺工具。",
+    "excluded 是「预设有意关闭」的工具，永远不参与缺口判定。"
+  ],
+  "categories": [
+    {
+      "id": "ops",
+      "label": "本预设自检",
+      "degrade": "改成手工核对：本会话能看到哪些工具就以哪些为准，不再声称能落盘或能建定时任务",
+      "fix": "确认 profile 里 dsh-ops-preset 的 ops-toolcheck / ops-prefs 两行没有被 disabled 守卫跳过（多为安装副本没刷新）"
+    },
+    {
+      "id": "shell",
+      "label": "命令执行",
+      "degrade": "用文件读写工具处理已有产物；需要新命令时把完整命令交给用户在自己的终端执行，再把输出贴回来",
+      "fix": "Windows 需要 tool-pwsh 行、Linux 需要 tool-bash 行；检查 profile 里对应行没被 disabled 或删掉"
+    },
+    {
+      "id": "filesystem",
+      "label": "文件读写",
+      "degrade": "只做分析不落盘，把结论直接写在回复里，并给出用户可自行执行的命令",
+      "fix": "检查 profile 里的 tool-fs 行；applyPatch 关闭不影响 read / write / edit"
+    },
+    {
+      "id": "search",
+      "label": "检索",
+      "degrade": "改用 shell 的 Select-String / grep，或让用户给出具体文件路径",
+      "fix": "检查 profile 里的 tool-fs-search 行"
+    },
+    {
+      "id": "jobs",
+      "label": "后台任务",
+      "degrade": "长命令改成前台短超时执行，分段取证；必要时让用户在自己终端跑完整命令",
+      "fix": "检查 profile 里的 tool-jobs 行"
+    },
+    {
+      "id": "schedule",
+      "label": "定时任务",
+      "degrade": "改成给用户一份定时任务模板（计划任务 / cron），由用户自己建",
+      "fix": "检查 profile 里的 tool-schedule 行"
+    },
+    {
+      "id": "skill",
+      "label": "技能加载",
+      "degrade": "跳过技能加载，直接按本文件与 docs/ 里的步骤内联执行",
+      "fix": "检查 tool-skill / skill-filesystem 两行与 OPSskill 挂载是否正常"
+    },
+    {
+      "id": "goal",
+      "label": "跨轮目标",
+      "degrade": "把目标写在回复里当备忘录，每轮重新对齐",
+      "fix": "检查 profile 里的 tool-goal 与 command-goal 行"
+    },
+    {
+      "id": "delegation",
+      "label": "委派与工作流",
+      "degrade": "改成本会话串行执行，一台主机一台主机地过",
+      "fix": "检查 delegation 分组里的 tool-subagent / tool-workflow 行"
+    },
+    {
+      "id": "interaction",
+      "label": "交互与交付",
+      "degrade": "用正文提问、用文本清单代替待办、用 Markdown 代替成品文件",
+      "fix": "检查 profile 里的 tool-ask-user / tool-todo / present 行"
+    },
+    {
+      "id": "web",
+      "label": "联网取证",
+      "degrade": "不联网，凭已有材料判断；需要最新资料时请用户提供链接或截图",
+      "fix": "检查 profile 里的 tool-web 行（fetch / search 开关）"
+    },
+    {
+      "id": "office",
+      "label": "文档产出",
+      "degrade": "交付 Markdown，再让用户用 Word / LibreOffice 另存",
+      "fix": "检查 profile 里的 tool-office 行"
+    }
+  ],
+  "tools": [
+    { "name": "ops_tool_snapshot", "label": "工具自检快照", "category": "ops", "level": "required", "platform": "any" },
+    { "name": "ops_prefs_status", "label": "读档位与声明状态", "category": "ops", "level": "optional", "platform": "any" },
+    { "name": "ops_first_run_notice", "label": "取首次声明卡", "category": "ops", "level": "optional", "platform": "any" },
+    { "name": "ops_prefs_accept", "label": "写入档位与确认", "category": "ops", "level": "optional", "platform": "any" },
+    { "name": "ops_prefs_reset", "label": "重置首次引导", "category": "ops", "level": "optional", "platform": "any" },
+
+    { "name": "pwsh", "label": "跑 Windows 命令", "category": "shell", "level": "required", "platform": "win32" },
+    { "name": "bash", "label": "跑 Linux 命令", "category": "shell", "level": "required", "platform": "posix" },
+
+    { "name": "read", "label": "读文件", "category": "filesystem", "level": "required", "platform": "any" },
+    { "name": "write", "label": "写文件", "category": "filesystem", "level": "required", "platform": "any" },
+    { "name": "edit", "label": "逐处改文件", "category": "filesystem", "level": "required", "platform": "any" },
+    { "name": "read_image", "label": "看图", "category": "filesystem", "level": "optional", "platform": "any" },
+
+    { "name": "glob", "label": "按路径找文件", "category": "search", "level": "required", "platform": "any" },
+    { "name": "grep", "label": "按内容搜文件", "category": "search", "level": "required", "platform": "any" },
+
+    { "name": "job_list", "label": "列后台任务", "category": "jobs", "level": "optional", "platform": "any" },
+    { "name": "job_output", "label": "读后台任务输出", "category": "jobs", "level": "optional", "platform": "any" },
+    { "name": "job_kill", "label": "停后台任务", "category": "jobs", "level": "optional", "platform": "any" },
+
+    { "name": "schedule_create", "label": "建定时任务", "category": "schedule", "level": "optional", "platform": "any" },
+    { "name": "schedule_list", "label": "列定时任务", "category": "schedule", "level": "optional", "platform": "any" },
+    { "name": "schedule_view", "label": "看单个定时任务", "category": "schedule", "level": "optional", "platform": "any" },
+    { "name": "schedule_edit", "label": "改/停定时任务", "category": "schedule", "level": "optional", "platform": "any" },
+
+    { "name": "skill", "label": "加载技能", "category": "skill", "level": "optional", "platform": "any" },
+
+    { "name": "create_goal", "label": "建跨轮目标", "category": "goal", "level": "optional", "platform": "any" },
+    { "name": "get_goal", "label": "读跨轮目标", "category": "goal", "level": "optional", "platform": "any" },
+    { "name": "update_goal", "label": "改跨轮目标", "category": "goal", "level": "optional", "platform": "any" },
+
+    { "name": "subagent", "label": "派子任务", "category": "delegation", "level": "optional", "platform": "any" },
+    { "name": "subagent_fork", "label": "派继承上下文的子任务", "category": "delegation", "level": "optional", "platform": "any" },
+    { "name": "list_agents", "label": "列子任务树", "category": "delegation", "level": "optional", "platform": "any" },
+    { "name": "wait_agent", "label": "等子任务回话", "category": "delegation", "level": "optional", "platform": "any" },
+    { "name": "send_message", "label": "给子任务发消息", "category": "delegation", "level": "optional", "platform": "any" },
+    { "name": "list_subagent_models", "label": "查子任务可选模型", "category": "delegation", "level": "optional", "platform": "any" },
+    { "name": "workflow", "label": "多机批量编排", "category": "delegation", "level": "optional", "platform": "any" },
+
+    { "name": "ask_user_question", "label": "结构化提问", "category": "interaction", "level": "optional", "platform": "any" },
+    { "name": "todo_write", "label": "记待办", "category": "interaction", "level": "optional", "platform": "any" },
+    { "name": "present", "label": "交付成品文件", "category": "interaction", "level": "optional", "platform": "any" },
+
+    { "name": "web_search", "label": "联网搜索", "category": "web", "level": "optional", "platform": "any" },
+    { "name": "web_fetch", "label": "抓网页正文", "category": "web", "level": "optional", "platform": "any" },
+
+    { "name": "office_render", "label": "渲染 Office", "category": "office", "level": "optional", "platform": "any" },
+    { "name": "office_convert", "label": "转 Office / PDF", "category": "office", "level": "optional", "platform": "any" },
+    { "name": "office_recalculate", "label": "重算表格公式", "category": "office", "level": "optional", "platform": "any" }
+  ],
+  "excluded": [
+    { "name": "apply_patch", "reason": "预设有意关闭（tool-fs 的 applyPatch: false），运维场景逐处 edit 更可审计" },
+    { "name": "interrupt_agent", "reason": "预设有意关闭（tool-subagent-control 的 interrupt: false），子任务靠消息收口" }
+  ]
+}

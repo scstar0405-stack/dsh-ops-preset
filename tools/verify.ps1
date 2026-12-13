@@ -82,7 +82,7 @@ Step '1/4 插件名解析（每个 name 必须能在运行时树里找到）'
 & $Node $checker $dshPkgDir $patch
 if ($LASTEXITCODE -eq 0) { Pass '全部插件名解析成功' } else { Fail '存在解析不到的插件名（见上）' }
 
-Step '2/4 运行时自检（lib/prefs.js 真跑一遍：注册、读写设置、重置）'
+Step '2/4 运行时自检（lib/prefs.js 与 lib/toolcheck.js 各真跑一遍）'
 $selftest = Join-Path $root 'tools\plugin-selftest.mjs'
 & $Node $selftest $dshPkgDir
 if ($LASTEXITCODE -eq 0) { Pass '插件设置行运行时自检通过' } else { Fail '插件设置行运行时自检失败（见上）' }
@@ -103,6 +103,16 @@ if (Test-Path $uiCheck) {
   if ($LASTEXITCODE -eq 0) { Pass '设置卡 bundle 装载契约通过（plugins.item / configForms / summary）' } else { Fail '设置卡 bundle 装载契约失败（见上）' }
 } else {
   Fail 'tools/check-ui-bundle.mjs 缺失，设置卡契约没有守卫'
+}
+# 工具自检行（lib/toolcheck.js）同样在假宿主里真跑：注册 ops_tool_snapshot、与契约对照、
+# 缺口三态（ok / degraded / blocked）、压缩后复检文案、菜单全表、disabled 守卫表达式。
+# 这一步只读临时目录，不碰真实 profile。
+$toolcheckSelftest = Join-Path $root 'tools\toolcheck-selftest.mjs'
+if (Test-Path $toolcheckSelftest) {
+  & $Node $toolcheckSelftest $dshPkgDir
+  if ($LASTEXITCODE -eq 0) { Pass '工具自检行运行时自检通过（ops_tool_snapshot / 契约对照 / 缺口三态）' } else { Fail '工具自检行运行时自检失败（见上）' }
+} else {
+  Fail 'tools/toolcheck-selftest.mjs 缺失，工具自检（起手核对 / 防压缩复检 / 缺口提醒）没有守卫'
 }
 Step '3/4 组合层（--patch 叠加后 dump-config 必须出现 preset-ops 与 ops-prefs）'
 $scratch = Join-Path $env:TEMP ('dsh-ops-preset-verify-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
@@ -126,6 +136,11 @@ if ($LASTEXITCODE -ne 0) {
   if ($prefsGuard) { Pass '设置行带默认档位 level_1_weishi' } else { Fail '设置行缺少默认档位' }
   $jsGuard = Select-String -Path $dumpFile -Pattern 'dsh-ops-preset/lib/prefs\.js' | Select-Object -First 1
   if ($jsGuard) { Pass '设置行指向 dsh-ops-preset/lib/prefs.js' } else { Fail '设置行的 name 不是 lib/prefs.js' }
+  # 工具自检行同理：必须是 insert 追加的顶层行，且 name 指向 lib/toolcheck.js。
+  $toolCheckRow = Select-String -Path $dumpFile -Pattern '^\s*-\s*id:\s*ops-toolcheck\s*$' | Select-Object -First 1
+  if ($toolCheckRow) { Pass '工具自检行 ops-toolcheck 已进入组合配置' } else { Fail '组合配置里没有 ops-toolcheck 行' }
+  $toolCheckGuard = Select-String -Path $dumpFile -Pattern 'dsh-ops-preset/lib/toolcheck\.js' | Select-Object -First 1
+  if ($toolCheckGuard) { Pass '工具自检行指向 dsh-ops-preset/lib/toolcheck.js' } else { Fail '工具自检行的 name 不是 lib/toolcheck.js' }
 }
 
 if ($Boot) {

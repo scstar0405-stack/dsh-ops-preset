@@ -1,5 +1,21 @@
 # 变更记录
 
+## 0.1.1-alpha.17 — 2026-12-14
+
+**工具集自检：新会话起手先核对宿主真实工具集，首轮只体现「已核检」不刷缺口；上下文压缩后复检并明说「已重新核对当前工具集」；菜单与 `toolcheck` 可主动出全表；只有任务真要用到某工具却不在时才提醒，并强制走「降级继续 / 说明卡点」两条分支。**
+
+- 新增 `settings/tool-selfcheck.json` —— 工具契约单一数据源：12 个分类（每组带 `degrade` 改用什么 / `fix` 怎么补）+ 39 个工具（`name` / `label` / `category` / `level` = `required`｜`optional` / `platform` = `any`｜`win32`｜`posix`）+ `excluded` 两条（`apply_patch`、`interrupt_agent`：预设有意关闭，**不算缺口**）。平台过滤后 Windows / Linux 各 38 项（对侧 shell 不参与核对）。
+- 新增 `lib/toolcheck-core.js` —— 纯判定层（零 import）：`planExpectations` / `compareToolset` / `signatureOf` / `badgeText` / `noticeText` / `menuText`；三态 `verdict`（`ok` 齐全 / `degraded` 缺可选、给替代 / `blocked` 缺必用或 `need` 不在）；复检与任务缺口两种口径的句子都在这里，避免话术漂移。
+- 新增 `lib/toolcheck.js` —— 宿主入口（patch 条目 `ops-toolcheck`，`inject: ['tools']`）：只读 `ctx.tools.schemas()`（退 `definitions()`）与契约文件，注册只读工具 `ops_tool_snapshot`（`reason` 六枚举 + `need` 点名）；拿不到注册表时抛可读原因（「拿不到真实工具清单」/「无法核对当前工具集」），**不静默返回空清单**。刻意不写 `Config`、不碰 `configEditor`：核对是只读动作，进程内模块级变量足够记「上次快照」。
+- `cordis.patch.yml` —— `persona.prefix` 新增「工具集核对契约（OPS-TOOLCHECK）」六条：起手核对（含首句是菜单/换档也要先核）、首轮克制（无任务目标只并角标、不列可选缺口）、防压缩复检（明写「已重新核对当前工具集」）、缺口两分支（降级继续 / 反馈卡点）、`available` 与 `excluded` 口径、菜单触发；菜单表新增第 15 行 `工具自检.skill` / `ToolCheck.skill` / `ops-tool-selfcheck`（common，L0 只读免授权），中英展示名清单、slug 锚点清单、手动呼出（`toolcheck`）、加载边界同步；技能口径 14 → **15 份**（`common` 3 → 4，Windows 视图 12 → 13，Linux 视图 4+2=6），`allskill` 15 份。三道闸门与 L0–L4 红线原文未动。
+- 新增 `OPSskill/common/ops-tool-selfcheck/SKILL.md`（`工具自检.skill`）：L0 只读；三步流水线（取快照 → 对照 → 三态结论）+ 首轮克制 / 复检显式 / 菜单全表三种文案口径 + 缺口两分支模板 + 契约维护方法（含抓真实工具名的只读办法）。
+- 新增 `docs/tool-selfcheck.md` —— 机制说明：契约字段、判定函数、六个 `reason`、四时机表、两条分支、加工具流程。
+- 新增 `tools/toolcheck-selftest.mjs` —— 运行时守卫 47 项：临时布局加载 `lib/toolcheck.js`，断言常量、契约结构、平台过滤、全齐 / 缺必用 / 缺可选 / `need` 命中 / 菜单表 / 错误可读性，还有 patch 里 `ops-toolcheck` 的 `disabled` 守卫（未安装跳过、安装后生效且解析到本仓库）。
+- `tools/verify.ps1` —— 第 2 步标题改为「`lib/prefs.js` 与 `lib/toolcheck.js` 各真跑一遍」，新增 `toolcheck-selftest.mjs` 调用与 PASS/FAIL；第 3 步 `--dump-config` 增两条断言（`- id: ops-toolcheck` 与 `dsh-ops-preset/lib/toolcheck.js`）。
+- `tools/ops-verify.ps1` —— 新增第 8.9 分区「工具集核对契约」约 30 项：JSON ↔ `toolcheck-core.js` ↔ `toolcheck.js` ↔ patch（persona 六条 + 菜单行 + `id: ops-toolcheck`）↔ SKILL.md ↔ docs 五处对账；技能表新增 `ops-tool-selfcheck` 条目（21 个 needle + 字数下限 4000）；技能总数与 `common` 目录数改 15 / 4，菜单 needle 的 `（12 份）`→`（13 份）`、`输出全部 14 份`→`15 份`；本机路径守卫列表补入工具自检五份文件。断言总数 775。
+- 自检：`tools/ops-verify.ps1` 775 项全 PASS；`tools/toolcheck-selftest.mjs` 47 项全 PASS；`tools/plugin-selftest.mjs` 49 项全 PASS（无回归）；`tools/verify.ps1 -Boot` 三段全 PASS。
+- 升级后仍需**完全退出并重启 DSH**（人设、patch 与新增插件行由宿主启动时读入）。
+
 ## 0.1.1-alpha.16 — 2026-12-14
 
 **定位收口：预设卡片简介压到 59 字并写明「小白到专家」；新会话首条回复加一次性状态角标；「模式说明 / 如何使用」按宿主实测结论如实记档（当前 schema 没有这个挂载点，不编字段）。**
