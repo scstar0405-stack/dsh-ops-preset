@@ -54,7 +54,7 @@
 
 ## 版本号规范
 
-当前版本：**`0.1.1-alpha.16`**。规则只有两条，历史 `0.1.0-alpha.1`–`0.1.0-alpha.9` 条目与 `0.1.0-rc.1`/`rc.2` 属旧体系（CHANGELOG 里原文保留）：
+当前版本：**`0.1.1-alpha.19`**。规则只有两条，历史 `0.1.0-alpha.1`–`0.1.0-alpha.9` 条目与 `0.1.0-rc.1`/`rc.2` 属旧体系（CHANGELOG 里原文保留）：
 
 - **迭代期**：`<X.Y.Z>-alpha.<N>`，`N` 从 1 开始，每改动一次只递增 1（`0.1.1-alpha.1` → `0.1.1-alpha.2`…）。点号是分隔符，`alpha1` / `alpha-1` / `alpha.01` 不接受。
 - **转正**：在同一 `<X.Y.Z>` 上确认正式版时去掉后缀，直接写 `<X.Y.Z>`（例如 `0.1.1`）。
@@ -66,9 +66,9 @@
 
 预设里写的工具名不等于当前宿主真挂了那个工具：宿主升级会改名，用户装别的 bundle 会换工具面，预设有意关掉的（`apply_patch` / `interrupt_agent`）还不算缺口。工具集自检就是给「自信调用不存在的工具」和「一上来罗列一堆缺工具」这两个毛病各上一道闸。
 
-- **契约**：`settings/tool-selfcheck.json`（12 分类 / 39 工具 / `excluded` 白名单），单一数据源。
-- **判定**：`lib/toolcheck-core.js` 纯函数，输出 `ok` / `degraded` / `blocked` 三态；平台过滤后 Windows 与 Linux 各 38 项（对侧 shell 不参与）。
-- **入口**：`lib/toolcheck.js` 注册只读工具 `ops_tool_snapshot`（`reason`：`session-start` / `first-turn` / `menu` / `after-compaction` / `task-gap` / `manual`，`need` 点名本步要用的工具）。
+- **契约**：`settings/tool-selfcheck.json`（13 分类 / 40 个工具条目 / `excluded` 白名单），单一数据源。
+- **判定**：`lib/toolcheck-core.js` 纯函数，输出 `ok` / `degraded` / `blocked` 三态；平台过滤后固定契约 Windows 与 Linux 各 38 项（对侧 shell 不参与）。0.3.0 的 `cua_run_code` 是 `dynamic` 可选工具，仅真实挂载时进入分母（39 项），未开启时保持 38/38 且不算缺口。
+- **入口**：`lib/toolcheck.js` 注册只读工具 `ops_tool_snapshot`（`reason`：`session-start` / `first-turn` / `menu` / `after-compaction` / `task-gap` / `manual`，`need` 点名本步要用的工具）。工具清单优先走 `getAll(exec.agent)`（0.3.0-rc2），旧宿主回退 `definitions(exec.agent)` / `schemas(exec.agent)`（0.2.2-rc5）；拿不到 agent 时退回无作用域查询与进程级签名。
 - **四时机**：① 新会话起手（含用户第一句就是唤出菜单 / 换档）先核对，把 `工具 已核检 N/M` 并进首条角标，**无任务目标时不列全量缺口**；② 上下文压缩后复检并明确写「已重新核对当前工具集」；③ 菜单 / `toolcheck` 口令出全表；④ 某一步真要用的工具不在才提醒，且必须二选一——能降级就说清缺什么、换成什么继续，不能降级就说清卡在哪、怎么补。`available` 里没有的工具不许写进结论。
 
 机制细节与加工具流程见 `docs/tool-selfcheck.md`，口径见技能 `OPSskill/common/ops-tool-selfcheck`。
@@ -154,7 +154,7 @@
 
 契约细节见 `docs/comm-depth.md` 与 `settings/comm-depth.json`；首次加载弹窗与插件设置持久化见下节。
 
-## 首次加载声明弹窗与插件设置（阶段二）
+## 首次加载声明弹窗、输入框快捷胶囊与插件设置（阶段二）
 
 装进 profile 后，插件设置页会多出一张 **「沟通深度（运维模式预设）」** 卡片（由独立客户端包 `dsh-ops-preset-ui` 注册到插件的 `plugins.item` 槽位），四档一键切换；它读写的设置行是 **`ops-prefs`**，**升级后必须重启 DSH**（刷新页面不够，宿主只有重启才会加载 `ops-preset-ui` 这一行）；那一行只负责「存」：
 
@@ -166,12 +166,13 @@
 
 另有 `acceptedLevelLabel` / `acceptedAt` 两个只读对照字段（确认时选中的档位中文名与 ISO 时间），不参与路由判定。
 
-**首次弹窗**：新会话先查一次状态，未确认就渲染一次声明卡——标题、四档单选（默认选中「未识」）、四条必读声明（AI 辅助与命令复核 / 隐私与脱敏 / 免责 AS-IS / 多用户与本地设置）、Bug 反馈渠道、底部「确认并开始使用」。声明卡文案来自 `settings/first-run.json`，四档名称与 UI 简介直接取 `comm-depth.json` 的 `tiers`（**只有一份原文**，不会两处漂移）。点确认后写入设置行，**之后新会话不再弹窗、不再追问档位**。
+**首次弹窗**：进入运维模式的主视图且尚未确认声明时，先查一次状态，未确认就渲染一次声明卡——标题、四档单选（默认选中「未识」）、四条必读声明（AI 辅助与命令复核 / 隐私与脱敏 / 免责 AS-IS / 多用户与本地设置）、Bug 反馈渠道、底部「确认并开始使用」。标准模式等其他模式下不弹窗。声明卡文案来自 `settings/first-run.json`，四档名称与 UI 简介直接取 `comm-depth.json` 的 `tiers`（**只有一份原文**，不会两处漂移）。点确认后写入设置行，**之后新会话不再弹窗、不再追问档位**。
 
 **换人或重看（两条路都能走）**：
 
-- **设置里的「沟通深度」分页（推荐）**：设置 → 内置插件 → 「沟通深度（运维模式预设）」分页，四张档位卡直接点选（当前档位有选中标记、默认档有「默认推荐」标记），改完即写入 `ops-prefs` 并生效；卡片下方有三个动作：「查看使用与免责声明」**就地展开声明正文**（标题、四条条款、反馈渠道，不写任何设置）、「重置首次引导」（把 `hasAcceptedFirstRunNotice` 关回 `false`、声明版本归零，下次新会话重新弹窗，成功后卡片上的状态标记会立刻变成「未确认」）、「恢复默认档位」。**同一张卡还注册进了插件页的 `plugins.item` 槽位**，从「插件」页的插件列表点进去是同一个组件。**注意**：宿主设置页并不会「按 volatile 字段自动生成表单」，四档卡片是这个包自带的客户端组件（`ui/lib/client.js`），没有它设置页里看不到任何档位选项。
+- **插件页的「沟通深度」卡片**：在「插件」页的插件列表点进「沟通深度（运维模式预设）」卡片，四张档位卡直接点选（当前档位有选中标记、默认档有「默认推荐」标记），改完即写入 `ops-prefs` 并生效；卡片下方有三个动作：「查看使用与免责声明」**就地展开声明正文**（标题、四条条款、反馈渠道，不写任何设置）、「重置首次引导」（把 `hasAcceptedFirstRunNotice` 关回 `false`、声明版本归零，下次新会话重新弹窗，成功后卡片上的状态标记会立刻变成「未确认」）、「恢复默认档位」。该卡片只注册 `plugins.item` 槽位（0.2.2-rc.5 与 0.3.0-rc2 都支持）；旧版曾用的 `settings.plugins.tab` 已随宿主 0.3.0 移除，不再注册。**注意**：宿主不会「按 volatile 字段自动生成表单」，四档卡片是这个包自带的客户端组件（`ui/lib/client.js`），没有它插件页里看不到任何档位选项。
 - **对话里说一句**：说「换人用 / 重新看声明 / 重置首次引导」，模型会调 `ops_prefs_reset`——`notice_only` 保留当前档位只重看声明，`full` 连档位一起回默认「未识」，重置后下一轮重新走一遍确认。
+- **输入框底部快捷胶囊**：会话运行在运维模式且处于主视图时，输入框底部「工作区内修改 / 审批策略」与模型选择器之间会出现「沟通深度：\<档位\>」胶囊，点击展开四档菜单，选中即写入 `ops-prefs` 并持久化；快捷切换只改 `communicationLevel` 与 `acceptedLevelLabel`，不改动首次声明确认标记。标准模式或其他模式下胶囊自动隐藏。`ops-prefs` 通过 `systemPrompt.context` 动态注入当前档位，因此下一轮对话按新档位响应。该胶囊注册在 `conversation.input.left` 会话级槽位，0.2.2-rc5 与 0.3.0-rc2 槽位名一致，由组件按当前 preset 判定而非依赖版本特有的策略按钮文案。
 
 **约束**：弹窗只改表达与澄清方式，`L0`–`L4` 定级、三道闸门、只读优先在任何档位、任何确认状态下同样生效。说明见 `docs/first-run.md`。
 
@@ -205,14 +206,14 @@
 | `tools/ops-verify.ps1` | 内容自检：patch 结构（含三平台 `customSkillDirs`）、人设口径与平台路由、15 份技能的 frontmatter / 字数下限 / 关键小节、归档工具、更名守卫（无 `exports` / 无旧包名残留，字段数见脚本汇总行）、**沟通深度四档契约与落点**、**首次弹窗与设置持久化契约**、**诊断脱敏管线（脚本自检 / 拒绝覆盖输入 / 作者邮箱哨兵 / 占位符齐全 / 只读立场）**、**工具集核对契约（JSON ↔ core ↔ js ↔ patch ↔ skill ↔ docs 五处对账）**、**全仓编码格式（`.ps1` 带 BOM；文本类无 BOM + LF）**；含「tool-schedule 无 static Config、不得臆造 config」守卫 |
 | `tools/redact-diag.ps1` | **诊断脱敏器**（`-InFile` / `-OutFile` / `-Tag WIN|LINUX` / `-Template` / `-SelfTest`）：一次过替换主机名、用户名、家目录、绝对路径、私网/公网 IP、域名、Token、账号、会话标识，作者邮箱例外保留；输入=输出直接拒绝 |
 | `lib/prefs.js` | **插件设置行实现**（patch 条目 `ops-prefs`）：五个 volatile 设置键 + 四件工具 `ops_prefs_status` / `ops_first_run_notice` / `ops_prefs_accept` / `ops_prefs_reset`，写入经 `configEditor` 落 profile patch |
-| `lib/toolcheck.js` | **工具自检行实现**（patch 条目 `ops-toolcheck`）：只读宿主 `ctx.tools.schemas()`，与 `settings/tool-selfcheck.json` 对照，注册只读工具 `ops_tool_snapshot`（`reason` 六个枚举 + `need` 点名）；刻意无 `Config`、不写任何配置 |
+| `lib/toolcheck.js` | **工具自检行实现**（patch 条目 `ops-toolcheck`）：按 agent 作用域只读宿主工具注册表（0.3 `getAll` / 0.2.2 `definitions`、`schemas`），与 `settings/tool-selfcheck.json` 对照，注册只读工具 `ops_tool_snapshot`（`reason` 六个枚举 + `need` 点名）；刻意无 `Config`、不写任何配置 |
 | `lib/toolcheck-core.js` | 工具自检的纯判定层（零 import）：平台过滤、契约对照、三态 `verdict`、角标 / 复检句 / 菜单表文案 |
-| `settings/tool-selfcheck.json` | **工具契约单一数据源**：12 个分类（各带 `degrade` / `fix`）+ 39 个工具（`level` / `platform`）+ `excluded`（`apply_patch` / `interrupt_agent`，有意关闭 ≠ 缺口） |
+| `settings/tool-selfcheck.json` | **工具契约单一数据源**：13 个分类（各带 `degrade` / `fix`）+ 40 个工具条目（固定 39 条，按平台过滤后各 38 项；另含动态 `cua_run_code`，含 `level` / `platform`）+ `excluded`（`apply_patch` / `interrupt_agent`，有意关闭 ≠ 缺口） |
 | `OPSskill/common/ops-tool-selfcheck` | **工具自检技能**（`工具自检.skill` / `ToolCheck.skill`，L0 只读）：三步流水线（取快照 → 对照 → 三态结论）+ 首轮克制 / 复检显式 / 缺口两分支口径 + 契约维护方法 |
 | `docs/tool-selfcheck.md` | 工具自检的机制说明：契约字段、判定函数、六个 `reason`、四时机与两条分支、加工具流程 |
-| `tools/toolcheck-selftest.mjs` | 工具自检行的运行时守卫：临时布局里加载 `lib/toolcheck.js`，断言注册、契约结构、平台过滤、三态、复检文案、菜单表与 `disabled` 守卫（47 项） |
-| `ui/` | **插件设置卡（独立客户端包 `dsh-ops-preset-ui`）**：`ui/lib/client.js` 是浏览器 bundle（`window.__ModuleLoader__.load`），经 `configForms` 读写 `ops-prefs`，把四档切换卡注册到 `plugins.item` 槽位；`ui/lib/index.js` 是宿主侧空壳，只为让 Loader 里有一条条目（客户端模块只从 Loader 条目发现）。单独成包的原因：`dsh-ops-preset` 的 `package.json` 必须保持无 `exports` 字段，而客户端 bundle 的发现依赖 `exports['./client']` |
-| `tools/check-ui-bundle.mjs` | 设置卡 bundle 的装载契约守卫：在 Node 里用假宿主执行 `ui/lib/client.js`，验证模块 id、`apply`/`inject`、`plugins.item` 注册、`inject()` 交出的控制器与 `summary` 文案；`tools/verify.ps1` 第 2 步调用它 |
+| `tools/toolcheck-selftest.mjs` | 工具自检行的运行时守卫：临时布局里加载 `lib/toolcheck.js`，断言注册、契约结构、平台过滤、三态、复检文案、菜单表、动态 CUA 与 `disabled` 守卫（63 项） |
+| `ui/` | **插件设置卡与输入框快捷胶囊（独立客户端包 `dsh-ops-preset-ui`）**：`ui/lib/client.js` 是浏览器 bundle（`window.__ModuleLoader__.load`），经 `configForms` 读写 `ops-prefs`，保留 `plugins.item` 设置卡并把四档快捷胶囊与首次公告注册到 `conversation.input.left`（0.2.2-rc5 / 0.3.0-rc2 同名会话级槽位）；`ui/lib/index.js` 是宿主侧空壳，只为让 Loader 里有一条条目（客户端模块只从 Loader 条目发现）。单独成包的原因：`dsh-ops-preset` 的 `package.json` 必须保持无 `exports` 字段，而客户端 bundle 的发现依赖 `exports['./client']` |
+| `tools/check-ui-bundle.mjs` | UI bundle 的装载与交互契约守卫：在 Node 里用假宿主执行 `ui/lib/client.js`，验证模块 id、`apply`/`inject`、`plugins.item` 卡片、`conversation.input.left` 首次公告四档单选、确认写入、快捷胶囊切换/隐藏/非运维过滤、`inject()` 交出的控制器与声明文案；`tools/verify.ps1` 第 2 步调用它 |
 | `docs/comm-depth.md` | 沟通深度四档说明：配置键与值域、读取优先级与容错、四档文案与策略、许愿式收敛判定与示例、闸门继承清单、阶段二/三衔接 |
 | `docs/first-run.md` | 首次加载声明弹窗与 `ops-prefs` 设置持久化：三键契约、四件工具、重置与重看路径、状态角标与档位的关系 |
 | `tools/md2docx.py` | Markdown → Word 渲染器（python-docx）：标题 / 表格 / 围栏代码 / 列表 / 引用；`--html` 出带样式中间页供无头浏览器打印 |
@@ -265,7 +266,7 @@ powershell -ExecutionPolicy Bypass -File tools\verify.ps1 -Boot
 
 默认按 `-DshRoot` → `$env:DSH_ROOT` → 运行中的 DSH 进程 → 常见安装位置 自动探测；都不命中就显式传 `-DshRoot '<运行时根>'`（已安装版例如 `<DSH 安装目录>`）或 `-Node` / `-DshBin`。
 
-内容自检（**716** 项断言：patch 结构、人设口径、三平台技能完整性、沟通深度契约、首次弹窗与设置持久化、脱敏管线、卡片简介与首条状态角标、BOM 与换行、更名守卫）：
+内容自检（**775** 项断言：patch 结构、人设口径、三平台技能完整性、沟通深度契约、首次弹窗与设置持久化、输入框快捷胶囊、脱敏管线、卡片简介与首条状态角标、BOM 与换行、更名守卫）：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\ops-verify.ps1
@@ -351,9 +352,10 @@ powershell -ExecutionPolicy Bypass -File tools\archive-host-info.ps1
 
 ## 版本
 
-- 当前版本：`0.1.1-alpha.16`（包名 `dsh-ops-preset`；**全人群定位收口 + 预设卡片简介压到 59 字 + 新会话首条回复状态角标 `〔档位 · 安全档 · 状态〕` + 「模式说明 / 如何使用」宿主能力核查结论**；只读诊断与脱敏 Bug 反馈技能 `ops-bug-triage` + `tools/redact-diag.ps1` 脱敏器（21 项自检）；首次加载声明弹窗 + 插件设置持久化（四档档位 / 确认标记 / 重看与重置入口）；沟通深度四档（未识 / 识途 / 驭术 / 通玄）+ 许愿式提问收敛 + settings 契约；三平台技能分层 + OS 路由菜单 + 磁盘清理主从技能 + 普惠技能四件套：网络急救 / 卡顿揪凶 / 流氓清道夫 / 新机验机）。
-- 自检基线：`dsh 0.2.2-rc.5`（每个插件名都在该版本运行时树里实测存在）。
-- 上游升到 `0.2.3-rc.1` 时需要复检插件名漂移，见 `docs/HANDOFF.md`。
+- 当前版本：`0.1.1-alpha.19`（包名 `dsh-ops-preset`；**全人群定位收口 + 预设卡片简介压到 59 字 + 新会话首条回复状态角标 `〔档位 · 安全档 · 状态〕` + 「模式说明 / 如何使用」宿主能力核查结论**；首次进入运维模式弹出内嵌四档单选的公告与免责声明；输入框底部新增沟通深度快捷胶囊（仅运维模式显示、切换持久化、下一轮即时生效）；只读诊断与脱敏 Bug 反馈技能 `ops-bug-triage` + `tools/redact-diag.ps1` 脱敏器（21 项自检）；首次加载声明弹窗 + 插件设置持久化（四档档位 / 确认标记 / 重看与重置入口）；沟通深度四档（未识 / 识途 / 驭术 / 通玄）+ 许愿式提问收敛 + settings 契约；三平台技能分层 + OS 路由菜单 + 磁盘清理主从技能 + 普惠技能四件套：网络急救 / 卡顿揪凶 / 流氓清道夫 / 新机验机）。
+- 向下兼容基线：`dsh 0.2.2-rc.5`（每个插件名都在该版本运行时树里实测存在）。
+- 兼容实测上限：`dsh 0.3.0-rc.2`；正式 `0.3.0` 与更早的 `0.2.2-rc.*` 尚未纳入 `engines.dsh` 声明范围。
+- 上游再升级（含正式 `0.3.0`）时需要复检插件名漂移与动态工具，见 `docs/HANDOFF.md`。
 
 ## 许可
 

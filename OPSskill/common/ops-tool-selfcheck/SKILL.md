@@ -51,7 +51,7 @@ description: Use when the user asks what tools this session actually has or why 
 
 ### 第 2 步：对照（把缺口翻成人话）
 
-- `availableCount / expectedTotal`：本次核检的分子分母，分母已按平台过滤（Windows 不算 `bash`，Linux 不算 `pwsh`）。
+- `availableCount / expectedTotal`：本次核检的分子分母，分母已按平台过滤（Windows 不算 `bash`，Linux 不算 `pwsh`）。固定契约两边各 38 项；`cua_run_code` 是 `dynamic` 可选工具，只在宿主真实挂载时进入分母（此时 39 项），未开启时既不算缺也不算额外工具，菜单标「按需（当前未挂载）」。
 - `missingRequired`：**只有这一列值得在首轮点名**。`missing` 里的 `optional` 项等到真要用再说。
 - `extra`：契约外但宿主真实挂载的工具（例如别的预设面板带进来的）。它们确实可用，写结论时按快照为准，不要因为契约里没有就不敢用。
 - `excluded`：预设有意关闭的（`apply_patch`、`interrupt_agent`）。**这不是缺口**，不要报告成"缺工具"。
@@ -76,7 +76,7 @@ description: Use when the user asks what tools this session actually has or why 
 ## 4. 契约维护（改 `settings/tool-selfcheck.json` 时）
 
 - 契约是**对照表**，不是断言：宿主少挂一个工具不代表预设坏了，`ops-verify.ps1` 也不会因为运行时缺工具而 FAIL。
-- 新增插件行时：先在运行时树里确认真实工具名，再往 `tools[]` 加一条（`name` / `label` / `category` / `level` / `platform`）。**不要凭印象写名字**——`read_image` 与 `read` 是两个工具，`schemas()` 里长什么样就写什么样。
+- 新增插件行时：先在运行时树里确认真实工具名，再往 `tools[]` 加一条（`name` / `label` / `category` / `level` / `platform`）。**不要凭印象写名字**——`read_image` 与 `read` 是两个工具，宿主注册表里长什么样就写什么样。只有宿主按会话动态下发、关闭时不应算缺口的工具才加 `"dynamic": true`（例如 0.3.0 起的 `cua_run_code`）。
 - 抓真实工具名的只读办法（不装任何东西）：
   ```js
   // node tools/toolcheck-selftest.mjs 会顺带打印；也可直接扫包：

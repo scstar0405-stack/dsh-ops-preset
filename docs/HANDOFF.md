@@ -7,7 +7,7 @@
 
 - 仓库根：`<repo>`（独立 git 仓库）
 - 前身：作者另一个私有仓库中的初版（包名曾为 `@dsh-ops/preset`，属历史名，已改名到 `dsh-ops-preset`）
-- 版本：`0.1.1-alpha.17`（预发布编号，规则见 CHANGELOG 末尾「版本号规范」），自检基线 DSH `0.2.2-rc.5`
+- 版本：`0.1.1-alpha.19`（预发布编号，规则见 CHANGELOG 末尾「版本号规范」），自检基线 DSH `0.2.2-rc.5`，兼容实测 DSH `0.3.0-rc.2`
 - 一句话：给 DSH 加「运维模式」的**纯声明式 profile bundle**，原生 dsh 与 dsh-move 便携版通用。
 
 ---
@@ -22,7 +22,7 @@
 | 技能（common） | `OPSskill/common/ops-incident-report/SKILL.md` | 7.7 KB |
 | 技能（common） | `OPSskill/common/ops-bug-triage/SKILL.md` | 15.7 KB（只读诊断 + 强制脱敏导出 Bug 反馈） |
 | 技能（common） | `OPSskill/common/ops-tool-selfcheck/SKILL.md` | 工具自检（L0 只读：仓起手核对 / 防压缩复检 / 缺口两分支） |
-| 工具契约 | `settings/tool-selfcheck.json` | 12 分类 / 39 工具 / `excluded` 两条（单一数据源） |
+| 工具契约 | `settings/tool-selfcheck.json` | 13 分类 / 40 条（39 固定 + 动态 `cua_run_code`） / `excluded` 两条（单一数据源） |
 | 工具自检入口 | `lib/toolcheck.js` + `lib/toolcheck-core.js` | patch 条目 `ops-toolcheck`，注册只读工具 `ops_tool_snapshot` |
 | 技能（win） | `OPSskill/win/ops-win-host-triage/SKILL.md` | 21.2 KB |
 | 技能（win） | `OPSskill/win/ops-win-quick-triage/SKILL.md` | 6.0 KB |
@@ -44,6 +44,8 @@
 | 沟通深度说明 | `docs/comm-depth.md` | 键名与值域、兜底与容错、四档示例、阶段二/三衔接 |
 
 模式本身：`id: ops`、显示名 **运维模式**、`order: 30`（排在标准/PTC/极简/创造之后）。
+
+**首次公告与输入框快捷胶囊（alpha.19）**：`ui/lib/client.js` 在 `conversation.input.left` 注册会话级组件（0.2.2-rc.5 与 0.3.0-rc2 槽位名一致），仅当 `agentPreset === 'ops'` 且主视图可见时显示。未确认公告时用 portal 弹窗内嵌四档单选，确认后一次写齐 5 个设置字段（确认标记最后写）；已确认后显示「沟通深度：\<档位\>」胶囊，位于工作区策略与模型选择器之间，点击四档菜单快捷切换只写 `communicationLevel` + `acceptedLevelLabel`。`ops-prefs` 通过 `systemPrompt.context` 动态注入当前档位，下一轮对话即按新档位响应。插件详情页 `plugins.item` 卡片保留四档切换、重看声明与重置首次引导入口。
 
 **人设八条**（`persona.config.prefix`）：先取证后动手；只读优先；变更三步（备份或记录原值 → 执行 → 复验，复验要给命令与期望输出）；命令可复制（单行、参数完整、注明主机与 shell）；结论结构化（现状 → 根因或假设+验证方法 → 已执行 → 验证结果 → 下一步）；不猜环境（盘符/服务名/端口/路径先查；跨主机用 `HOST_A`/`HOST_B` + 替换清单）；危险操作（格式化、清库、批量重启、删账号、改防火墙默认策略、注册表批量改写）先给完整命令+影响面+回滚再等「执行」；中文回答但命令/日志保原文。
 
@@ -184,7 +186,7 @@ powershell -ExecutionPolicy Bypass -File <repo>\tools\install-preset.ps1 `
 | `file:` 依赖换机器后失效 | pnpm 把绝对路径写进 `pnpm-lock.yaml`（本仓库已 gitignore 该文件） | 换机或换盘符后重跑安装器 |
 | 工具自检把「预设有意关闭」报成缺口 | 把 `excluded` 当成了 `tools` 的一部分 | 契约里 `excluded` 单独一份，菜单单独一节；`apply_patch` / `interrupt_agent` 不算缺口 |
 | 工具自检说的工具名和宿主真名对不上 | 凭印象写 `name`（`read_image` 与 `read` 是两个工具） | 先在运行时树里 grep `defineTool({ name:` 再写进 `settings/tool-selfcheck.json`；`tools/toolcheck-selftest.mjs` 会对照契约结构 |
-| 想给 `ops-toolcheck` 加 `Config` 存「上次快照」 | 那要经 `configEditor` 写 profile patch，只读核对不该写盘 | 不写 `Config`：压缩前后同一进程，模块级 `lastSignature` 就够 |
+| 想给 `ops-toolcheck` 加 `Config` 存「上次快照」 | 那要经 `configEditor` 写 profile patch，只读核对不该写盘 | 不写 `Config`：压缩前后同一进程，用 `WeakMap` 按 agent 对象记签名；无 agent 时退回进程级签名 |
 | `plugin-selftest` 抓住的是 `ops-prefs` 的守卫 | patch 里现在有两条 `disabled: !!js` 行，正则取第一个匹配 | 已验证：`ops-prefs` 行在前，取到的就是它；`ops-toolcheck` 的守卫由 `toolcheck-selftest.mjs` 按 `id: ops-toolcheck` 锚定后单独断言 |
 
 ---
@@ -201,7 +203,7 @@ powershell -ExecutionPolicy Bypass -File <repo>\tools\install-preset.ps1 `
 5. **技能扩充**（bundle）：K8s/容器排障、数据库（MySQL/PG/SQLServer）巡检、网络设备（交换机/防火墙 CLI）、Windows AD/组策略、备份恢复演练。每份都是 `OPSskill/<id>/SKILL.md`，无代码风险。
 6. **子模式**（bundle）：`巡检模式`（纯只读、默认出报告）/ `值班模式`（只做分诊，不改动）——同一条 `insert` 复制、裁剪 `plugins` 即可。
 7. **凭据托管**（插件 + 平台差异）：目前 `~/.dsh` 明文，运维口令不建议存。涉及 DPAPI/Keychain 封装，工作量大，优先级看用户。
-8. **上游 `0.2.3-rc.1` 联动**（bundle）：上游 rc.1 发布后按 `docs/design-notes.md` §6 清单复检插件名与字段；`apply_patch` 工具是否要在运维模式里打开需要单独决定（现在是刻意关闭）。
+8. **上游正式 `0.3.0` 联动**（bundle）：已适配并实测 `0.3.0-rc.2`，正式版发布后按 `docs/design-notes.md` §6 清单复检插件名、字段与动态工具，再把 `engines.dsh` 上限放宽；`apply_patch` 工具是否要在运维模式里打开需要单独决定（现在是刻意关闭）。
 
 需要用户先回答的问题：
 
@@ -251,13 +253,13 @@ powershell -ExecutionPolicy Bypass -File <repo>\tools\install-preset.ps1 `
 
 这一轮补的是「预设写的工具名 ≠ 宿主真挂了那个工具」这件事。以前两种错法：把没挂的工具当有（编命令、编输出），或者一上来把可选工具的缺口全列一遍（刷屏且没行动价值）。
 
-1. **契约是单一数据源**：`settings/tool-selfcheck.json` —— 12 分类（每组带 `degrade` 改用什么 / `fix` 怎么补）、39 工具（`level` = `required`｜`optional`，`platform` = `any`｜`win32`｜`posix`）、`excluded` 两条（`apply_patch`、`interrupt_agent`，**有意关闭 ≠ 缺口**）。平台过滤后 Windows / Linux 各 38 项，对侧 shell 不参与（`pwsh` 标 `win32`、`bash` 标 `posix`）。
+1. **契约是单一数据源**：`settings/tool-selfcheck.json` —— 13 分类（每组带 `degrade` 改用什么 / `fix` 怎么补）、40 个工具条目（`level` = `required`｜`optional`，`platform` = `any`｜`win32`｜`posix`）、`excluded` 两条（`apply_patch`、`interrupt_agent`，**有意关闭 ≠ 缺口**）。平台过滤后固定契约 Windows / Linux 各 38 项；0.3.0 的 `cua_run_code` 标 `dynamic: true`，仅在当前 agent 真实挂载时进入分母（39 项）。
 2. **判定是纯函数**：`lib/toolcheck-core.js`（零 import）—— `planExpectations` / `compareToolset` / `signatureOf` / `badgeText` / `noticeText` / `menuText`；三态 `verdict`：`ok`（齐全）/ `degraded`（缺可选，给替代）/ `blocked`（缺必用，或 `need` 点名的工具不在）。话术全在这一个文件里，避免 persona 与技能各说一套。
-3. **入口刻意不做设置**：`lib/toolcheck.js`（patch 条目 `ops-toolcheck`，`inject: ['tools']`）只读 `ctx.tools.schemas()`（退 `definitions()`）与契约文件，注册只读工具 `ops_tool_snapshot`（`reason`：`session-start` / `first-turn` / `menu` / `after-compaction` / `task-gap` / `manual`，`need` 点名本步要用的工具）。**不给它写 `Config`**：要「记住上次快照」就得经 `configEditor` 写 profile patch，而核对本身是只读动作；压缩前后同一进程，模块级 `lastSignature` 足够。拿不到注册表时抛可读原因，不静默返回空清单。
+3. **入口刻意不做设置**：`lib/toolcheck.js`（patch 条目 `ops-toolcheck`，`inject: ['tools']`）用 `exec.agent` 作查看作用域读取宿主工具注册表（0.3.0 `getAll(scope)`；0.2.2 `definitions(scope)` / `schemas(scope)`）与契约文件，注册只读工具 `ops_tool_snapshot`（`reason`：`session-start` / `first-turn` / `menu` / `after-compaction` / `task-gap` / `manual`，`need` 点名本步要用的工具）。**不给它写 `Config`**：要「记住上次快照」就得经 `configEditor` 写 profile patch，而核对本身是只读动作；压缩前后同一进程，签名按 agent 对象存入 `WeakMap`，无 agent 时退回进程级签名。拿不到注册表时抛可读原因，不静默返回空清单。
 4. **四时机**：① 新会话起手（含首句就是唤出菜单 / 换档 / 换语言）先核对，把 `工具 已核检 N/M` 并进首条角标，**无任务目标时只报 `missingRequired`**；② 上下文压缩后复检，正文第一句必须写「已重新核对当前工具集」并点出增减；③ 菜单 / `toolcheck` 出全表（末尾固定「表里可用的工具才允许写进结论」）；④ 某一步真要用的工具不在才提醒。
 5. **缺口只有两条分支**：能降级 → 说清缺什么、换成 `degrade` 给的替代（现有只读命令 / 换工具 / 请用户贴输出）继续；不能降级 → 说清卡在哪一步、怎么补（取 `fix`）。`available` 里没有的工具不许写进结论。
 
-自检：`tools/toolcheck-selftest.mjs` 47 项（临时布局真跑 `apply`：契约结构、平台过滤、全齐 / 缺必用 / 缺可选 / `need` 命中、菜单表、错误可读性、patch 里 `ops-toolcheck` 的 `disabled` 守卫）；`tools/ops-verify.ps1` 第 8.9 分区约 30 项做 JSON ↔ core ↔ js ↔ patch ↔ SKILL ↔ docs 五处对账；合计 **775** 项静态断言 + 47 项运行时自检。`tools/verify.ps1` 第 2/3 步已把这条行纳入。
+自检：`tools/toolcheck-selftest.mjs` 63 项（临时布局真跑 `apply`：契约结构、平台过滤、全齐 / 缺必用 / 缺可选 / `need` 命中、菜单表、错误可读性、动态 CUA 开关与压缩增减、多 agent 隔离、patch 里 `ops-toolcheck` 的 `disabled` 守卫）；`tools/ops-verify.ps1` 第 8.9 分区做 JSON ↔ core ↔ js ↔ patch ↔ SKILL ↔ docs 对账；当前合计 **775** 项静态断言 + 63 项运行时自检。`tools/verify.ps1` 第 2/3 步已把这条行纳入。
 
 本轮踩到的四个小坑（都已修，记下来省下次）：
 

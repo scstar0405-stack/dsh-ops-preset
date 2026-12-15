@@ -63,17 +63,20 @@ function stage() {
   return root
 }
 
-/** 假注册表：只实现 toolcheck.js 用到的 register() 与 schemas()。 */
-function fakeCtx(names) {
+/** 假注册表：默认按 0.2.2-rc5 的 schemas() 形状；可切到 0.3.0-rc2 的 getAll(scope)。 */
+function fakeCtx(names, mode = 'schemas') {
   const registered = []
-  const schemas = () => names.map((name) => ({ name, description: 'fake', parameters: {} }))
-  return {
-    registered,
-    tools: {
-      register: (tool) => registered.push(tool),
-      schemas,
-    },
+  const calls = []
+  const definitions = (scope) => {
+    calls.push(scope)
+    return names.map((name) => ({ name, description: 'fake', parameters: {} }))
   }
+  const tools = mode === 'getAll'
+    ? { register: (tool) => registered.push(tool), getAll: definitions }
+    : mode === 'definitions'
+      ? { register: (tool) => registered.push(tool), definitions }
+      : { register: (tool) => registered.push(tool), schemas: definitions }
+  return { registered, calls, tools }
 }
 
 const root = stage()
@@ -170,6 +173,54 @@ try {
   check('菜单表把额外工具单列一节', menu.extra.includes('acp_status') && menu.table.includes('契约外的额外工具'), menu.extra.join(','))
   check('菜单表声明「表里可用的工具才允许写进结论」', menu.table.includes('才允许写进结论'))
   check('菜单表说明 excluded 不算缺口', menu.table.includes('预设有意关闭') && menu.table.includes('apply_patch'))
+
+  // ── 7.5 0.3.0-rc2 的 getAll(scope) 与动态 CUA 工具 ────────────────────────
+  const agentA = { id: 'agent-a' }
+  const agentB = { id: 'agent-b' }
+  const rc2Ctx = fakeCtx(all, 'getAll')
+  toolcheck.apply(rc2Ctx)
+  const toolRc2 = rc2Ctx.registered.find((entry) => entry.name === 'ops_tool_snapshot')
+  const rc2Off = await toolRc2.execute({ reason: 'session-start' }, { agent: agentA })
+  check('rc2 形状 getAll(scope) 能取到契约内工具', rc2Off.availableCount === rc2Off.expectedTotal, `${rc2Off.availableCount}/${rc2Off.expectedTotal}`)
+  check('取工具名时把 exec.agent 传给 getAll(scope)', rc2Ctx.calls.at(-1) === agentA)
+
+  const withCua = [...all, 'cua_run_code']
+  const cuaCtx = fakeCtx(withCua, 'getAll')
+  toolcheck.apply(cuaCtx)
+  const toolCua = cuaCtx.registered.find((entry) => entry.name === 'ops_tool_snapshot')
+  const cuaOn = await toolCua.execute({ reason: 'session-start' }, { agent: agentA })
+  check('CUA 开启时动态工具进入分母且算可用', cuaOn.expectedTotal === all.length + 1 && cuaOn.availableCount === all.length + 1, `${cuaOn.availableCount}/${cuaOn.expectedTotal}`)
+  check('CUA 开启时不再被误报为契约外额外工具', !cuaOn.extra.includes('cua_run_code'), cuaOn.extra.join(','))
+  check('CUA 开启时角标真实反映动态后的总数', cuaOn.badge.startsWith(`工具 已核检 ${all.length + 1}/${all.length + 1}`), cuaOn.badge)
+  const cuaMenu = await toolCua.execute({ reason: 'menu' }, { agent: agentA })
+  check('菜单表把已挂载的 CUA 标为可用', /\| 桌面自动化（动态） \| `cua_run_code` \| 可用 \|/.test(cuaMenu.table), cuaMenu.table.split('\n').find((line) => line.includes('cua_run_code')) ?? '')
+
+  const cuaOffSameAgent = await toolRc2.execute({ reason: 'after-compaction' }, { agent: agentA })
+  check('压缩后按同一 agent 比较能发现 CUA 动态工具减少', cuaOffSameAgent.notice.includes('减少 cua_run_code'), cuaOffSameAgent.notice)
+  check('CUA 关闭后分母回到固定契约数', cuaOffSameAgent.expectedTotal === all.length, `${cuaOffSameAgent.availableCount}/${cuaOffSameAgent.expectedTotal}`)
+
+  const cuaOnAgain = await toolCua.execute({ reason: 'after-compaction' }, { agent: agentA })
+  check('同一 agent 重新开启 CUA 能发现动态工具新增', cuaOnAgain.notice.includes('新增 cua_run_code'), cuaOnAgain.notice)
+
+  const otherAgent = await toolCua.execute({ reason: 'after-compaction' }, { agent: agentB })
+  check('不同 agent 的签名互不串线', otherAgent.changeSummary === '本次未与上次比较', otherAgent.changeSummary)
+
+  const cuaGap = await toolRc2.execute({ reason: 'task-gap', need: ['cua_run_code'] }, { agent: agentA })
+  check('CUA 未挂载且任务需要时报可选缺口', cuaGap.verdict === 'degraded' && cuaGap.notice.includes('替代方案'), `${cuaGap.verdict} ${cuaGap.notice}`)
+  check('CUA 缺口文案带专门的降级与修复说明', cuaGap.notice.includes('桌面手动操作') && cuaGap.need[0]?.fix.includes('ui-cua.enabled'), cuaGap.notice)
+  const cuaMenuOff = await toolRc2.execute({ reason: 'menu' }, { agent: agentA })
+  check('CUA 未挂载时菜单标为按需而不是缺口/不适用', /\| 桌面自动化（动态） \| `cua_run_code` \| 按需（当前未挂载） \|/.test(cuaMenuOff.table), cuaMenuOff.table.split('\n').find((line) => line.includes('cua_run_code')) ?? '')
+
+  const rc5DefsCtx = fakeCtx(all, 'definitions')
+  check('0.2.2-rc5 的 definitions(scope) 形状仍可解析', toolcheck.mountedToolNames(rc5DefsCtx, agentA).length === all.length)
+  check('定义查询同样传入作用域', rc5DefsCtx.calls.at(-1) === agentA)
+  const mixedCtx = {
+    tools: {
+      schemas: () => all.map((name) => ({ name })),
+      getAll: (scope) => [...all, scope === agentA ? 'cua_run_code' : ''].filter(Boolean).map((name) => ({ name })),
+    },
+  }
+  check('同时存在时优先用 getAll(scope) 的 agent 视图', toolcheck.mountedToolNames(mixedCtx, agentA).includes('cua_run_code'))
 
   // ── 8. 注册表不可用时给得出可读原因，而不是空清单 ─────────────────────────
   let message = ''

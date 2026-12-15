@@ -19,17 +19,19 @@
 | 字段 | 作用 |
 |---|---|
 | `probe` | 自检工具自己的名字 `ops_tool_snapshot`，它也在 `tools` 里以 `required` 出现（自证） |
-| `categories[]` | 按用途分组（命令执行 / 文件读写 / 检索 / 任务 / 计划任务 / 技能 / 目标 / 委派 / 交互 / 网络 / Office / 本预设）。每组带 `degrade`（缺了改用什么）与 `fix`（怎么补齐） |
-| `tools[]` | 期望工具清单：`name` / `label` / `category` / `level`（`required`＝必用，`optional`＝可选）/ `platform`（`any` / `win32` / `posix`） |
+| `categories[]` | 按用途分组（桌面自动化 / 命令执行 / 文件读写 / 检索 / 任务 / 计划任务 / 技能 / 目标 / 委派 / 交互 / 网络 / Office / 本预设）。每组带 `degrade`（缺了改用什么）与 `fix`（怎么补齐） |
+| `tools[]` | 期望工具清单：`name` / `label` / `category` / `level`（`required`＝必用，`optional`＝可选）/ `platform`（`any` / `win32` / `posix`）；`dynamic: true` 表示由宿主按会话动态下发，只有真实挂载时才进入分母 |
 | `excluded[]` | 预设有意关闭的工具与原因。**不算缺口**，菜单里单独一节说明 |
 
-平台过滤：Windows 上 `bash` 不参与核对，Linux 上 `pwsh` 不参与，所以两边 `expectedTotal` 相同（当前各 38）。分母只描述「本次核检范围」，不是「你本该有这么多工具」。
+平台过滤：Windows 上 `bash` 不参与核对，Linux 上 `pwsh` 不参与，所以两边固定契约的 `expectedTotal` 相同（当前各 38）。分母只描述「本次核检范围」，不是「你本该有这么多工具」。
+
+**0.3.0 的动态 CUA**：`cua_run_code` 在契约里标为 `dynamic: true`。只有宿主开启 `ui-cua.enabled` 且当前会话不是 `ptc` 预设（`ops` 属于这种）时，agent 作用域才会真实挂载它；此时分母加一变为 39；固定契约工具全部可用时角标显示 `39/39`，宿主没有提供可选 office 工具时按真实可用数显示（例如 `36/39`），不会把可选缺口误判为必用缺口。压缩复检按 agent 签名能报出新增/减少，任务缺口使用专门的桌面手动降级与 `ui-cua.enabled` 修复文案。未挂载时不进分母、不算缺口，菜单里显示「按需（当前未挂载）」，`0.2.2-rc.5` 下仍保持 `38/38`。
 
 ## 判定：`lib/toolcheck-core.js`
 
 纯函数、零 import，方便被 `tools/toolcheck-selftest.mjs` 直接拖进临时目录跑：
 
-- `planExpectations(contract, platform)` —— 平台过滤后的期望清单。
+- `planExpectations(contract, platform, mountedNames = [])` —— 平台过滤后的期望清单；`dynamic` 条目仅在 `mountedNames` 里真实存在时计入 `expected`。
 - `compareToolset(contract, mountedNames, { platform, need, previousSignature })` —— 输出 `available` / `missing` / `missingRequired` / `extra` / `excluded` / `verdict` / `signature` / `changes`。
 - `verdict` 只有三态：`ok`（齐全）/ `degraded`（缺的是可选工具，能给替代方案）/ `blocked`（缺的是必用工具，或 `need` 点名的工具不在）。
 - `badgeText` —— 角标用的 `工具 已核检 N/M`，超 48 字自动退化成短句，避免把首轮角标撑成一段话。
@@ -45,7 +47,7 @@
 | `reason` | `session-start` / `first-turn` / `menu` / `after-compaction` / `task-gap` / `manual` | 决定提示强度的口径 |
 | `need` | `string[]` | 只在这几个工具上判定，用于「这一步要用的工具在不在」 |
 
-工具只读两样东西：宿主的 `ctx.tools.schemas()`（拿不到时退 `definitions()`），以及 `settings/tool-selfcheck.json`。**不写配置**：核对不该为了记快照去写 profile patch，进程内的模块级变量就够（压缩前后本来就是同一进程）。拿不到注册表时给可读原因，不静默返回空清单。
+工具只读两样东西：宿主注册表（`0.3.0-rc2` 用 `getAll(scope)`；`0.2.2-rc5` 用 `definitions(scope)` / `schemas(scope)`），以及 `settings/tool-selfcheck.json`。`execute(args, exec)` 把 `exec.agent` 传给查询；不传作用域只能看到全局工具，会漏掉 `cua_run_code` 这类 agent 级动态工具。签名用 `WeakMap` 按 agent 对象分别保存，避免多个会话互相把「与上次相比新增/减少」串线；拿不到 agent 时退回进程级签名。**不写配置**：核对不该为了记快照去写 profile patch。拿不到注册表时给可读原因，不静默返回空清单。
 
 ## 四个时机
 
@@ -68,5 +70,5 @@
 ## 加工具 / 改契约
 
 1. 先在运行时树里确认真实工具名（`defineTool({ name: ... })` 里长什么样就写什么样），不要凭印象。
-2. 往 `tools[]` 加一行，选好 `category` / `level` / `platform`；预设有意关闭的进 `excluded[]` 并写原因。
+2. 往 `tools[]` 加一行，选好 `category` / `level` / `platform`；只有宿主按会话动态下发、关闭时不应算缺口的工具才加 `"dynamic": true`；预设有意关闭的进 `excluded[]` 并写原因。
 3. 跑 `node tools/toolcheck-selftest.mjs <dshPkgDir>` 与 `powershell -ExecutionPolicy Bypass -File tools/ops-verify.ps1`，两处都过再提交。

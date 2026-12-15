@@ -1,5 +1,25 @@
 # 变更记录
 
+## 0.1.1-alpha.19 — 2026-12-16
+
+**首次进入运维模式弹出内嵌四档单选的公告与免责声明；会话输入框底部新增沟通深度快捷胶囊；0.2.2-rc.5 与 0.3.0-rc2 统一复用 `conversation.input.left` 槽位。**
+
+- `ui/lib/client.js` —— 首次进入运维模式且未确认公告时，用 `NoticeDialog`（portal）展示公告与免责声明并内嵌四档单选（未识/识途/驭术/通玄，默认未识）；点「确认并开始使用」一次性写入档位、中文标签、声明版本、确认时间与确认标记，确认标记最后写入。输入框底部在「工作区内修改/审批策略」与模型选择器之间显示「沟通深度：\<档位\>」胶囊，点击弹出四档菜单，快捷切换仅写当前档位与标签并立即持久化；非运维模式、非主视图自动隐藏，写入失败在胶囊旁给出提示。插件详情页卡片保留四档切换、重看声明与重置首次引导入口。
+- `ui/lib/client.js` + `ui/package.json` —— 保留两版都支持的 `plugins.item` 设置卡槽位，只新增 `conversation.input.left` 会话级槽位；通过 `useProjection('agentPreset') === 'ops'` 与 `useSessionRetainInfo` 判定运维模式主视图，不依赖版本特有的工作区策略按钮文案。
+- `lib/prefs.js` + `cordis.patch.yml` —— `ops-prefs` 通过 `systemPrompt.context` 动态注入当前 `communicationLevel` 对应的人设，快捷切换后的下一轮对话即按新档位响应；未配置或值不合法时仍兜底「未识」。
+- `tools/check-ui-bundle.mjs` + `tools/plugin-selftest.mjs` —— 补齐首次公告四档单选与确认写入、快捷胶囊显示/隐藏/切换持久化、非运维与非主视图隐藏、动态提示词注入与兜底测试。`ops-verify.ps1`、`plugin-selftest.mjs`、`toolcheck-selftest.mjs` 通过；在 `0.2.2-rc.5` 与 `0.3.0-rc2` 隔离实例完成真实 GUI 验收（公告 → 四档确认 → 快捷切换 → 刷新/切模式持久化 → 隐藏与恢复）。
+
+## 0.1.1-alpha.18 — 2026-12-15
+
+**DSH 0.3.0-rc2 适配：工具自检读取 agent 作用域并自适应动态 `cua_run_code`；UI 去掉已废弃槽位与依赖；主包/UI 声明兼容范围，继续覆盖 0.2.2-rc.5。**
+
+- `lib/toolcheck.js` —— 工具清单读取顺序改为 `getAll(scope)`（0.3.0-rc2）→ `definitions(scope)` / `schemas(scope)`（0.2.2-rc5）；执行时把 `exec.agent` 作为作用域传入，能看见 agent 级动态工具（开启 `ui-cua.enabled` 后的 `cua_run_code`）。压缩前后签名按 agent 对象用 `WeakMap` 隔离，避免多会话串线；无 scope 时保留进程级回退。
+- `lib/toolcheck-core.js` + `settings/tool-selfcheck.json` —— 新增 `dynamic: true` 语义和 `cua` 可选条目：动态工具只在真实挂载时进入分母，未启用时不算缺口、不改变 0.2.2-rc.5 的 38 项固定契约；启用后角标变为 `39/39`，压缩复检能报出新增/减少动态工具，任务缺口有专门的桌面手动降级与 `ui-cua.enabled` 修复文案；菜单未挂载时显示「按需（当前未挂载）」。
+- `ui/lib/client.js` + `ui/package.json` —— 移除对已不存在的 `settings.plugins.tab` 的注册，只保留两版都支持的 `plugins.item`；去掉无用的 `@deepseek-ai/dsh-client-ui-settings` 客户端注入依赖（旧注释保留在 CHANGELOG 历史，不再出现在运行代码里）。
+- `package.json` + `ui/package.json` —— 增加 `engines.dsh = ">=0.2.2-rc.5 <0.3.0"`：`0.2.2-rc.5` 与 `0.3.0-rc.1/rc.2` 在宿主 `includePrerelease` 语义下均满足，正式 `0.3.0` 暂不声明（待正式版实测后再放宽；侧边栏原有 `>=0.2.2-rc.3 <0.3.0` 保持不变）。
+- `tools/toolcheck-selftest.mjs` + `tools/check-ui-bundle.mjs` —— 新增 rc2 `getAll(scope)`、rc5 `definitions(scope)`、动态 CUA 开关/角标/压缩增减/多 agent 隔离/任务缺口降级/菜单状态测试；UI 测试断言只注册一个 `plugins.item`、绝不再注册废弃 tab，并覆盖空 props 回退。
+- 兼容边界：以 `0.2.2-rc.5` 为下限、以 `0.3.0-rc.2` 为实测上限；正式 `0.3.0` 与更早的 `0.2.2-rc.*` 未纳入本次声明范围。完整退出并重启 DSH 后生效。
+
 ## 0.1.1-alpha.17 — 2026-12-14
 
 **工具集自检：新会话起手先核对宿主真实工具集，首轮只体现「已核检」不刷缺口；上下文压缩后复检并明说「已重新核对当前工具集」；菜单与 `toolcheck` 可主动出全表；只有任务真要用到某工具却不在时才提醒，并强制走「降级继续 / 说明卡点」两条分支。**

@@ -7,6 +7,7 @@
     "工具清单是「本预设的挂载行在运行时应给出的模型可见工具」，不代表宿主一定装了这一版。",
     "核对以宿主运行时 ctx.tools 的实际注册结果为准：JSON 只做对照，不做断言。",
     "platform = win32 / posix 的条目只在自己的平台参与核对；对侧平台缺席不算缺工具。",
+    "dynamic = true 的条目由宿主按会话动态下发（例如 0.3.0 开启 ui-cua.enabled 后的 cua_run_code）：只有真实挂载时才计入分母，未挂载不算缺，也不影响固定契约的 38 项角标。",
     "excluded 是「预设有意关闭」的工具，永远不参与缺口判定。"
   ],
   "categories": [
@@ -15,6 +16,12 @@
       "label": "本预设自检",
       "degrade": "改成手工核对：本会话能看到哪些工具就以哪些为准，不再声称能落盘或能建定时任务",
       "fix": "确认 profile 里 dsh-ops-preset 的 ops-toolcheck / ops-prefs 两行没有被 disabled 守卫跳过（多为安装副本没刷新）"
+    },
+    {
+      "id": "cua",
+      "label": "桌面自动化（动态）",
+      "degrade": "改用 shell / 文件工具完成当前步骤，或请用户在桌面手动操作后回报结果",
+      "fix": "确认 0.3.0 起的 ui-cua 行与 ui-cua.enabled 已启用，且本会话是非 ptc 预设作用域；0.2.2-rc.5 下没有该工具属正常"
     },
     {
       "id": "shell",
@@ -89,6 +96,8 @@
     { "name": "ops_first_run_notice", "label": "取首次声明卡", "category": "ops", "level": "optional", "platform": "any" },
     { "name": "ops_prefs_accept", "label": "写入档位与确认", "category": "ops", "level": "optional", "platform": "any" },
     { "name": "ops_prefs_reset", "label": "重置首次引导", "category": "ops", "level": "optional", "platform": "any" },
+
+    { "name": "cua_run_code", "label": "CUA 桌面自动化（动态下发）", "category": "cua", "level": "optional", "platform": "any", "dynamic": true, "fix": "确认 0.3.0 起的 ui-cua 行与 ui-cua.enabled 已启用，且本会话是非 ptc 预设作用域；0.2.2-rc.5 下没有该工具属正常" },
 
     { "name": "pwsh", "label": "跑 Windows 命令", "category": "shell", "level": "required", "platform": "win32" },
     { "name": "bash", "label": "跑 Linux 命令", "category": "shell", "level": "required", "platform": "posix" },

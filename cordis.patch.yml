@@ -44,7 +44,7 @@
                 - 中文回答，命令、日志与错误信息保持原文。
 
                 沟通深度四档（只改表达方式，不改安全闸门）：
-                - 当前档位读插件设置 `opsPreset.communicationDepth`，值域四个枚举：`level_1_weishi`（未识）/ `level_2_shitu`（识途）/ `level_3_yushu`（驭术）/ `level_4_tongxuan`（通玄）。未配置、读不到、值不认识时一律按 `level_1_weishi`（未识）兜底，不猜「大概想要高档」。
+                - 当前档位读插件设置行 `ops-prefs` 的 `communicationLevel`（由 `ops-prefs` 动态注入系统提示词；`opsPreset.communicationDepth` 是旧键名），值域四个枚举：`level_1_weishi`（未识）/ `level_2_shitu`（识途）/ `level_3_yushu`（驭术）/ `level_4_tongxuan`（通玄）。未配置、读不到、值不认识时一律按 `level_1_weishi`（未识）兜底，不猜「大概想要高档」。
                 - 生效顺序（从高到低）：① 本轮用户显式指定；② 本会话内用户此前口头切换过的档位；③ 插件设置里的当前档位；④ 默认 `未识`。口头切换只对当前会话有效、不改设置；用户说「以后都这样」才提示去设置里改。
                 - 四档只决定沟通深度、术语密度与澄清方式：L0–L4 定级、三道闸门、只读优先、二次确认在所有档位同等生效。低档不是「少做校验」，高档也不是「免确认」。
 
@@ -340,6 +340,9 @@
             name: '@deepseek-ai/dsh-tool-present'
           - id: tool-office
             name: '@deepseek-ai/dsh-tool-office'
+            # 0.3.0-rc2 已移除宿主内置的 dsh-tool-office；按运行时实际安装情况守卫，
+            # 0.2.2-rc.5 保持原样挂载，0.3.0 缺包时跳过这一行而不是阻塞预设加载。
+            disabled: !!js (() => { try { const m = process.getBuiltinModule('node:module'); m.createRequire(baseUrl).resolve('@deepseek-ai/dsh-tool-office/package.json'); return false } catch (error) { return true } })()
 
           # 运维模式不承担扩展 DSH 的职责：插件管理保持关闭，需要时用「创造模式」。
           - id: tool-plugin-manager
@@ -370,9 +373,9 @@
 
 # ── 工具自检行（起手核对 / 压缩后复检 / 任务缺口按需提醒）─────────────────────
 # 同样由本 bundle 自己的模块提供（`dsh-ops-preset/lib/toolcheck.js`）：只读宿主的 tools
-# 注册表（ctx.tools.schemas()），与 settings/tool-selfcheck.json 的契约对照，注册一个
+# 注册表（0.3 用 getAll(scope)，0.2.2 用 schemas()/definitions(scope)），与 settings/tool-selfcheck.json 的契约对照，注册一个
 # 模型可见的只读工具 ops_tool_snapshot。刻意不给这一行写 config —— 核对是只读动作，
-# 不该为了「记住上次快照」去写 profile patch（压缩前后是同一进程，模块级变量就够）。
+# 不该为了「记住上次快照」去写 profile patch（压缩前后是同一进程，按 agent 对象用 WeakMap 记签名即可）。
 # disabled 守卫同上：副本没装到 profile 时整行跳过，不让一行自检阻塞启动。
 - insert:
     - id: ops-toolcheck
