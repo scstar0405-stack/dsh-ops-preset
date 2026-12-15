@@ -10,7 +10,8 @@
 
 | 项 | 值 |
 | --- | --- |
-| 设置键名 | `opsPreset.communicationDepth` |
+| 设置键名 | `ops-prefs.communicationLevel`（由 `ops-prefs` 经 `systemPrompt.context` 动态注入当前档位） |
+| 契约旧键名 | `opsPreset.communicationDepth`（`settings/comm-depth.json` 的 `settingsKey`，只作兼容别名，不写入） |
 | 兼容键名 | `ops.communicationDepth`（只读回退，不写入） |
 | 值域 | `level_1_weishi` / `level_2_shitu` / `level_3_yushu` / `level_4_tongxuan` |
 | 默认值 | `level_1_weishi`（未识） |
@@ -27,8 +28,8 @@
 
 - 未配置、读不到、键名缺失、值为空字符串 → 一律按 `未识`。
 - 值不在值域内（拼错、旧枚举、实验值）→ **整值丢弃**并回落 `未识`，不做「相近档位猜测」。
-- 口头切换只改 `session_override`，不写设置。用户说「以后都这样」时才提示去设置里改 `opsPreset.communicationDepth`。
-- 阶段一只定义键名与读取语义；设置项投影、面板控件、写回路径在阶段二（首次加载弹窗 + 插件设置持久化）落地。
+- 口头切换只改 `session_override`，不写设置。用户说「以后都这样」时提示去插件设置或会话输入框底部的沟通深度快捷胶囊改 `ops-prefs.communicationLevel`（旧键名 `opsPreset.communicationDepth` 仅作兼容对照）。
+- 阶段一只定义键名与读取语义；设置项投影、面板控件、写回路径在阶段二（首次加载弹窗 + 插件设置持久化 + 输入框快捷胶囊）落地。`ops-prefs` 同时用 `systemPrompt.context` 动态注入当前档位，快捷切换后下一轮对话即按新档位响应。
 
 ### 阶段二预留键
 

@@ -1,5 +1,41 @@
 # 变更记录
 
+## 0.1.1-alpha.19 — 2026-12-16
+
+**首次进入运维模式弹出内嵌四档单选的公告与免责声明；会话输入框底部新增沟通深度快捷胶囊；0.2.2-rc.5 与 0.3.0-rc2 统一复用 `conversation.input.left` 槽位。**
+
+- `ui/lib/client.js` —— 首次进入运维模式且未确认公告时，用 `NoticeDialog`（portal）展示公告与免责声明并内嵌四档单选（未识/识途/驭术/通玄，默认未识）；点「确认并开始使用」一次性写入档位、中文标签、声明版本、确认时间与确认标记，确认标记最后写入。输入框底部在「工作区内修改/审批策略」与模型选择器之间显示「沟通深度：\<档位\>」胶囊，点击弹出四档菜单，快捷切换仅写当前档位与标签并立即持久化；非运维模式、非主视图自动隐藏，写入失败在胶囊旁给出提示。插件详情页卡片保留四档切换、重看声明与重置首次引导入口。
+- `ui/lib/client.js` + `ui/package.json` —— 保留两版都支持的 `plugins.item` 设置卡槽位，只新增 `conversation.input.left` 会话级槽位；通过 `useProjection('agentPreset') === 'ops'` 与 `useSessionRetainInfo` 判定运维模式主视图，不依赖版本特有的工作区策略按钮文案。
+- `lib/prefs.js` + `cordis.patch.yml` —— `ops-prefs` 通过 `systemPrompt.context` 动态注入当前 `communicationLevel` 对应的人设，快捷切换后的下一轮对话即按新档位响应；未配置或值不合法时仍兜底「未识」。
+- `tools/check-ui-bundle.mjs` + `tools/plugin-selftest.mjs` —— 补齐首次公告四档单选与确认写入、快捷胶囊显示/隐藏/切换持久化、非运维与非主视图隐藏、动态提示词注入与兜底测试。`ops-verify.ps1`、`plugin-selftest.mjs`、`toolcheck-selftest.mjs` 通过；在 `0.2.2-rc.5` 与 `0.3.0-rc2` 隔离实例完成真实 GUI 验收（公告 → 四档确认 → 快捷切换 → 刷新/切模式持久化 → 隐藏与恢复）。
+
+## 0.1.1-alpha.18 — 2026-12-15
+
+**DSH 0.3.0-rc2 适配：工具自检读取 agent 作用域并自适应动态 `cua_run_code`；UI 去掉已废弃槽位与依赖；主包/UI 声明兼容范围，继续覆盖 0.2.2-rc.5。**
+
+- `lib/toolcheck.js` —— 工具清单读取顺序改为 `getAll(scope)`（0.3.0-rc2）→ `definitions(scope)` / `schemas(scope)`（0.2.2-rc5）；执行时把 `exec.agent` 作为作用域传入，能看见 agent 级动态工具（开启 `ui-cua.enabled` 后的 `cua_run_code`）。压缩前后签名按 agent 对象用 `WeakMap` 隔离，避免多会话串线；无 scope 时保留进程级回退。
+- `lib/toolcheck-core.js` + `settings/tool-selfcheck.json` —— 新增 `dynamic: true` 语义和 `cua` 可选条目：动态工具只在真实挂载时进入分母，未启用时不算缺口、不改变 0.2.2-rc.5 的 38 项固定契约；启用后角标变为 `39/39`，压缩复检能报出新增/减少动态工具，任务缺口有专门的桌面手动降级与 `ui-cua.enabled` 修复文案；菜单未挂载时显示「按需（当前未挂载）」。
+- `ui/lib/client.js` + `ui/package.json` —— 移除对已不存在的 `settings.plugins.tab` 的注册，只保留两版都支持的 `plugins.item`；去掉无用的 `@deepseek-ai/dsh-client-ui-settings` 客户端注入依赖（旧注释保留在 CHANGELOG 历史，不再出现在运行代码里）。
+- `package.json` + `ui/package.json` —— 增加 `engines.dsh = ">=0.2.2-rc.5 <0.3.0"`：`0.2.2-rc.5` 与 `0.3.0-rc.1/rc.2` 在宿主 `includePrerelease` 语义下均满足，正式 `0.3.0` 暂不声明（待正式版实测后再放宽；侧边栏原有 `>=0.2.2-rc.3 <0.3.0` 保持不变）。
+- `tools/toolcheck-selftest.mjs` + `tools/check-ui-bundle.mjs` —— 新增 rc2 `getAll(scope)`、rc5 `definitions(scope)`、动态 CUA 开关/角标/压缩增减/多 agent 隔离/任务缺口降级/菜单状态测试；UI 测试断言只注册一个 `plugins.item`、绝不再注册废弃 tab，并覆盖空 props 回退。
+- 兼容边界：以 `0.2.2-rc.5` 为下限、以 `0.3.0-rc.2` 为实测上限；正式 `0.3.0` 与更早的 `0.2.2-rc.*` 未纳入本次声明范围。完整退出并重启 DSH 后生效。
+
+## 0.1.1-alpha.17 — 2026-12-14
+
+**工具集自检：新会话起手先核对宿主真实工具集，首轮只体现「已核检」不刷缺口；上下文压缩后复检并明说「已重新核对当前工具集」；菜单与 `toolcheck` 可主动出全表；只有任务真要用到某工具却不在时才提醒，并强制走「降级继续 / 说明卡点」两条分支。**
+
+- 新增 `settings/tool-selfcheck.json` —— 工具契约单一数据源：12 个分类（每组带 `degrade` 改用什么 / `fix` 怎么补）+ 39 个工具（`name` / `label` / `category` / `level` = `required`｜`optional` / `platform` = `any`｜`win32`｜`posix`）+ `excluded` 两条（`apply_patch`、`interrupt_agent`：预设有意关闭，**不算缺口**）。平台过滤后 Windows / Linux 各 38 项（对侧 shell 不参与核对）。
+- 新增 `lib/toolcheck-core.js` —— 纯判定层（零 import）：`planExpectations` / `compareToolset` / `signatureOf` / `badgeText` / `noticeText` / `menuText`；三态 `verdict`（`ok` 齐全 / `degraded` 缺可选、给替代 / `blocked` 缺必用或 `need` 不在）；复检与任务缺口两种口径的句子都在这里，避免话术漂移。
+- 新增 `lib/toolcheck.js` —— 宿主入口（patch 条目 `ops-toolcheck`，`inject: ['tools']`）：只读 `ctx.tools.schemas()`（退 `definitions()`）与契约文件，注册只读工具 `ops_tool_snapshot`（`reason` 六枚举 + `need` 点名）；拿不到注册表时抛可读原因（「拿不到真实工具清单」/「无法核对当前工具集」），**不静默返回空清单**。刻意不写 `Config`、不碰 `configEditor`：核对是只读动作，进程内模块级变量足够记「上次快照」。
+- `cordis.patch.yml` —— `persona.prefix` 新增「工具集核对契约（OPS-TOOLCHECK）」六条：起手核对（含首句是菜单/换档也要先核）、首轮克制（无任务目标只并角标、不列可选缺口）、防压缩复检（明写「已重新核对当前工具集」）、缺口两分支（降级继续 / 反馈卡点）、`available` 与 `excluded` 口径、菜单触发；菜单表新增第 15 行 `工具自检.skill` / `ToolCheck.skill` / `ops-tool-selfcheck`（common，L0 只读免授权），中英展示名清单、slug 锚点清单、手动呼出（`toolcheck`）、加载边界同步；技能口径 14 → **15 份**（`common` 3 → 4，Windows 视图 12 → 13，Linux 视图 4+2=6），`allskill` 15 份。三道闸门与 L0–L4 红线原文未动。
+- 新增 `OPSskill/common/ops-tool-selfcheck/SKILL.md`（`工具自检.skill`）：L0 只读；三步流水线（取快照 → 对照 → 三态结论）+ 首轮克制 / 复检显式 / 菜单全表三种文案口径 + 缺口两分支模板 + 契约维护方法（含抓真实工具名的只读办法）。
+- 新增 `docs/tool-selfcheck.md` —— 机制说明：契约字段、判定函数、六个 `reason`、四时机表、两条分支、加工具流程。
+- 新增 `tools/toolcheck-selftest.mjs` —— 运行时守卫 47 项：临时布局加载 `lib/toolcheck.js`，断言常量、契约结构、平台过滤、全齐 / 缺必用 / 缺可选 / `need` 命中 / 菜单表 / 错误可读性，还有 patch 里 `ops-toolcheck` 的 `disabled` 守卫（未安装跳过、安装后生效且解析到本仓库）。
+- `tools/verify.ps1` —— 第 2 步标题改为「`lib/prefs.js` 与 `lib/toolcheck.js` 各真跑一遍」，新增 `toolcheck-selftest.mjs` 调用与 PASS/FAIL；第 3 步 `--dump-config` 增两条断言（`- id: ops-toolcheck` 与 `dsh-ops-preset/lib/toolcheck.js`）。
+- `tools/ops-verify.ps1` —— 新增第 8.9 分区「工具集核对契约」约 30 项：JSON ↔ `toolcheck-core.js` ↔ `toolcheck.js` ↔ patch（persona 六条 + 菜单行 + `id: ops-toolcheck`）↔ SKILL.md ↔ docs 五处对账；技能表新增 `ops-tool-selfcheck` 条目（21 个 needle + 字数下限 4000）；技能总数与 `common` 目录数改 15 / 4，菜单 needle 的 `（12 份）`→`（13 份）`、`输出全部 14 份`→`15 份`；本机路径守卫列表补入工具自检五份文件。断言总数 775。
+- 自检：`tools/ops-verify.ps1` 775 项全 PASS；`tools/toolcheck-selftest.mjs` 47 项全 PASS；`tools/plugin-selftest.mjs` 49 项全 PASS（无回归）；`tools/verify.ps1 -Boot` 三段全 PASS。
+- 升级后仍需**完全退出并重启 DSH**（人设、patch 与新增插件行由宿主启动时读入）。
+
 ## 0.1.1-alpha.16 — 2026-12-14
 
 **定位收口：预设卡片简介压到 59 字并写明「小白到专家」；新会话首条回复加一次性状态角标；「模式说明 / 如何使用」按宿主实测结论如实记档（当前 schema 没有这个挂载点，不编字段）。**

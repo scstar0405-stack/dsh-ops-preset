@@ -6,6 +6,10 @@ import { dirname, join } from 'node:path'
 const dshPkgDir = process.argv[2] // <payload>\resources\app\dsh\node_modules\@deepseek-ai\dsh
 const patchFile = process.argv[3]
 const require_ = createRequire(join(dshPkgDir, 'package.json'))
+const runtimeVersion = JSON.parse(readFileSync(join(dshPkgDir, 'package.json'), 'utf8')).version ?? ''
+const runtimeParts = /^(\d+)\.(\d+)\./.exec(runtimeVersion)
+// 0.3.0 起允许预设为被宿主移除的插件加 disabled 解析守卫；0.2.2 仍要求这些包真实存在。
+const runtimeAllowsGuardedOptional = runtimeParts !== null && (Number(runtimeParts[1]) > 0 || Number(runtimeParts[2]) >= 3)
 
 // bundle 自己的模块行（name 以自己的包名开头，例如 dsh-ops-preset/lib/prefs.js）不可能在
 // payload 树里解析到——它由安装进 profile 的 bundle 副本提供，所以按 bundle 根的相对文件校验。
@@ -36,6 +40,19 @@ const names = [...text.matchAll(packageSpec)].map((m) => m[1].trim())
 
 const unique = [...new Set(names)]
 const missing = []
+const optional = []
+const patchLines = text.split(/\r?\n/)
+function guardedByPackageResolve(name) {
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const guard = new RegExp(`resolve\\((['"])${escaped}/package\\.json\\1\\)`)
+  for (let index = 0; index < patchLines.length; index += 1) {
+    const line = patchLines[index].trim()
+    if (line !== `name: '${name}'` && line !== `name: ${name}`) continue
+    const nearby = patchLines.slice(index + 1, index + 5).join('\n')
+    if (nearby.includes('disabled: !!js') && guard.test(nearby)) return true
+  }
+  return false
+}
 for (const name of unique) {
   if (name.startsWith('cordis:')) continue
   if (ownPackage && name.startsWith(`${ownPackage}/`)) {
@@ -59,12 +76,17 @@ for (const name of unique) {
     try {
       require_.resolve(name)
     } catch {
-      missing.push(`${name} :: ${error instanceof Error ? error.message.split('\n')[0] : String(error)}`)
+      if (runtimeAllowsGuardedOptional && guardedByPackageResolve(name)) {
+        optional.push(name)
+      } else {
+        missing.push(`${name} :: ${error instanceof Error ? error.message.split('\n')[0] : String(error)}`)
+      }
     }
   }
 }
 
-console.log(`checked ${unique.length} names`)
+console.log(`checked ${unique.length} names (dsh ${runtimeVersion || 'unknown'})`)
+if (optional.length) console.log(`optional (guarded, absent in this runtime): ${optional.join(', ')}`)
 if (missing.length) {
   console.log('MISSING:')
   for (const row of missing) console.log('  ' + row)

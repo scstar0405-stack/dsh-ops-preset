@@ -226,11 +226,61 @@ try {
   }
   check('缺少 profile 条目时抛出可读错误', message.includes('设置无法保存'), message)
 
+  // ── 10.5 动态系统提示词：设置页/快捷胶囊切换后下一轮立即生效 ──────────
+  const promptState = {
+    communicationLevel: 'level_2_shitu',
+    hasAcceptedFirstRunNotice: true,
+    disclaimerAcceptedVersion: 1,
+    acceptedLevelLabel: '识途',
+    acceptedAt: '',
+  }
+  const promptContexts = []
+  const promptCleanups = []
+  let promptDisposed = 0
+  const promptCtx = {
+    fiber: { entry: { options: { id: 'ops-prefs' } } },
+    get: (name) =>
+      name === 'systemPrompt'
+        ? {
+            context: (definition) => {
+              promptContexts.push(definition)
+              return () => {
+                promptDisposed += 1
+              }
+            },
+          }
+        : undefined,
+    effect: (fn) => {
+      const cleanup = fn()
+      if (typeof cleanup === 'function') promptCleanups.push(cleanup)
+    },
+    tools: { register: () => {} },
+  }
+  prefs.apply(promptCtx, liveConfig(promptState))
+  check('有 systemPrompt 服务时注册一个动态沟通深度上下文', promptContexts.length === 1, String(promptContexts.length))
+  const depthContext = promptContexts[0]
+  check(
+    '动态上下文名称/顺序/不插值正确',
+    depthContext?.name === prefs.DEPTH_CONTEXT_NAME &&
+      depthContext?.order === prefs.DEPTH_CONTEXT_ORDER &&
+      depthContext?.required === true &&
+      depthContext?.interpolate === false,
+  )
+  const depthText0 = depthContext?.text?.() ?? ''
+  check('动态上下文使用当前档位（识途）', depthText0.includes('识途（level_2_shitu）'), depthText0)
+  promptState.communicationLevel = 'level_4_tongxuan'
+  check('动态上下文随设置实时切换到通玄', depthContext?.text?.().includes('通玄（level_4_tongxuan）'))
+  promptState.communicationLevel = 'unknown-value'
+  check('动态上下文对未知值兜底未识', depthContext?.text?.().includes('未识（level_1_weishi）'))
+  for (const cleanup of promptCleanups) cleanup()
+  check('插件卸载时释放动态上下文', promptDisposed === 1, String(promptDisposed))
+
   // ── 11. patch 里的 disabled 守卫：直接跑 patch 原文，不跑副本 ──────────────
   // 守卫表达式就是「装没装」的唯一判据，所以必须拿 patch 里的原文来验：
   // 未安装 → true（整行跳过，不拖垮启动）；安装好 → false（设置行生效）。
   const patchText = await readFile(join(bundleRoot, 'cordis.patch.yml'), 'utf8')
-  const guardMatch = patchText.match(/disabled: !!js (\(\(\) => \{[\s\S]*?\}\)\(\))\s*$/m)
+  const prefsRowMatch = patchText.match(/- id: ops-prefs[\s\S]*?(?=\n\s*\n|\n- |\n# )/)
+  const guardMatch = prefsRowMatch?.[0].match(/disabled: !!js (\(\(\) => \{[\s\S]*?\}\)\(\))/)
   check('patch 的 ops-prefs 行带 !!js 守卫表达式', Boolean(guardMatch))
   if (guardMatch) {
     const evaluate = new Function('ctx', 'expr', 'with (ctx) { return eval(expr) }')

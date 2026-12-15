@@ -7,12 +7,20 @@
 
 | 场景 | 行为 |
 |---|---|
-| 新会话，`hasAcceptedFirstRunNotice` 为 `false` | 渲染一次声明卡（标题 + 四档单选 + 四条必读声明与免责条款 + 反馈区块 + 底部确认），默认选中「未识」 |
-| 新会话，`hasAcceptedFirstRunNotice` 为 `true` 且 `disclaimerAcceptedVersion` 不低于当前版本 | 不再弹窗、不再追问档位，直接按 `communicationLevel` 工作 |
+| 进入运维模式的主视图，`hasAcceptedFirstRunNotice` 为 `false` | 渲染一次声明卡（标题 + 四档单选 + 四条必读声明与免责条款 + 反馈区块 + 底部确认），默认选中「未识」；标准模式或其他模式下不弹窗 |
+| 进入运维模式的主视图，`hasAcceptedFirstRunNotice` 为 `true` 且 `disclaimerAcceptedVersion` 不低于当前版本 | 不再弹窗、不再追问档位，直接按 `communicationLevel` 工作 |
 | 声明文案改版（`DISCLAIMER_VERSION` 提升） | 旧版本用户再看一次弹窗，重新确认后写回新版本号 |
-| 用户说「换人用 / 重新看声明 / 重置首次引导」 | 调 `ops_prefs_reset`：`notice_only` 保留档位，`full` 连档位一起回默认「未识」 |
+| 用户说「换人用 / 重新看声明 / 重置首次引导」，或在插件设置卡点「重置首次引导」 | 调 `ops_prefs_reset` 或卡片动作：确认标记关回 `false`、声明版本归零；`notice_only` 保留档位，`full` 连档位一起回默认「未识」；之后进入运维模式主视图会重新弹窗 |
 
 **体验克制**：弹窗信息密度按一屏设计，声明区采用紧凑卡片而不是长段落，确保常规屏幕不用滚动就能看到底部「确认并开始使用」按钮。
+
+### 输入框底部沟通深度快捷胶囊
+
+- 位置：会话输入框底部操作栏，位于左侧工作区策略按钮（0.2.2 常见文案为「完全权限」，0.3.0 为「工作区内修改」）与右侧模型选择器之间，显示为 `沟通深度：<档位中文名>`。
+- 显示条件：当前会话 `agentPreset` 为 `ops` 且处于主视图；标准模式、其他模式或非主视图自动隐藏。
+- 交互：点击胶囊展开四档菜单（`menuitemradio`），选中后立即调用 `configForms` 写入 `ops-prefs.communicationLevel` 与 `acceptedLevelLabel`，保存期间胶囊禁用并显示进度；写成功后菜单关闭，下一轮对话由 `ops-prefs` 注入的新档位提示词生效。快捷切换不修改 `hasAcceptedFirstRunNotice`、声明版本与确认时间。
+- 首次公告确认：在公告中选档并点「确认并开始使用」后，依次写入档位、中文标签、声明版本、确认时间与确认标记（确认标记最后写入，避免半写入被当成已确认）。
+- 双版本槽位：两版都使用会话级 `conversation.input.left` 扩展槽位；插件详情页设置卡两版都使用 `plugins.item`。组件只通过 `useProjection('agentPreset')` 与 `useSessionRetainInfo` 判定模式，不读取或匹配版本特有的策略按钮文案。
 
 ## 2. 弹窗文案（逐字照抄）
 
@@ -46,7 +54,7 @@
 
 ## 3. 持久化键名与读取契约
 
-插件设置行：profile patch 条目 **`ops-prefs`**（模块 `dsh-ops-preset/lib/prefs.js`，`Config` 里全是 `.volatile()` 字段，所以系统会按 schema 自动生成设置页，不需要额外客户端组件）。
+插件设置行：profile patch 条目 **`ops-prefs`**（模块 `dsh-ops-preset/lib/prefs.js`）。宿主不会按 `.volatile()` 字段自动生成表单；设置卡与输入框胶囊由独立客户端包 `dsh-ops-preset-ui` 的 `ui/lib/client.js` 经 `configForms` 读写这些键。`ops-prefs` 同时通过 `systemPrompt.context` 把当前 `communicationLevel` 动态注入系统提示词（未配置或值不合法时兜底「未识」），因此切换档位后下一轮对话即按新档位响应。
 
 | 键名 | 类型 | 默认 | 含义 |
 |---|---|---|---|
