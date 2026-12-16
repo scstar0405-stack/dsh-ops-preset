@@ -1,5 +1,17 @@
 # 变更记录
 
+## 0.1.1-alpha.20 — 2026-12-17
+
+**新增 Windows 专属只读「进程溯源」与「服务溯源」两个 Skill，配套去重验签、软件家族折叠与触发链反查的采集器；只解释来源与等级，不执行清理。**
+
+- 新增 `OPSskill/win/ops-win-process-provenance/SKILL.md`（展示名 `进程溯源.skill`）—— L0 只读，按 L1–L5 分级；L1/L2/L3 折叠、L4/L5 逐家族或逐项给出归属、用途、拉起源与人话关闭指引；明确不杀进程、不关服务、不改自启，后续动作交 `ops-change-safety`。
+- 新增 `OPSskill/win/ops-win-service-provenance/SKILL.md`（展示名 `服务溯源.skill`）—— 按 S1–S5 分级；汇总 ServiceName、状态、启动类型、二进制 / ServiceDll、签名厂商、依赖链、关联 PID 与触发源；S4/S5 逐项溯源并给管理指引。
+- 新增 `tools/win-provenance.ps1` 与 `tools/win-provenance-helper.cs` —— 纯只读采集：唯一路径先去重再批量 Authenticode / 目录签名校验并缓存；本地完成微软原生组件标记、按软件/安装目录/进程家族折叠聚合与小摘要；拆解 `svchost`（`-k`/`-s`、ServiceDll）、`rundll32` 宿主 DLL、`dllhost` COM；扫描所有非 `\Microsoft\` 路径且启用的计划任务、服务、Run/RunOnce、启动文件夹，并给出孤儿进程同目录 / 时间窗线索；映射 PID 的 TCP/UDP 监听与外联。支持 All / Process / Service、Markdown / Json、`-Output`、`-RawOut`、`-Quiet`，普通权限可跑，管理员权限自动补充受保护细节。
+- `cordis.patch.yml` + `README.md` —— Windows 技能总数 9 → 11、总技能数 15 → 17，Windows 菜单 13 → 15；新增 `进程溯源.skill` / `ProcessProvenance.skill` / `ops-win-process-provenance` 与 `服务溯源.skill` / `ServiceProvenance.skill` / `ops-win-service-provenance` 两行及加载边界；补齐菜单中的 Bug 反馈与工具自检行，统一计数与文档表。
+- `tools/ops-verify.ps1` —— 技能规格、菜单映射、平台计数、技能总数与 SKILL.md 数量同步到 17；新增两项溯源技能内容检查与采集器存在性、模式、去重验签、svchost/触发源、耗时/盲区字段、只读写操作禁令检查。
+- `OPSskill/common/ops-bug-triage/SKILL.md` 与 `OPSskill/common/ops-tool-selfcheck/SKILL.md` —— 给含 `: ` 的 YAML `description` 补上单引号，修复宿主 `dsh-skill-filesystem` 的 YAML 解析告警导致的技能被静默忽略；修正后宿主加载器实际识别全部 17 份技能（含新增 2 份）。
+- 实测基线（本机普通权限，Windows PowerShell 5.1，All 模式、JSON）：244 个进程、786 个服务（459 个驱动服务 / 327 个非驱动服务）；去重后 775 条唯一签名路径，嵌入验签 184 条、目录签名回退 18 条、微软目录快速路径 564 条；采样 9.44–9.82 秒、脚本墙钟 13.0–13.5 秒（含报告落盘与进程启动）。仍未达到 2–5 秒目标，瓶颈集中在分级关联（约 3.76 秒）与签名阶段（约 1.44 秒），性能优化留待后续版本。
+
 ## 0.1.1-alpha.19 — 2026-12-16
 
 **首次进入运维模式弹出内嵌四档单选的公告与免责声明；会话输入框底部新增沟通深度快捷胶囊；0.2.2-rc.5 与 0.3.0-rc2 统一复用 `conversation.input.left` 槽位。**

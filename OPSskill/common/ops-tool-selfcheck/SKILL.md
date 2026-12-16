@@ -1,6 +1,6 @@
 ---
 name: ops-tool-selfcheck
-description: Use when the user asks what tools this session actually has or why a tool is missing ("工具自检 / 查工具 / toolcheck / 我这边能用哪些工具 / 工具怎么少了一个 / 这个工具调不了"), when a step needs a tool that may not be mounted, or right after a context compaction to re-confirm the toolset. Runs an L0 read-only snapshot of the host's real tool registry and compares it with the preset's tool contract, then takes exactly one of two paths: degrade to an available substitute, or state what is missing and how to fix it. Loading it grants no permission to change anything.
+description: 'Use when the user asks what tools this session actually has or why a tool is missing ("工具自检 / 查工具 / toolcheck / 我这边能用哪些工具 / 工具怎么少了一个 / 这个工具调不了"), when a step needs a tool that may not be mounted, or right after a context compaction to re-confirm the toolset. Runs an L0 read-only snapshot of the host''s real tool registry and compares it with the preset''s tool contract, then takes exactly one of two paths: degrade to an available substitute, or state what is missing and how to fix it. Loading it grants no permission to change anything.'
 ---
 
 # 工具自检：先看清手里有什么，再决定降级还是开口

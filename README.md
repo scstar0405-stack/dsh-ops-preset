@@ -54,7 +54,7 @@
 
 ## 版本号规范
 
-当前版本：**`0.1.1-alpha.19`**。规则只有两条，历史 `0.1.0-alpha.1`–`0.1.0-alpha.9` 条目与 `0.1.0-rc.1`/`rc.2` 属旧体系（CHANGELOG 里原文保留）：
+当前版本：**`0.1.1-alpha.20`**。规则只有两条，历史 `0.1.0-alpha.1`–`0.1.0-alpha.9` 条目与 `0.1.0-rc.1`/`rc.2` 属旧体系（CHANGELOG 里原文保留）：
 
 - **迭代期**：`<X.Y.Z>-alpha.<N>`，`N` 从 1 开始，每改动一次只递增 1（`0.1.1-alpha.1` → `0.1.1-alpha.2`…）。点号是分隔符，`alpha1` / `alpha-1` / `alpha.01` 不接受。
 - **转正**：在同一 `<X.Y.Z>` 上确认正式版时去掉后缀，直接写 `<X.Y.Z>`（例如 `0.1.1`）。
@@ -77,7 +77,7 @@
 
 运维模式的人设里给技能菜单定了统一渲染口径：第一列标题固定 `Skill`，内容用 `<功能简称>.skill`，用途列末尾用括号标真实 slug，点编号、说展示名、说真实 slug、说自然语言意图都落到同一份技能。
 
-技能按平台分三组：`common`（跨平台 4 份）、`win`（Windows 9 份）、`linux`（Linux 2 份），共 15 份。菜单默认**按当前 OS 自动过滤**：Windows 只出 `common + win`（13 份），Linux 只出 `common + linux`（6 份）。判定靠工具面（`tool-bash` 可用而 `tool-pwsh` 被禁用 ⇒ Linux；反之 ⇒ Windows），判不出一句就问，不许猜。跨平台审阅时用口令手动呼出：`linuxskill`（Linux 视图）、`winskill`（Windows 视图）、`allskill` / `全部技能`（15 份全出，带平台标记）；`toolcheck` / `工具自检` 直接出工具快照表。
+技能按平台分三组：`common`（跨平台 4 份）、`win`（Windows 11 份）、`linux`（Linux 2 份），共 17 份。菜单默认**按当前 OS 自动过滤**：Windows 只出 `common + win`（15 份），Linux 只出 `common + linux`（6 份）。判定靠工具面（`tool-bash` 可用而 `tool-pwsh` 被禁用 ⇒ Linux；反之 ⇒ Windows），判不出一句就问，不许猜。跨平台审阅时用口令手动呼出：`linuxskill`（Linux 视图）、`winskill`（Windows 视图）、`allskill` / `全部技能`（17 份全出，带平台标记）；`toolcheck` / `工具自检` 直接出工具快照表。
 
 中文（Windows 视图）：
 
@@ -92,9 +92,12 @@
 | 7 | `卡顿揪凶.skill` | 卡顿/风扇/开机慢/进程能不能关（`ops-win-perf-triage`） | L0 只读诊断 / 处置走闸门 |
 | 8 | `流氓清道夫.skill` | 弹窗广告/捆绑推广/卸载残留/主页与快捷方式劫持，线索三档不给定罪（`ops-win-adware-audit`） | L0 只读侦察 / 处置走闸门 |
 | 9 | `新机验机.skill` | 新机与二手验机：硬件画像/SMART/电池/激活/BitLocker 密钥（`ops-win-newpc-check`） | L0 只读核验 / 调整走闸门 |
-| 10 | `变更护栏.skill` | 变更单、备份回滚、复验，含 Linux 回滚模板（`ops-change-safety`） | L1–L4 按级门禁 |
-| 11 | `事件报告.skill` | 七段报告骨架 + 归档（`ops-incident-report`） | L0 只读免授权 |
-| 12 | `Bug反馈.skill` | 预设报错/工具异常：只读根因初筛 + 强制脱敏导出反馈（`ops-bug-triage`） | L0 只读 / 写盘只落报告 |
+| 10 | `进程溯源.skill` | 后台进程来源与拉起链：L1–L5 分级、svchost 拆解、计划任务/服务/Run 反查（`ops-win-process-provenance`） | L0 只读 / 处置另走闸门 |
+| 11 | `服务溯源.skill` | 后台服务归属、依赖、ServiceDll 与启动链：S1–S5 分级（`ops-win-service-provenance`） | L0 只读 / 处置另走闸门 |
+| 12 | `变更护栏.skill` | 变更单、备份回滚、复验，含 Linux 回滚模板（`ops-change-safety`） | L1–L4 按级门禁 |
+| 13 | `事件报告.skill` | 七段报告骨架 + 归档（`ops-incident-report`） | L0 只读免授权 |
+| 14 | `Bug反馈.skill` | 预设报错/工具异常：只读根因初筛 + 强制脱敏导出反馈（`ops-bug-triage`） | L0 只读 / 写盘只落报告 |
+| 15 | `工具自检.skill` | 当前会话工具注册表快照与三态核对（`ops-tool-selfcheck`） | L0 只读免授权 |
 
 中文（Linux 视图）：
 
@@ -105,6 +108,7 @@
 | 3 | `变更护栏.skill` | 变更单、备份回滚、复验，含 systemd/apt/dnf/nft 模板（`ops-change-safety`） | L1–L4 按级门禁 |
 | 4 | `事件报告.skill` | 七段报告骨架 + 归档（`ops-incident-report`） | L0 只读免授权 |
 | 5 | `Bug反馈.skill` | 预设报错/工具异常：只读根因初筛 + 强制脱敏导出反馈（`ops-bug-triage`） | L0 只读 / 写盘只落报告 |
+| 6 | `工具自检.skill` | 当前会话工具注册表快照与三态核对（`ops-tool-selfcheck`） | L0 只读免授权 |
 
 英文（Windows view）：
 
@@ -119,9 +123,12 @@
 | 7 | `PerfTriage.skill` | Lag, fan noise, slow boot, killable processes（`ops-win-perf-triage`） | L0 read-only / actions gated |
 | 8 | `AdwareAudit.skill` | Pop-ups, bundleware, leftovers, hijacked homepage/shortcuts - three-tier leads, no verdicts (`ops-win-adware-audit`) | L0 read-only audit / gated removal |
 | 9 | `NewPcCheck.skill` | New/used PC check: hardware profile, SMART, battery, activation, BitLocker recovery key (`ops-win-newpc-check`) | L0 read-only / gated changes |
-| 10 | `ChangeGuard.skill` | Change plans, backups, rollback（`ops-change-safety`） | L1–L4 gated |
-| 11 | `IncidentReport.skill` | Seven-section report + archive（`ops-incident-report`） | L0 read-only |
-| 12 | `BugReport.skill` | Preset/tool failures: read-only triage + redacted bug report（`ops-bug-triage`） | L0 read-only / report is the only write |
+| 10 | `ProcessProvenance.skill` | Background process origins and launch chains: L1–L5, svchost breakdown, task/service/Run trace (`ops-win-process-provenance`) | L0 read-only / actions gated separately |
+| 11 | `ServiceProvenance.skill` | Background service ownership, dependencies, ServiceDll and launch chain: S1–S5 (`ops-win-service-provenance`) | L0 read-only / actions gated separately |
+| 12 | `ChangeGuard.skill` | Change plans, backups, rollback（`ops-change-safety`） | L1–L4 gated |
+| 13 | `IncidentReport.skill` | Seven-section report + archive（`ops-incident-report`） | L0 read-only |
+| 14 | `BugReport.skill` | Preset/tool failures: read-only triage + redacted bug report（`ops-bug-triage`） | L0 read-only / report is the only write |
+| 15 | `ToolCheck.skill` | Current-session tool registry snapshot and three-state check（`ops-tool-selfcheck`） | L0 read-only |
 
 英文（Linux view）：
 
@@ -132,6 +139,7 @@
 | 3 | `ChangeGuard.skill` | Change plans, backups, rollback（`ops-change-safety`） | L1–L4 gated |
 | 4 | `IncidentReport.skill` | Seven-section report + archive（`ops-incident-report`） | L0 read-only |
 | 5 | `BugReport.skill` | Preset/tool failures: read-only triage + redacted bug report（`ops-bug-triage`） | L0 read-only / report is the only write |
+| 6 | `ToolCheck.skill` | Current-session tool registry snapshot and three-state check（`ops-tool-selfcheck`） | L0 read-only |
 
 语言判定顺序（人设原文）：系统/指令层指定语言 → 本轮用户消息语言 → 本会话用户最近一次主动说出的自然语言 → 简体中文。`Skill` 列名与 `.skill` 后缀是格式锚点，任何语言下都不翻译；只翻译功能简称、用途与授权级别。宿主 UI 的 `locale.preference` 只作用于界面文案、不进模型上下文，因此不作为判断依据。
 
@@ -183,8 +191,8 @@
 | `package.json` | 包声明 + `dsh.bundle.patch` 指向下面的 patch |
 | `cordis.patch.yml` | 两条 `insert`：`preset-ops`（`id: ops`、`name: 运维模式`、`order: 30`、59 字卡片简介）+ 人设（含四档沟通深度、首条回复状态角标、技能菜单规范）+ 工具面；以及 `ops-prefs` / `ops-preset-ui` 两个设置条目 |
 | `OPSskill/` | **运维模式的私有技能根**：`skill-filesystem` 挂 `common`/`win`/`linux` 三个子目录（它只扫直接子目录、不递归），预设自带私有 `skills` 注册表，所以运维会话的技能菜单里不会出现宿主自带/用户级/项目级的技能 |
-| `OPSskill/common/` | 跨平台技能（3 份）：`ops-change-safety`、`ops-incident-report`、`ops-bug-triage` |
-| `OPSskill/win/` | Windows 技能（9 份）：`ops-win-host-triage`、`ops-win-quick-triage`、`ops-emulator-vmm-bsod`、`ops-win-sysdisk-clean`、`ops-win-fulldisk-clean`、`ops-win-net-rescue`、`ops-win-perf-triage`、`ops-win-adware-audit`、`ops-win-newpc-check` |
+| `OPSskill/common/` | 跨平台技能（4 份）：`ops-change-safety`、`ops-incident-report`、`ops-bug-triage`、`ops-tool-selfcheck` |
+| `OPSskill/win/` | Windows 技能（11 份）：`ops-win-host-triage`、`ops-win-quick-triage`、`ops-emulator-vmm-bsod`、`ops-win-sysdisk-clean`、`ops-win-fulldisk-clean`、`ops-win-net-rescue`、`ops-win-perf-triage`、`ops-win-adware-audit`、`ops-win-newpc-check`、`ops-win-process-provenance`、`ops-win-service-provenance` |
 | `OPSskill/linux/` | Linux 技能（2 份）：`ops-linux-host-triage`、`ops-linux-quick-triage` |
 | `OPSskill/common/ops-change-safety` | 变更单模板、备份与回滚命令、四步复验、七条陷阱；回滚模板覆盖 Windows（服务/驱动/防火墙）与 Linux（systemd drop-in、apt 版本回装、dnf history、nft/iptables/firewalld 快照） |
 | `OPSskill/common/ops-incident-report` | 七段运维报告骨架 |
@@ -194,16 +202,19 @@
 | `OPSskill/win/ops-win-net-rescue` | **上网急救**（`网络急救.skill`）：四方向结论卡（本地没连上 / DNS 抽风 / 代理残留 / 目标侧）+ 五步 L0 链（网卡与 IP·DNS、网关→纯 IP→域名三层、系统代理与 WinHTTP、hosts 条目核查、关键服务与时钟）+ L1–L3 修复定级 + 八条误判 |
 | `OPSskill/win/ops-win-perf-triage` | **卡顿揪凶**（`卡顿揪凶.skill`）：五类瓶颈结论卡 + 有界采样（`MaxSamples` / `Top 15`）+ Top 进程三榜 + 进程人话翻译（能否结束与理由）+ 自启三分类 + 开机耗时 + 处置 L1–L3 + 八条误判 |
 | `OPSskill/win/ops-win-adware-audit` | **流氓清道夫**（`流氓清道夫.skill`）：近期安装与静默痕迹（时间窗 30–60 天、每类 40–60 条封顶）+ 自启/计划任务/服务与 `Get-AuthenticodeSignature` 验签 + 快捷方式与浏览器入口只读解析；线索分 🟢/🟡/🔴 三档不给定罪，处置按 L1–L4 走三道闸门 |
+| `OPSskill/win/ops-win-process-provenance` | **进程溯源**（`进程溯源.skill`）：只读 L1–L5 分级，按家族折叠活动/后台进程，拆解 svchost/rundll32/dllhost；追踪计划任务（全部启用的非 Microsoft 路径）、服务、Run/RunOnce、启动文件夹与父链继承；每个 L4/L5 项给出来源、拉起源、人话关闭指引与盲区 |
+| `OPSskill/win/ops-win-service-provenance` | **服务溯源**（`服务溯源.skill`）：只读 S1–S5 分级，采 ServiceName/DisplayName/Description、启动类型（含 Delayed-Auto）、ImagePath/ServiceDll、签名与厂商、依赖链、PID/资源、触发源与目录创建特征；S4/S5 逐项解释，处置交 `ops-change-safety` |
 | `OPSskill/win/ops-win-newpc-check` | **新机验机**（`新机验机.skill`）：整机/主板/BIOS/CPU/内存条/显卡画像 + 卷与物理盘健康（`Get-StorageReliabilityCounter` 通电时长）+ 电池报告（设计/满充/循环）+ 激活与 Secure Boot/Defender + BitLocker 保护器与「恢复密钥丢了就锁死」提醒；读不到一律记盲区，调整属 L2–L4 |
 | `OPSskill/win/ops-win-fulldisk-clean` | **全盘空间画像与跨盘清理**（`全盘清理.skill`，`系统盘清理.skill` 的附属）：按固定盘逐卷容量/目录/大文件/时间分布 + 数据价值类别标注；沿用 S0–S3 与 S3 锁死，非系统盘的仓库/镜像/媒体/数据库/归档/备份/云同步默认不进候选，跨盘逐盘授权 |
 | `OPSskill/win/ops-win-sysdisk-clean` | **单系统盘扫描与清理**（`系统盘清理.skill`）：L0 只读扫描（深度/数量/超时三上限、跳过重解析点、权限缺失只记盲区）+ S0–S3 删除影响四级 + 系统区锁死（`WinSxS`/`System32`/`SysWOW64`/`WindowsApps`/驱动仓库/注册表 hive/卷影）+ 清理提案表与复验模板；阶段一只做单系统盘 |
 | `OPSskill/win/ops-emulator-vmm-bsod` | **模拟器 VMM 蓝屏定因**：Event 41/1001 反复异常关机 + 机器装过 MuMu/雷电/夜神/逍遥/BlueStacks 或 VirtualBox 系驱动时的取证链路——dump 提权提取、cdb 符号配置（`cache*` 本地缓存，否则静默 `WRONG_SYMBOLS`）、`PAGE/DU64` 头直接读 BugCheckCode、VMM hook 点 bucket 对照表、单变量降维阶梯（一次只禁一个驱动 + 回滚模板） |
 | `OPSskill/linux/ops-linux-host-triage` | Linux 14 维只读取证：`systemd` 单元与失败态、进程与内存、`df`/`df -i`、`dmesg` 与 panic、`/var/crash`、`journalctl`、`ss -lntup`、网络/DNS/NTP、`nft`/`iptables`/`firewalld`、包管理与补丁、cron/timer、账号与 sudo、SELinux/AppArmor；明令 `find /` 一类无界遍历算伪只读 |
 | `OPSskill/linux/ops-linux-quick-triage` | **Linux 精简快速巡检**：5 组 L0 探针 + 「Linux 侧常见误判」，落盘 `host_info-LINUX-QUICK-<DATE>.md`；按需加载 |
+| `tools/win-provenance.ps1` | **Windows 只读进程/服务溯源采集器**（`-Mode All|Process|Service`、`-Format Markdown|Json`、`-Output`、`-RawOut`、`-Quiet`）：唯一路径去重批量 Authenticode、元数据缓存、svchost/ServiceDll 拆解、非 Microsoft 计划任务/服务/Run 关联、家族折叠与 L1–L5/S1–S5 预分级；配套 `tools/win-provenance-helper.cs`（P/Invoke 采集、签名、端口与计划任务 COM） |
 | `tools/install-preset.ps1` | 一条命令装进指定 profile（装包 → 并入 bundles → dump-config 自检） |
 | `tools/check-preset.mjs` | 校验 patch 里每个插件名都能在指定 DSH 运行时树里解析 |
 | `tools/verify.ps1` | 四段自检：插件名解析 / **插件设置行运行时自检**（含脱敏脚本 `-SelfTest` 21 项） / `--dump-config` 组合（含 `ops-prefs`） / 冷启动无 stderr |
-| `tools/ops-verify.ps1` | 内容自检：patch 结构（含三平台 `customSkillDirs`）、人设口径与平台路由、15 份技能的 frontmatter / 字数下限 / 关键小节、归档工具、更名守卫（无 `exports` / 无旧包名残留，字段数见脚本汇总行）、**沟通深度四档契约与落点**、**首次弹窗与设置持久化契约**、**诊断脱敏管线（脚本自检 / 拒绝覆盖输入 / 作者邮箱哨兵 / 占位符齐全 / 只读立场）**、**工具集核对契约（JSON ↔ core ↔ js ↔ patch ↔ skill ↔ docs 五处对账）**、**全仓编码格式（`.ps1` 带 BOM；文本类无 BOM + LF）**；含「tool-schedule 无 static Config、不得臆造 config」守卫 |
+| `tools/ops-verify.ps1` | 内容自检：patch 结构（含三平台 `customSkillDirs`）、人设口径与平台路由、17 份技能的 frontmatter / 字数下限 / 关键小节、归档工具、更名守卫（无 `exports` / 无旧包名残留，字段数见脚本汇总行）、**沟通深度四档契约与落点**、**首次弹窗与设置持久化契约**、**诊断脱敏管线（脚本自检 / 拒绝覆盖输入 / 作者邮箱哨兵 / 占位符齐全 / 只读立场）**、**工具集核对契约（JSON ↔ core ↔ js ↔ patch ↔ skill ↔ docs 五处对账）**、**全仓编码格式（`.ps1` 带 BOM；文本类无 BOM + LF）**；含「tool-schedule 无 static Config、不得臆造 config」守卫 |
 | `tools/redact-diag.ps1` | **诊断脱敏器**（`-InFile` / `-OutFile` / `-Tag WIN|LINUX` / `-Template` / `-SelfTest`）：一次过替换主机名、用户名、家目录、绝对路径、私网/公网 IP、域名、Token、账号、会话标识，作者邮箱例外保留；输入=输出直接拒绝 |
 | `lib/prefs.js` | **插件设置行实现**（patch 条目 `ops-prefs`）：五个 volatile 设置键 + 四件工具 `ops_prefs_status` / `ops_first_run_notice` / `ops_prefs_accept` / `ops_prefs_reset`，写入经 `configEditor` 落 profile patch |
 | `lib/toolcheck.js` | **工具自检行实现**（patch 条目 `ops-toolcheck`）：按 agent 作用域只读宿主工具注册表（0.3 `getAll` / 0.2.2 `definitions`、`schemas`），与 `settings/tool-selfcheck.json` 对照，注册只读工具 `ops_tool_snapshot`（`reason` 六个枚举 + `need` 点名）；刻意无 `Config`、不写任何配置 |
@@ -352,7 +363,7 @@ powershell -ExecutionPolicy Bypass -File tools\archive-host-info.ps1
 
 ## 版本
 
-- 当前版本：`0.1.1-alpha.19`（包名 `dsh-ops-preset`；**全人群定位收口 + 预设卡片简介压到 59 字 + 新会话首条回复状态角标 `〔档位 · 安全档 · 状态〕` + 「模式说明 / 如何使用」宿主能力核查结论**；首次进入运维模式弹出内嵌四档单选的公告与免责声明；输入框底部新增沟通深度快捷胶囊（仅运维模式显示、切换持久化、下一轮即时生效）；只读诊断与脱敏 Bug 反馈技能 `ops-bug-triage` + `tools/redact-diag.ps1` 脱敏器（21 项自检）；首次加载声明弹窗 + 插件设置持久化（四档档位 / 确认标记 / 重看与重置入口）；沟通深度四档（未识 / 识途 / 驭术 / 通玄）+ 许愿式提问收敛 + settings 契约；三平台技能分层 + OS 路由菜单 + 磁盘清理主从技能 + 普惠技能四件套：网络急救 / 卡顿揪凶 / 流氓清道夫 / 新机验机）。
+- 当前版本：`0.1.1-alpha.20`（包名 `dsh-ops-preset`；本版新增 Windows **进程溯源** / **服务溯源** 两个只读 Skill 及 `tools/win-provenance.ps1` 高速采集器；**全人群定位收口 + 预设卡片简介压到 59 字 + 新会话首条回复状态角标 `〔档位 · 安全档 · 状态〕` + 「模式说明 / 如何使用」宿主能力核查结论**；首次进入运维模式弹出内嵌四档单选的公告与免责声明；输入框底部新增沟通深度快捷胶囊（仅运维模式显示、切换持久化、下一轮即时生效）；只读诊断与脱敏 Bug 反馈技能 `ops-bug-triage` + `tools/redact-diag.ps1` 脱敏器（21 项自检）；首次加载声明弹窗 + 插件设置持久化（四档档位 / 确认标记 / 重看与重置入口）；沟通深度四档（未识 / 识途 / 驭术 / 通玄）+ 许愿式提问收敛 + settings 契约；三平台技能分层 + OS 路由菜单 + 磁盘清理主从技能 + 普惠技能四件套：网络急救 / 卡顿揪凶 / 流氓清道夫 / 新机验机）。
 - 向下兼容基线：`dsh 0.2.2-rc.5`（每个插件名都在该版本运行时树里实测存在）。
 - 兼容实测上限：`dsh 0.3.0-rc.2`；正式 `0.3.0` 与更早的 `0.2.2-rc.*` 尚未纳入 `engines.dsh` 声明范围。
 - 上游再升级（含正式 `0.3.0`）时需要复检插件名漂移与动态工具，见 `docs/HANDOFF.md`。

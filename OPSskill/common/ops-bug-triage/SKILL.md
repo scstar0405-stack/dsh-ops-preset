@@ -1,6 +1,6 @@
 ---
 name: ops-bug-triage
-description: Use when the ops preset itself misbehaves — a plugin row fails to load, the mode misroutes, a tool throws an error or stack trace, the skill menu is wrong, or the user says "排查并导出 Bug 反馈 / 导出诊断报告 / 帮我反馈个 Bug / 运维模式用不了 / 插件报错了". Runs a strictly read-only L0 three-step pipeline: read-only environment snapshot, root-cause triage that separates local misconfiguration from a preset defect, then a mandatory-desensitized copy-pasteable bug report addressed to xlixseek@gmail.com. Loading it grants no permission to change anything.
+description: 'Use when the ops preset itself misbehaves — a plugin row fails to load, the mode misroutes, a tool throws an error or stack trace, the skill menu is wrong, or the user says "排查并导出 Bug 反馈 / 导出诊断报告 / 帮我反馈个 Bug / 运维模式用不了 / 插件报错了". Runs a strictly read-only L0 three-step pipeline: read-only environment snapshot, root-cause triage that separates local misconfiguration from a preset defect, then a mandatory-desensitized copy-pasteable bug report addressed to xlixseek@gmail.com. Loading it grants no permission to change anything.'
 ---
 
 # Bug 反馈：只读初筛 → 根因分流 → 强制脱敏导出

@@ -7,7 +7,7 @@
 
 - 仓库根：`<repo>`（独立 git 仓库）
 - 前身：作者另一个私有仓库中的初版（包名曾为 `@dsh-ops/preset`，属历史名，已改名到 `dsh-ops-preset`）
-- 版本：`0.1.1-alpha.19`（预发布编号，规则见 CHANGELOG 末尾「版本号规范」），自检基线 DSH `0.2.2-rc.5`，兼容实测 DSH `0.3.0-rc.2`
+- 版本：`0.1.1-alpha.20`（预发布编号，规则见 CHANGELOG 末尾「版本号规范」），自检基线 DSH `0.2.2-rc.5`，兼容实测 DSH `0.3.0-rc.2`
 - 一句话：给 DSH 加「运维模式」的**纯声明式 profile bundle**，原生 dsh 与 dsh-move 便携版通用。
 
 ---
@@ -31,6 +31,9 @@
 | 技能（win） | `OPSskill/win/ops-win-fulldisk-clean/SKILL.md` | 21.2 KB（全盘画像 + 跨盘清理，系统盘清理的附属） |
 | 技能（win） | `OPSskill/win/ops-win-adware-audit/SKILL.md` | 17.0 KB（普惠：流氓清道夫） |
 | 技能（win） | `OPSskill/win/ops-win-newpc-check/SKILL.md` | 14.9 KB（普惠：新机验机） |
+| 技能（win） | `OPSskill/win/ops-win-process-provenance/SKILL.md` | 进程溯源（L1–L5 只读来源分级，不结束进程） |
+| 技能（win） | `OPSskill/win/ops-win-service-provenance/SKILL.md` | 服务溯源（S1–S5 只读归属与依赖，不改服务） |
+| 溯源采集器 | `tools/win-provenance.ps1` + `tools/win-provenance-helper.cs` | 只读进程 / 服务 / 计划任务 / 网络采集，唯一路径去重验签与家族折叠 |
 | 技能（win） | `OPSskill/win/ops-win-net-rescue/SKILL.md` | 12.7 KB（普惠：上网急救） |
 | 技能（win） | `OPSskill/win/ops-win-perf-triage/SKILL.md` | 14.5 KB（普惠：卡顿揪凶） |
 | 技能（linux） | `OPSskill/linux/ops-linux-host-triage/SKILL.md` | 18.0 KB |
