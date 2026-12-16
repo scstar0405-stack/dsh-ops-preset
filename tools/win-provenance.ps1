@@ -1,14 +1,16 @@
 ﻿<#
 .SYNOPSIS
-  Windows 只读「进程溯源 / 服务溯源」采集器（L1-L5 / S1-S5 预聚合）。
+  Windows 只读「进程溯源 / 服务溯源 / 计划任务追源」采集器（L1-L5 / S1-S5 / T1-T5 预聚合）。
 
 .DESCRIPTION
-  默认只读：不结束进程、不改服务启动类型、不删除注册表/计划任务。
+  默认只读（L0）：不结束进程、不改服务启动类型、不删除注册表/计划任务，也绝不禁用/删除/修改计划任务。
   所有路径先去重再做 Authenticode 验签并缓存；系统基石折叠，第三方/可疑项保留证据链。
+  计划任务全量枚举（含 Microsoft 路径与已禁用任务），通过 XML 还原触发器、动作与套壳参数，
+  按 T1-T5 分级（T4/T5 逐项给出触发人话、静默参数、当前激活关联与关闭指引）。
   输出为 Markdown（默认）或 JSON；指定 -Output / -RawOut 时只写诊断报告文件，且不自动清理任何系统对象。
 
 .PARAMETER Mode
-  All / Process / Service。默认 All。
+  All / Process / Service / Task。默认 All。
 
 .PARAMETER Format
   Markdown / Json。默认 Markdown。
@@ -30,7 +32,7 @@
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('All', 'Process', 'Service')]
+    [ValidateSet('All', 'Process', 'Service', 'Task')]
     [string]$Mode = 'All',
     [ValidateSet('Markdown', 'Json')]
     [string]$Format = 'Markdown',
@@ -47,7 +49,7 @@ $ProgressPreference = 'SilentlyContinue'
 try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch { }
 $OutputEncoding = New-Object System.Text.UTF8Encoding($false)
 
-$script:ToolVersion = '1.0.0'
+$script:ToolVersion = '1.1.0'
 $script:StartWallClock = Get-Date
 $script:SwTotal = [System.Diagnostics.Stopwatch]::StartNew()
 $script:Timings = [ordered]@{}
@@ -1051,6 +1053,370 @@ function Get-ServiceGradeLabel {
     }
 }
 
+# ---------- 计划任务追源（T1-T5）：状态/结果/触发/分级/展示辅助 ----------
+$script:WrapperHostKinds = @('cmd.exe', 'powershell.exe', 'pwsh.exe', 'mshta.exe', 'rundll32.exe', 'wscript.exe', 'cscript.exe', 'regsvr32.exe')
+
+function Get-TaskStateText {
+    param($State)
+    $n = 0
+    try { $n = [int]$State } catch { return ('Unknown(' + [string]$State + ')') }
+    switch ($n) {
+        0 { return 'Unknown' }
+        1 { return 'Disabled' }
+        2 { return 'Queued' }
+        3 { return 'Ready' }
+        4 { return 'Running' }
+        default { return ('Unknown(' + $n + ')') }
+    }
+}
+
+function Get-TaskResultText {
+    param($Code)
+    if ($null -eq $Code) { return '无结果码' }
+    $n = [int64]0
+    try { $n = [int64]$Code } catch { return [string]$Code }
+    $masked = $n -band ([int64]4294967295)
+    $hex = ('{0:X8}' -f [uint32]$masked)
+    switch ($n) {
+        0 { return ('成功（0x{0}）' -f $hex) }
+        267008 { return ('任务就绪（0x{0}）' -f $hex) }
+        267009 { return ('正在运行（0x{0}）' -f $hex) }
+        267010 { return ('任务已禁用（0x{0}）' -f $hex) }
+        267011 { return ('任务尚未运行（0x{0}）' -f $hex) }
+        267012 { return ('没有更多运行（0x{0}）' -f $hex) }
+        267013 { return ('任务未计划（0x{0}）' -f $hex) }
+        267014 { return ('任务被终止（0x{0}）' -f $hex) }
+        267015 { return ('没有有效触发器（0x{0}）' -f $hex) }
+        default {
+            if ($n -lt 0 -or $n -gt 267000) { return ('异常/错误（0x{0}）' -f $hex) }
+            return ('结果码 0x{0}' -f $hex)
+        }
+    }
+}
+
+function Get-TaskGradeLabel {
+    param([string]$Grade)
+    switch ($Grade) {
+        'T1' { return 'Windows 核心系统计划任务' }
+        'T2' { return '硬件驱动与安全底座维护任务' }
+        'T3' { return '已知软件常规更新与维护任务' }
+        'T4' { return '第三方高频唤醒/隐蔽后台拉起器' }
+        'T5' { return '疑似僵尸残留/失效目标/高疑点未知计划任务' }
+        default { return '未分级' }
+    }
+}
+
+function Get-TaskTriggerShortName {
+    param([string]$Kind)
+    switch ($Kind) {
+        'EventTrigger' { return '事件触发' }
+        'TimeTrigger' { return '定时触发' }
+        'CalendarTrigger' { return '日历触发' }
+        'IdleTrigger' { return '空闲触发' }
+        'RegistrationTrigger' { return '注册触发' }
+        'BootTrigger' { return '启动触发' }
+        'LogonTrigger' { return '登录触发' }
+        'SessionStateChangeTrigger' { return '会话状态变化触发' }
+        'ComHandlerAction' { return 'COM 处理程序' }
+        default { return [string]$Kind }
+    }
+}
+
+function Get-IsoDurationSeconds {
+    param([string]$Iso)
+    if ([string]::IsNullOrWhiteSpace($Iso)) { return $null }
+    if ($Iso -match '(?i)^P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$') {
+        $total = 0.0
+        if ($Matches[1]) { $total += [double]$Matches[1] * 604800.0 }
+        if ($Matches[2]) { $total += [double]$Matches[2] * 86400.0 }
+        if ($Matches[3]) { $total += [double]$Matches[3] * 3600.0 }
+        if ($Matches[4]) { $total += [double]$Matches[4] * 60.0 }
+        if ($Matches[5]) { $total += [double]$Matches[5] }
+        return $total
+    }
+    return $null
+}
+
+function Test-UnusualTaskTargetPath {
+    param([string]$Path)
+    if ([string]::IsNullOrWhiteSpace($Path)) { return $false }
+    $p = $Path.Trim().Trim('"')
+    if ($p -match '(?i)^[A-Z]:\\') {
+        if ($p -notmatch '(?i)^[A-Z]:\\(Windows|Program Files|Program Files \(x86\)|ProgramData|Users)\\') { return $true }
+    }
+    return $false
+}
+
+function Get-TaskTriggerTraits {
+    param($Triggers)
+    $wake = New-Object System.Collections.Generic.List[string]
+    $kinds = New-Object System.Collections.Generic.List[string]
+    $minRep = $null
+    $firstDelay = ''
+    $enabledCount = 0
+    $wakeKinds = @('LogonTrigger', 'SessionStateChangeTrigger', 'IdleTrigger', 'BootTrigger', 'EventTrigger', 'RegistrationTrigger')
+    foreach ($tg in @($Triggers)) {
+        if ($null -eq $tg) { continue }
+        $k = [string]$tg.kind
+        if ($k -and -not ($kinds -contains $k)) { $kinds.Add($k) }
+        if ($null -ne $tg.enabled -and -not [bool]$tg.enabled) { continue }
+        $enabledCount++
+        if (-not $firstDelay -and $tg.delay) { $firstDelay = [string]$tg.delay }
+        if ($wakeKinds -contains $k) {
+            $txt = [string]$tg.human
+            if (-not $txt) {
+                if ($k -eq 'LogonTrigger') { $txt = '用户登录时拉起' }
+                elseif ($k -eq 'SessionStateChangeTrigger') { $txt = '锁屏/解锁/远程连接等会话状态变化时触发' }
+                elseif ($k -eq 'IdleTrigger') { $txt = '电脑空闲时唤醒' }
+                elseif ($k -eq 'BootTrigger') { $txt = '开机时拉起' }
+                elseif ($k -eq 'EventTrigger') { $txt = '事件触发拉起' }
+                elseif ($k -eq 'RegistrationTrigger') { $txt = '任务注册时触发' }
+            }
+            if ($txt -and -not ($wake -contains $txt)) { $wake.Add($txt) }
+        }
+        $rep = [string]$tg.repetitionInterval
+        if ($rep) {
+            $sec = Get-IsoDurationSeconds $rep
+            if ($null -ne $sec -and ($null -eq $minRep -or $sec -lt $minRep)) { $minRep = $sec }
+        }
+    }
+    $highFreq = ($null -ne $minRep -and $minRep -gt 0 -and $minRep -le 7200.0)
+    return [pscustomobject]@{
+        kinds = $kinds.ToArray(); wakeReasons = $wake.ToArray(); minRepSec = $minRep; highFreq = $highFreq
+        firstDelay = $firstDelay; enabledTriggerCount = $enabledCount
+    }
+}
+
+function Get-TaskClassification {
+    param($Task)
+    $reasons = New-Object System.Collections.Generic.List[string]
+    if ($Task.parseError) {
+        $reasons.Add('任务 XML 解析失败：' + [string]$Task.parseError)
+        return [pscustomobject]@{ grade = 'T5'; reasons = $reasons.ToArray() }
+    }
+    $actions = @($Task.actions)
+    if ($actions.Count -eq 0) {
+        $reasons.Add('任务没有任何动作（空定义/无效任务）')
+        return [pscustomobject]@{ grade = 'T5'; reasons = $reasons.ToArray() }
+    }
+    if ($Task.isMicrosoftWindowsPath) {
+        $reasons.Add('位于 \Microsoft\Windows\ 原生系统任务路径（微软随 Windows 提供的维护/更新/遥测任务，折叠汇总）')
+        return [pscustomobject]@{ grade = 'T1'; reasons = $reasons.ToArray() }
+    }
+    $profiles = @($Task.targetProfiles)
+    $existing = @($profiles | Where-Object { $_.exists })
+    $missing = @($profiles | Where-Object { -not $_.exists })
+    $binTargets = @($profiles | Where-Object { -not $_.isScript })
+    $scriptTargets = @($profiles | Where-Object { $_.isScript })
+    $invalidBin = @($binTargets | Where-Object { -not $_.isValidSignature })
+    $tempTargets = @($profiles | Where-Object { [string]$_.path -match $script:TempLikeRegex })
+    $wrapperActions = @($actions | Where-Object { $_.hostKind -and ($script:WrapperHostKinds -contains [string]$_.hostKind) })
+    $wrapperUnresolved = @($wrapperActions | Where-Object { @($_.targets).Count -eq 0 })
+    $comUnresolved = @($actions | Where-Object { $_.kind -eq 'ComHandler' -and $_.classId -and -not $_.comServer })
+    $companyText = (@($Task.author, $Task.vendor, $Task.product, [string]$Task.description) + @($profiles | ForEach-Object { "$($_.company) $($_.product) $($_.signerOrg)" })) -join ' '
+    $isKnown = Test-KnownVendorText $companyText
+    $unusualTargets = @($profiles | Where-Object { Test-UnusualTaskTargetPath ([string]$_.path) })
+
+    # ---- T5：失效目标 / 僵尸残留 / 高疑点未知 ----
+    $t5 = New-Object System.Collections.Generic.List[string]
+    if ($wrapperUnresolved.Count -gt 0) {
+        $hosts = (@($wrapperActions | ForEach-Object { [string]$_.hostKind }) | Select-Object -Unique) -join ', '
+        $t5.Add('使用套壳宿主（' + $hosts + '）但未能剥离出真实目标程序')
+    }
+    if ($comUnresolved.Count -gt 0) { $t5.Add('COM Handler 未能在注册表解析到 InprocServer32/LocalServer32 服务器') }
+    if ($profiles.Count -eq 0) { $t5.Add('任务动作未解析出任何目标程序路径') }
+    elseif ($existing.Count -eq 0) { $t5.Add('所有目标文件已不存在（疑似软件卸载后的僵尸残留任务）') }
+    elseif ($missing.Count -gt 0) {
+        $missingText = (@($missing | ForEach-Object { [string]$_.path }) -join '；')
+        $t5.Add(('部分目标文件不存在（{0}/{1}）：{2}' -f $missing.Count, $profiles.Count, $missingText))
+    }
+    if ($tempTargets.Count -gt 0) {
+        $tempText = (@($tempTargets | ForEach-Object { [string]$_.path }) -join '；')
+        $t5.Add('目标位于临时/下载/公共目录：' + $tempText)
+    }
+    if ($wrapperActions.Count -gt 0 -and $Task.hiddenHint -and -not $isKnown) { $t5.Add('隐藏窗口套壳执行且厂商归属未知') }
+    if ($invalidBin.Count -gt 0) {
+        $badText = (@($invalidBin | ForEach-Object { '{0}（{1}）' -f [string]$_.path, [string]$_.signatureStatus }) -join '；')
+        $t5.Add('目标二进制数字签名未通过：' + $badText)
+    }
+    if ($scriptTargets.Count -gt 0 -and $binTargets.Count -eq 0 -and -not $isKnown) {
+        $t5.Add('脚本型目标且无法从任务/发布者确认软件归属（脚本文件本身没有 Authenticode 可执行签名）')
+    }
+    if ($unusualTargets.Count -gt 0 -and -not $isKnown) {
+        $uText = (@($unusualTargets | ForEach-Object { [string]$_.path }) -join '；')
+        $t5.Add('目标位于非常规目录且归属未知：' + $uText)
+    }
+    if ($t5.Count -gt 0) {
+        foreach ($r in $t5) { $reasons.Add($r) }
+        return [pscustomobject]@{ grade = 'T5'; reasons = $reasons.ToArray() }
+    }
+
+    # ---- T2：硬件/安全底座维护 ----
+    $isHw = @($profiles | Where-Object { $_.isHardware }).Count -gt 0
+    $isSec = @($profiles | Where-Object { $_.isSecurity }).Count -gt 0
+    if ($isSec) {
+        $reasons.Add('合法安全软件官方维护任务（厂商：' + [string]$Task.vendor + '）')
+        return [pscustomobject]@{ grade = 'T2'; reasons = $reasons.ToArray() }
+    }
+    if ($isHw) {
+        $reasons.Add('硬件/驱动/OEM 厂商官方维护任务（厂商：' + [string]$Task.vendor + '）')
+        return [pscustomobject]@{ grade = 'T2'; reasons = $reasons.ToArray() }
+    }
+
+    # ---- T4：第三方高频唤醒/隐蔽后台拉起器 ----
+    $traits = Get-TaskTriggerTraits $Task.triggers
+    $wake = New-Object System.Collections.Generic.List[string]
+    foreach ($w in @($traits.wakeReasons)) { $wake.Add([string]$w) }
+    if ($traits.highFreq) {
+        $wake.Add(('高频周期唤醒（最短重复间隔 {0} 秒）' -f [string]$traits.minRepSec))
+    }
+    if ([int]$traits.enabledTriggerCount -gt 1) { $wake.Add(('同时配置 {0} 个启用触发器' -f [int]$traits.enabledTriggerCount)) }
+    if ($Task.hiddenHint) { $wake.Add('动作带隐藏窗口/后台执行参数') }
+    if (@($Task.wrapperKinds).Count -gt 0) { $wake.Add('通过 ' + ((@($Task.wrapperKinds)) -join '、') + ' 套壳拉起') }
+    if ($wake.Count -gt 0) {
+        if (-not [bool]$Task.enabled) {
+            $reasons.Add('任务当前为禁用状态（触发条件不会生效，暂不计入活跃唤醒器）；原始触发特征：' + ($wake -join '；'))
+            return [pscustomobject]@{ grade = 'T3'; reasons = $reasons.ToArray() }
+        }
+        $reasons.Add('第三方软件触发型/高频唤醒任务：' + ($wake -join '；'))
+        return [pscustomobject]@{ grade = 'T4'; reasons = $reasons.ToArray() }
+    }
+    $reasons.Add('未发现登录/会话/空闲/事件触发、高频重复或隐藏启动特征，按常规低频维护任务处理')
+    return [pscustomobject]@{ grade = 'T3'; reasons = $reasons.ToArray() }
+}
+
+function Get-TaskCloseGuide {
+    param($Task)
+    $loc = '任务计划程序（taskschd.msc）→ 任务计划程序库 → ' + [string]$Task.path
+    switch ($Task.grade) {
+        'T1' { return 'Windows 原生系统任务，属于系统维护/更新/遥测机制；一般无需处理。仅当确认某项确实不需要时，由用户在任务计划程序中自行查看。' }
+        'T2' { return '硬件/安全厂商官方维护任务；如需调整，先在对应硬件/安全软件设置中关闭自动维护或更新功能。如需定位：' + $loc + '（只读查看）。' }
+        'T3' { return '软件常规更新/维护任务；可在该软件自身的设置中关闭自动更新/后台维护。如需定位：' + $loc + '（只读查看）。' }
+        'T4' { return '这是会在登录/解锁/空闲/事件或周期触发时后台拉起软件的任务。请到该软件自身设置中关闭「开机自启/后台运行/自动更新/计划任务」相关开关；也可先只读确认：' + $loc + '。任何禁用、删除或修改操作都需另行确认（走 ops-change-safety 流程）。' }
+        default { return '高疑点/残留任务，先保留现场并核对目标路径、签名与 XML 证据；如需禁用/删除，必须另行确认（走 ops-change-safety 流程）。' }
+    }
+}
+
+function Format-TaskActionText {
+    param($Action)
+    if ($Action.kind -eq 'ComHandler') { return [string]$Action.command }
+    $t = [string]$Action.command
+    if (@($Action.targets).Count -gt 0) { $t += '  → 实际目标：' + ((@($Action.targets)) -join '、') }
+    return $t
+}
+
+function Get-TaskTargetSignatureSummary {
+    param($Task)
+    $parts = New-Object System.Collections.Generic.List[string]
+    foreach ($p in @($Task.targetProfiles)) {
+        if (-not $p.path) { continue }
+        $sigTxt = ''
+        if ($p.isScript) { $sigTxt = '脚本文件（无 Authenticode 可执行签名）' }
+        elseif ($p.signatureStatus) {
+            $sigTxt = [string]$p.signatureStatus
+            if ($p.signerOrg) { $sigTxt += '/' + [string]$p.signerOrg }
+        }
+        else { $sigTxt = '未知' }
+        $parts.Add(('{0} [存在={1}；签名={2}]' -f [string]$p.path, [bool]$p.exists, $sigTxt)) | Out-Null
+    }
+    if ($parts.Count -eq 0) { return '（未解析出目标）' }
+    return ($parts.ToArray() -join '；')
+}
+
+function ConvertTo-TaskOut {
+    param($Task, [bool]$IncludeXml = $false)
+    $trOut = @()
+    foreach ($tg in @($Task.triggers)) {
+        if ($null -eq $tg) { continue }
+        $trOut += [pscustomobject]@{
+            kind = [string]$tg.kind; enabled = [bool]$tg.enabled; delay = [string]$tg.delay
+            startBoundary = [string]$tg.startBoundary; endBoundary = [string]$tg.endBoundary
+            repetitionInterval = [string]$tg.repetitionInterval; repetitionDuration = [string]$tg.repetitionDuration
+            userId = [string]$tg.userId; stateChange = [string]$tg.stateChange
+            eventLog = [string]$tg.eventLog; eventId = [string]$tg.eventId; human = [string]$tg.human
+        }
+    }
+    $acOut = @()
+    foreach ($ac in @($Task.actions)) {
+        if ($null -eq $ac) { continue }
+        $acOut += [pscustomobject]@{
+            kind = [string]$ac.kind; path = [string]$ac.path; arguments = [string]$ac.arguments
+            workingDirectory = [string]$ac.workingDirectory; classId = [string]$ac.classId
+            comServer = [string]$ac.comServer; command = [string]$ac.command; targets = @($ac.targets)
+            hostKind = [string]$ac.hostKind; hiddenHint = [bool]$ac.hiddenHint; human = (Format-TaskActionText $ac)
+        }
+    }
+    $tpOut = @()
+    foreach ($p in @($Task.targetProfiles)) {
+        if ($null -eq $p) { continue }
+        $tpOut += [pscustomobject]@{
+            path = [string]$p.path; exists = [bool]$p.exists; signatureStatus = [string]$p.signatureStatus
+            signerOrg = [string]$p.signerOrg; company = [string]$p.company; product = [string]$p.product
+            isValidSignature = [bool]$p.isValidSignature; isMicrosoft = [bool]$p.isMicrosoft
+            isKnownVendor = [bool]$p.isKnownVendor; isScript = [bool]$p.isScript
+        }
+    }
+    $principalOut = $null
+    if ($null -ne $Task.principal) {
+        $principalOut = [pscustomobject]@{
+            userId = [string]$Task.principal.userId; groupId = [string]$Task.principal.groupId
+            logonType = [string]$Task.principal.logonType; runLevel = [string]$Task.principal.runLevel
+        }
+    }
+    return [pscustomobject]@{
+        taskPath = [string]$Task.path; taskName = [string]$Task.name; state = [string]$Task.state; stateNum = [int]$Task.stateNum
+        enabled = [bool]$Task.enabled; isMicrosoftPath = [bool]$Task.isMicrosoftPath; isMicrosoftWindowsPath = [bool]$Task.isMicrosoftWindowsPath
+        author = [string]$Task.author; description = [string]$Task.description; principal = $principalOut
+        lastRunTime = [string]$Task.lastRunTime; nextRunTime = [string]$Task.nextRunTime
+        lastTaskResult = $Task.lastTaskResult; lastTaskResultText = [string]$Task.lastTaskResultText
+        grade = [string]$Task.grade; gradeLabel = [string]$Task.gradeLabel; gradeReasons = @($Task.gradeReasons)
+        vendor = [string]$Task.vendor; familyName = [string]$Task.familyName; familyKey = [string]$Task.familyKey
+        product = [string]$Task.product; purpose = [string]$Task.purpose
+        triggers = $trOut; triggerHuman = @($Task.triggerHuman); triggerKinds = @($Task.triggerKinds)
+        actions = $acOut; targets = $tpOut
+        silentHints = @($Task.silentHints); hiddenHint = [bool]$Task.hiddenHint; wrapperKinds = @($Task.wrapperKinds)
+        activeProcesses = @($Task.activeProcesses); activeServices = @($Task.activeServices); activeSummary = [string]$Task.activeSummary
+        closeGuide = [string]$Task.closeGuide; parseError = [string]$Task.parseError
+        xml = $(if ($IncludeXml) { [string]$Task.xml } else { $null })
+    }
+}
+
+function Get-TaskDetailLines {
+    param($Task, [switch]$FullEvidence)
+    $lines = New-Object System.Collections.Generic.List[string]
+    $lines.Add(('- **{0}** — `{1}`；状态 {2}；厂商归属 {3}' -f $Task.name, $Task.path, $Task.state, $Task.familyName))
+    $lines.Add(('  - 上次运行：{0}；下次运行：{1}；上次结果：{2}' -f $(if ($Task.lastRunTime) { $Task.lastRunTime } else { '未知' }), $(if ($Task.nextRunTime) { $Task.nextRunTime } else { '未知' }), $Task.lastTaskResultText))
+    $principalText = '未标注'
+    if ($null -ne $Task.principal) {
+        $uid = if ($Task.principal.userId) { $Task.principal.userId } elseif ($Task.principal.groupId) { $Task.principal.groupId } else { '未标注' }
+        $lt = if ($Task.principal.logonType) { $Task.principal.logonType } else { '未标注' }
+        $rl = if ($Task.principal.runLevel) { $Task.principal.runLevel } else { '未标注' }
+        $principalText = ('账户 {0}；登录类型 {1}；运行级别 {2}' -f $uid, $lt, $rl)
+    }
+    $lines.Add('  - 运行身份：' + $principalText + '；作者：' + $(if ($Task.author) { [string]$Task.author } else { '未标注' }))
+    $lines.Add('  - 人话触发：' + $(if (@($Task.triggerHuman).Count -gt 0) { (@($Task.triggerHuman) -join '；') } else { '无触发器（仅手动/按需运行）' }))
+    $actLines = @()
+    foreach ($ac in @($Task.actions)) { $actLines += (Format-TaskActionText $ac) }
+    $lines.Add('  - 动作：' + $(if ($actLines.Count -gt 0) { ($actLines -join '；') } else { '无' }))
+    $lines.Add('  - 原始动作参数：' + $(if (@($Task.actions).Count -gt 0) { ((@($Task.actions | ForEach-Object { '{0} {1} {2}' -f $_.path, $_.arguments, $_.workingDirectory })) -join ' | ') } else { '无' }))
+    $lines.Add('  - 静默/隐藏参数：' + $(if (@($Task.silentHints).Count -gt 0) { (@($Task.silentHints) -join '、') } else { '未识别到常见静默参数' }) + $(if ($Task.hiddenHint) { '；隐藏窗口提示=True' } else { '；隐藏窗口提示=False' }))
+    $lines.Add('  - 目标与签名：' + (Get-TaskTargetSignatureSummary $Task))
+    $lines.Add('  - 当前激活关联：' + [string]$Task.activeSummary)
+    $lines.Add('  - 分级理由：' + ((@($Task.gradeReasons)) -join '；'))
+    $lines.Add('  - 人话版关闭指引：' + [string]$Task.closeGuide)
+    if ($FullEvidence) {
+        $lines.Add('  - 原始命令（Exec 路径+参数）：')
+        foreach ($ac in @($Task.actions)) { $lines.Add('    - ' + [string]$ac.kind + '：' + [string]$ac.command) }
+        $lines.Add('  - 完整任务 XML：')
+        $lines.Add('    ```xml')
+        $xml = [string]$Task.xml
+        $xmlShow = Truncate-Text $xml 16000
+        foreach ($xl in ($xmlShow -split "`r?`n")) { $lines.Add('    ' + $xl) }
+        $lines.Add('    ```')
+    }
+    return $lines
+}
+
 # ---------- 采集：进程快照 ----------
 $mainError = $null
 try {
@@ -1063,7 +1429,7 @@ try {
     }
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
     try {
-        Add-Type -Path $script:HelperPath -ErrorAction Stop
+        Add-Type -Path $script:HelperPath -ReferencedAssemblies 'System.Xml.dll' -ErrorAction Stop
     }
     catch {
         throw ('加载只读原生辅助失败：' + $_.Exception.Message)
@@ -1310,13 +1676,15 @@ try {
     }
     $script:Timings['runStartupMs'] = $sw.ElapsedMilliseconds
 
-    # ---------- 采集：非 Microsoft 路径下的启用计划任务 ----------
+    # ---------- 采集：全量计划任务（只读枚举 + XML 批量解析） ----------
+    $taskItems = New-Object System.Collections.Generic.List[object]
     $scheduledTasks = New-Object System.Collections.Generic.List[object]
     $taskScanErrors = 0
     $taskAccessErrors = 0
     $nonMsEnabledTaskCount = 0
     if (-not $SkipScheduledTasks) {
         $sw.Restart()
+        $xmlMeta = New-Object System.Collections.Generic.List[object]
         $scheduler = $null
         try {
             $scheduler = New-Object -ComObject Schedule.Service
@@ -1326,62 +1694,24 @@ try {
             while ($script:TaskFolderStack.Count -gt 0) {
                 $folder = $script:TaskFolderStack.Pop()
                 try {
-                    $folderPath = [string]$folder.Path
                     $tasksInFolder = @($folder.GetTasks(1))
                     foreach ($t in $tasksInFolder) {
                         try {
                             $taskPath = [string]$t.Path
-                            if ($taskPath -like '\Microsoft\*' -or $taskPath -ieq '\Microsoft') { continue }
-                            if (-not $t.Enabled) { continue }
-                            if ([int]$t.State -eq 1) { continue }
-                            $def = $t.Definition
-                            $actions = @()
-                            try {
-                                $actColl = $def.Actions
-                                for ($ai = 1; $ai -le [int]$actColl.Count; $ai++) {
-                                    $a = $actColl.Item($ai)
-                                    $exec = ''; $arg = ''; $wd = ''; $atype = ''
-                                    try { $exec = [string]$a.Execute } catch { }
-                                    try { $arg = [string]$a.Arguments } catch { }
-                                    try { $wd = [string]$a.WorkingDirectory } catch { }
-                                    try { $atype = [string]$a.Type } catch { }
-                                    if ($exec) { $actions += [pscustomobject]@{ execute = $exec; arguments = $arg; workingDirectory = $wd; actionType = $atype; command = (('"' + $exec + '"') + $(if ($arg) { ' ' + $arg } else { '' })) } }
-                                }
-                            }
-                            catch { $taskAccessErrors++ }
-                            $triggerList = @()
-                            $triggerTypes = @()
-                            try {
-                                $trigColl = $def.Triggers
-                                for ($ti = 1; $ti -le [int]$trigColl.Count; $ti++) {
-                                    $tr = $trigColl.Item($ti)
-                                    $typeId = -1; $delay = ''; $startBoundary = ''; $repInterval = ''; $repDuration = ''; $trEnabled = $null; $userId = ''; $subscription = ''
-                                    try { $typeId = [int]$tr.Type } catch { }
-                                    try { $delay = [string]$tr.Delay } catch { }
-                                    try { $startBoundary = [string]$tr.StartBoundary } catch { }
-                                    try { $repInterval = [string]$tr.Repetition.Interval } catch { }
-                                    try { $repDuration = [string]$tr.Repetition.Duration } catch { }
-                                    try { $trEnabled = [bool]$tr.Enabled } catch { }
-                                    try { $userId = [string]$tr.UserId } catch { }
-                                    try { $subscription = [string]$tr.Subscription } catch { }
-                                    $tname = switch ($typeId) {
-                                        0 { '事件触发' } 1 { '定时触发' } 2 { '每日触发' } 3 { '每周触发' } 4 { '每月触发' } 5 { '每月星期触发' }
-                                        6 { '空闲触发' } 7 { '注册触发' } 8 { '启动触发' } 9 { '登录触发' } 10 { '登录后延迟触发' } 11 { '会话状态变化触发' } 12 { '自定义触发' } default { '未知触发' }
-                                    }
-                                    $triggerList += [pscustomobject]@{ type = $tname; typeId = $typeId; enabled = $trEnabled; delay = $delay; startBoundary = $startBoundary; repetitionInterval = $repInterval; repetitionDuration = $repDuration; userId = $userId; subscription = $subscription }
-                                    if ($tname -notin $triggerTypes) { $triggerTypes += $tname }
-                                }
-                            }
-                            catch { $taskAccessErrors++ }
+                            $xml = ''
+                            try { $xml = [string]$t.Xml } catch { $taskAccessErrors++; if ($taskAccessErrors -le 3) { Add-BlindSpot ('计划任务 XML 读取失败（示例）：' + $_.Exception.Message) }; continue }
+                            $stateNum = 0
+                            try { $stateNum = [int]$t.State } catch { }
+                            $enabled = $true
+                            try { $enabled = [bool]$t.Enabled } catch { $enabled = ($stateNum -ne 1) }
+                            if ($stateNum -eq 1) { $enabled = $false }
+                            $lastRun = $null; $nextRun = $null; $lastResult = $null
+                            try { $lastRun = $t.LastRunTime } catch { }
+                            try { $nextRun = $t.NextRunTime } catch { }
+                            try { $lastResult = [int64]$t.LastTaskResult } catch { }
                             $author = ''
                             try { $author = [string]$t.Author } catch { }
-                            $taskObj = [pscustomobject]@{
-                                path = $taskPath; name = [string]$t.Name; enabled = $true; state = [string]$t.State; author = $author
-                                actions = $actions; triggers = $triggerList; triggerTypes = @($triggerTypes); delay = (($triggerList | Where-Object { $_.delay } | Select-Object -First 1 -ExpandProperty delay) -join '')
-                                source = 'TaskScheduler'
-                            }
-                            $scheduledTasks.Add($taskObj) | Out-Null
-                            $nonMsEnabledTaskCount++
+                            $xmlMeta.Add([pscustomobject]@{ path = $taskPath; name = [string]$t.Name; enabled = $enabled; stateNum = $stateNum; author = $author; lastRun = $lastRun; nextRun = $nextRun; lastResult = $lastResult; xml = $xml }) | Out-Null
                         }
                         catch { $taskAccessErrors++; if ($taskAccessErrors -le 3) { Add-BlindSpot ('计划任务读取失败（示例）：' + $_.Exception.Message) } }
                     }
@@ -1394,9 +1724,150 @@ try {
             }
         }
         catch { Add-BlindSpot ('计划任务 COM 服务初始化失败：' + $_.Exception.Message) }
-        if ($taskAccessErrors -gt 0) { Add-BlindSpot ("有 {0} 个计划任务/动作/触发器定义读取失败，未纳入匹配。" -f $taskAccessErrors) }
+        $script:Timings['scheduledTasksEnumMs'] = $sw.ElapsedMilliseconds
+
+        if ($xmlMeta.Count -gt 0) {
+            $sw.Restart()
+            $xmlArr = New-Object 'string[]' $xmlMeta.Count
+            for ($xi = 0; $xi -lt $xmlMeta.Count; $xi++) { $xmlArr[$xi] = [string]$xmlMeta[$xi].xml }
+            $parsed = @()
+            try { $parsed = @([OpsWinProvenance.TaskXml]::ParseTaskXmls([string[]]$xmlArr)) }
+            catch { Add-BlindSpot ('计划任务 XML 批量解析失败：' + $_.Exception.Message) }
+            for ($xi = 0; $xi -lt $xmlMeta.Count; $xi++) {
+                $m = $xmlMeta[$xi]
+                $info = $null
+                if ($xi -lt $parsed.Count) { $info = $parsed[$xi] }
+                if ($null -eq $info) { $info = New-Object OpsWinProvenance.TaskXmlInfo; $info.ParseError = 'no parser result' }
+                $trOut = New-Object System.Collections.Generic.List[object]
+                $trKinds = New-Object System.Collections.Generic.List[string]
+                $trHuman = New-Object System.Collections.Generic.List[string]
+                foreach ($tg in @($info.Triggers)) {
+                    if ($null -eq $tg) { continue }
+                    $trOut.Add([pscustomobject]@{
+                        kind = [string]$tg.Kind; enabled = [bool]$tg.Enabled; delay = [string]$tg.Delay
+                        startBoundary = [string]$tg.StartBoundary; endBoundary = [string]$tg.EndBoundary
+                        repetitionInterval = [string]$tg.RepetitionInterval; repetitionDuration = [string]$tg.RepetitionDuration
+                        userId = [string]$tg.UserId; stateChange = [string]$tg.StateChange
+                        eventLog = [string]$tg.LogPath; eventId = [string]$tg.EventId
+                        subscription = [string]$tg.Subscription; human = [string]$tg.Human
+                    }) | Out-Null
+                    if ($tg.Kind -and -not ($trKinds -contains [string]$tg.Kind)) { $trKinds.Add([string]$tg.Kind) }
+                    if ($tg.Human) { $trHuman.Add([string]$tg.Human) }
+                }
+                $actOut = New-Object System.Collections.Generic.List[object]
+                $tgtList = New-Object System.Collections.Generic.List[string]
+                $wrapperKinds = New-Object System.Collections.Generic.List[string]
+                $silentHints = New-Object System.Collections.Generic.List[string]
+                $hiddenHint = $false
+                foreach ($ac in @($info.Actions)) {
+                    if ($null -eq $ac) { continue }
+                    $tgts = @($ac.Targets | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+                    $tgtsNorm = New-Object System.Collections.Generic.List[string]
+                    foreach ($x in $tgts) {
+                        $xn = Normalize-WinPath ([string]$x)
+                        if ($xn -and -not $tgtsNorm.Contains($xn)) { $tgtsNorm.Add($xn) }
+                        if ($xn -and -not $tgtList.Contains($xn)) { $tgtList.Add($xn) }
+                    }
+                    if ($ac.HiddenHint) { $hiddenHint = $true }
+                    if ($ac.HostKind -and -not ($wrapperKinds -contains [string]$ac.HostKind)) { $wrapperKinds.Add([string]$ac.HostKind) }
+                    if ($ac.Arguments) {
+                        $argText = [string]$ac.Arguments
+                        foreach ($mh in [regex]::Matches($argText, '(?i)(--background|--silent|--minimized|--tray|--quiet|--hidden|-silent|-background|-minimized|-windowstyle\s+hidden|/silent|/background|/minimized|/b(?=\s|$))')) {
+                            $hv = $mh.Value.ToLowerInvariant().Trim()
+                            if ($hv -and -not ($silentHints -contains $hv)) { $silentHints.Add($hv) }
+                        }
+                    }
+                    $actOut.Add([pscustomobject]@{
+                        kind = [string]$ac.Kind; path = [string]$ac.Path; arguments = [string]$ac.Arguments
+                        workingDirectory = [string]$ac.WorkingDirectory; classId = [string]$ac.ClassId
+                        comServer = [string]$ac.ComServer; command = [string]$ac.Command
+                        targets = $tgtsNorm.ToArray()
+                        hostKind = [string]$ac.HostKind; hiddenHint = [bool]$ac.HiddenHint
+                    }) | Out-Null
+                }
+                $isMsPath = ($m.path -like '\Microsoft\*' -or $m.path -ieq '\Microsoft')
+                $isMsWindowsPath = ([regex]::IsMatch([string]$m.path, '(?i)^\\Microsoft\\Windows(\\|$)'))
+                $trOutArr = $trOut.ToArray()
+                $actOutArr = $actOut.ToArray()
+                $tgtArr = $tgtList.ToArray()
+                $delayFirst = ''
+                foreach ($tg in $trOutArr) { if ($tg.delay) { $delayFirst = [string]$tg.delay; break } }
+                # COM 的 DATE 为本地时间；1999-11-30 是计划程序的“从未运行/无下次”哨兵值
+                $lastRunIso = ''
+                $nextRunIso = ''
+                try {
+                    if ($m.lastRun -is [datetime]) {
+                        if ($m.lastRun.Year -gt 1999) { $lastRunIso = $m.lastRun.ToUniversalTime().ToString('o') }
+                    }
+                    elseif ($m.lastRun -is [double] -or $m.lastRun -is [decimal]) {
+                        $dtL = [datetime]::FromOADate([double]$m.lastRun)
+                        if ($dtL.Year -gt 1999) { $lastRunIso = $dtL.ToUniversalTime().ToString('o') }
+                    }
+                    elseif ($m.lastRun) { $lastRunIso = Format-IsoUtc $m.lastRun }
+                    if ($m.nextRun -is [datetime]) {
+                        if ($m.nextRun.Year -gt 1999) { $nextRunIso = $m.nextRun.ToUniversalTime().ToString('o') }
+                    }
+                    elseif ($m.nextRun -is [double] -or $m.nextRun -is [decimal]) {
+                        $dtN = [datetime]::FromOADate([double]$m.nextRun)
+                        if ($dtN.Year -gt 1999) { $nextRunIso = $dtN.ToUniversalTime().ToString('o') }
+                    }
+                    elseif ($m.nextRun) { $nextRunIso = Format-IsoUtc $m.nextRun }
+                }
+                catch { }
+                $item = [pscustomobject]@{
+                    path = [string]$m.path; name = [string]$m.name
+                    isMicrosoftPath = $isMsPath; isMicrosoftWindowsPath = $isMsWindowsPath
+                    enabled = [bool]$m.enabled; stateNum = [int]$m.stateNum; state = (Get-TaskStateText $m.stateNum)
+                    author = [string]$m.author; description = ''; principal = $null
+                    triggers = $trOutArr; triggerKinds = $trKinds.ToArray(); triggerHuman = $trHuman.ToArray()
+                    actions = $actOutArr; targets = $tgtArr
+                    lastRunTime = $lastRunIso; nextRunTime = $nextRunIso
+                    lastTaskResult = $m.lastResult; lastTaskResultText = (Get-TaskResultText $m.lastResult)
+                    delay = $delayFirst
+                    silentHints = $silentHints.ToArray()
+                    hiddenHint = $hiddenHint; wrapperKinds = $wrapperKinds.ToArray()
+                    parseError = [string]$info.ParseError
+                    xml = [string]$m.xml
+                    targetProfiles = @()
+                    grade = ''; gradeLabel = ''; gradeReasons = @()
+                    vendor = ''; familyName = ''; familyKey = ''; product = ''; purpose = ''
+                    activeProcesses = @(); activeServices = @(); activeSummary = ''
+                    closeGuide = ''
+                }
+                if ($info -and -not $info.ParseError) {
+                    if ($info.Author) { $item.author = [string]$info.Author }
+                    $item.description = [string]$info.Description
+                    $item.principal = [pscustomobject]@{
+                        userId = [string]$info.PrincipalUserId; groupId = [string]$info.PrincipalGroupId
+                        logonType = [string]$info.PrincipalLogonType; runLevel = [string]$info.PrincipalRunLevel
+                    }
+                }
+                $taskItems.Add($item) | Out-Null
+                if (-not $isMsPath -and $item.enabled -and $item.stateNum -ne 1) {
+                    $nonMsEnabledTaskCount++
+                    $legacyActions = @()
+                    foreach ($ac in $actOutArr) {
+                        $legacyActions += [pscustomobject]@{ execute = [string]$ac.path; arguments = [string]$ac.arguments; workingDirectory = [string]$ac.workingDirectory; actionType = [string]$ac.kind; command = $(if ($ac.command) { [string]$ac.command } else { [string]$ac.path }) }
+                    }
+                    $legacyTriggers = @()
+                    $legacyTypes = @()
+                    foreach ($tg in $trOutArr) {
+                        $tn = Get-TaskTriggerShortName ([string]$tg.kind)
+                        $legacyTriggers += [pscustomobject]@{ type = $tn; enabled = $tg.enabled; delay = $tg.delay; startBoundary = $tg.startBoundary; repetitionInterval = $tg.repetitionInterval; repetitionDuration = $tg.repetitionDuration; userId = $tg.userId; subscription = $tg.subscription }
+                        if (-not ($legacyTypes -contains $tn)) { $legacyTypes += $tn }
+                    }
+                    $scheduledTasks.Add([pscustomobject]@{
+                        path = [string]$m.path; name = [string]$m.name; enabled = $true; state = $item.state; author = $item.author
+                        actions = $legacyActions; triggers = $legacyTriggers; triggerTypes = @($legacyTypes); delay = $delayFirst
+                        source = 'TaskScheduler'
+                    }) | Out-Null
+                }
+            }
+            $script:Timings['scheduledTasksParseMs'] = $sw.ElapsedMilliseconds
+        }
+        if ($taskAccessErrors -gt 0) { Add-BlindSpot ("有 {0} 个计划任务 XML 读取失败，未纳入分级。" -f $taskAccessErrors) }
         if ($taskScanErrors -gt 0) { Add-BlindSpot ("计划任务文件夹枚举出现 {0} 次错误，部分任务可能未覆盖。" -f $taskScanErrors) }
-        $script:Timings['scheduledTasksMs'] = $sw.ElapsedMilliseconds
+        $script:Timings['scheduledTasksMs'] = ($script:Timings['scheduledTasksEnumMs'] + $(if ($script:Timings['scheduledTasksParseMs']) { $script:Timings['scheduledTasksParseMs'] } else { 0 }))
     }
     else { Add-BlindSpot '按参数 SkipScheduledTasks 跳过计划任务扫描。' }
 
@@ -1415,6 +1886,7 @@ try {
         if ($hostDll) { $p.hostDll = $hostDll; $pathRefs.Add($hostDll) }
     }
     foreach ($p in $svcDllRefs) { if ($p) { $pathRefs.Add($p) } }
+    foreach ($t in $taskItems) { foreach ($tp in @($t.targets)) { if ($tp) { $pathRefs.Add([string]$tp) } } }
     $sw.Restart()
     $metaPaths = @($pathRefs | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Sort-Object -Unique)
     if ($metaPaths.Count -gt 0) {
@@ -1480,6 +1952,139 @@ try {
         }
     }
     $script:Timings['clsEnrichMs'] = $sw.ElapsedMilliseconds
+    # ---------- 计划任务分级 T1-T5 与当前激活关联 ----------
+    $taskGradeCounts = [ordered]@{ 'T1' = 0; 'T2' = 0; 'T3' = 0; 'T4' = 0; 'T5' = 0 }
+    $procPathIndex = @{}
+    $procNameIndex = @{}
+    foreach ($p in $processList) {
+        if ($p.path) {
+            $pk = ([string]$p.path).ToLowerInvariant()
+            if (-not $procPathIndex.ContainsKey($pk)) { $procPathIndex[$pk] = New-Object System.Collections.Generic.List[object] }
+            $procPathIndex[$pk].Add([pscustomobject]@{ pid = $p.pid; name = $p.name })
+        }
+        $nk = ([string]$p.name).ToLowerInvariant()
+        if ($nk) {
+            if (-not $procNameIndex.ContainsKey($nk)) { $procNameIndex[$nk] = New-Object System.Collections.Generic.List[object] }
+            $procNameIndex[$nk].Add([pscustomobject]@{ pid = $p.pid; name = $p.name; path = [string]$p.path })
+        }
+    }
+    $svcPathIndex = @{}
+    foreach ($s in $svcData) {
+        foreach ($sp in @($s.exePath, $s.primaryPath)) {
+            if ([string]::IsNullOrWhiteSpace([string]$sp)) { continue }
+            $sk = ([string]$sp).ToLowerInvariant()
+            if (-not $svcPathIndex.ContainsKey($sk)) { $svcPathIndex[$sk] = New-Object System.Collections.Generic.List[object] }
+            if (-not (@($svcPathIndex[$sk] | Where-Object { $_.name -eq $s.name }).Count -gt 0)) {
+                $svcPathIndex[$sk].Add([pscustomobject]@{ name = [string]$s.name; displayName = [string]$s.displayName; state = [string]$s.state; startMode = [string]$s.startMode }) | Out-Null
+            }
+        }
+    }
+    $script:TaskGradeCounts = $taskGradeCounts
+    $scriptScriptExt = @('.ps1', '.psm1', '.vbs', '.vbe', '.js', '.jse', '.wsf', '.wsh', '.hta', '.bat', '.cmd', '.py', '.pyw', '.jar')
+    $sw.Restart()
+    foreach ($t in $taskItems) {
+        try {
+            $tpOut = New-Object System.Collections.Generic.List[object]
+            $seenTp = @{}
+            foreach ($tp in @($t.targets)) {
+                $tpPath = [string]$tp
+                if (-not $tpPath) { continue }
+                $tpKey = $tpPath.ToLowerInvariant()
+                if ($seenTp.ContainsKey($tpKey)) { continue }
+                $seenTp[$tpKey] = $true
+                $sig = $null
+                if ($script:SignatureCache.ContainsKey($tpPath)) { $sig = $script:SignatureCache[$tpPath] }
+                if ($null -eq $sig) { $sig = [pscustomobject]@{ status = 'PathUnavailable'; signer = ''; signerOrg = ''; thumbprint = ''; embedded = $false; verifyHr = ''; source = 'none'; timestampSigner = '' } }
+                $prof = Get-PathProfile $tpPath $sig
+                $meta = $prof.meta
+                $desc = ''; $company = ''; $product = ''; $exists = $false
+                if ($meta) {
+                    if ($meta.description) { $desc = [string]$meta.description }
+                    if ($meta.company) { $company = [string]$meta.company }
+                    if ($meta.product) { $product = [string]$meta.product }
+                    $exists = [bool]$meta.exists
+                }
+                $ext = ''
+                try { $ext = [IO.Path]::GetExtension($tpPath).ToLowerInvariant() } catch { }
+                $tpOut.Add([pscustomobject]@{
+                    path = $tpPath; exists = $exists; signatureStatus = [string]$prof.signature.status
+                    signerOrg = [string]$prof.signature.signerOrg; company = $company; product = $product
+                    description = $desc; isValidSignature = [bool]$prof.isValidSignature; isMicrosoft = [bool]$prof.isMicrosoft
+                    isKnownVendor = [bool]$prof.isKnownVendor; isHardware = [bool]$prof.isHardware; isSecurity = [bool]$prof.isSecurity
+                    isScript = ($scriptScriptExt -contains $ext)
+                }) | Out-Null
+            }
+            $t.targetProfiles = $tpOut.ToArray()
+            $vendor = ''
+            foreach ($p in $tpOut) { if ($p.company) { $vendor = $p.company; break } }
+            if (-not $vendor) { foreach ($p in $tpOut) { if ($p.signerOrg) { $vendor = $p.signerOrg; break } } }
+            if (-not $vendor -and $t.author) { $vendor = [string]$t.author }
+            if (-not $vendor) { $vendor = '未知厂商' }
+            $productText = ''
+            foreach ($p in $tpOut) { if ($p.product) { $productText = $p.product; break } }
+            if (-not $productText) { $productText = [string]$t.name }
+            $t.vendor = $vendor
+            $t.product = $productText
+            $t.familyName = ($vendor + ' / ' + $productText)
+            $t.familyKey = ($vendor + '|' + $productText).ToLowerInvariant()
+            $descClean = ([string]$t.description).Trim()
+            if (-not $descClean) { $descClean = $productText }
+            $t.purpose = Truncate-Text $descClean 200
+
+            $aProcs = New-Object System.Collections.Generic.List[object]
+            $aSvc = New-Object System.Collections.Generic.List[object]
+            $seenPids = @{}
+            foreach ($p in $tpOut) {
+                $lk = ([string]$p.path).ToLowerInvariant()
+                if ($procPathIndex.ContainsKey($lk)) {
+                    foreach ($pr in $procPathIndex[$lk]) {
+                        if (-not $seenPids.ContainsKey([string]$pr.pid)) { $seenPids[[string]$pr.pid] = $true; $aProcs.Add([pscustomobject]@{ pid = $pr.pid; name = $pr.name }) | Out-Null }
+                    }
+                }
+                if ($svcPathIndex.ContainsKey($lk)) {
+                    foreach ($sv in $svcPathIndex[$lk]) {
+                        if (-not (@($aSvc | Where-Object { $_.name -eq $sv.name }).Count -gt 0)) { $aSvc.Add($sv) | Out-Null }
+                    }
+                }
+            }
+            foreach ($p in $tpOut) {
+                $bn = ''
+                try { $bn = [IO.Path]::GetFileName([string]$p.path) } catch { }
+                if (-not $bn) { continue }
+                if ($procNameIndex.ContainsKey($bn.ToLowerInvariant())) {
+                    foreach ($pr in $procNameIndex[$bn.ToLowerInvariant()]) {
+                        if ($pr.path -and ([string]$pr.path -ine ([string]$p.path))) { continue }
+                        if (-not $seenPids.ContainsKey([string]$pr.pid)) { $seenPids[[string]$pr.pid] = $true; $aProcs.Add([pscustomobject]@{ pid = $pr.pid; name = $pr.name }) | Out-Null }
+                    }
+                }
+            }
+            $t.activeProcesses = $aProcs.ToArray()
+            $t.activeServices = $aSvc.ToArray()
+            $activeBits = New-Object System.Collections.Generic.List[string]
+            if ([int]$t.stateNum -eq 4) { $activeBits.Add('任务当前状态 Running（该任务此刻正在运行）') }
+            if ($aProcs.Count -gt 0) {
+                $ptext = (@($aProcs | Select-Object -First 8 | ForEach-Object { '{0}(PID {1})' -f $_.name, $_.pid })) -join '、'
+                if ($aProcs.Count -gt 8) { $ptext += ' 等' }
+                $activeBits.Add(('该任务目标对应的活跃进程：{0}' -f $ptext))
+            }
+            if ($aSvc.Count -gt 0) {
+                $stext = (@($aSvc | Select-Object -First 8 | ForEach-Object { '{0}({1})' -f $_.name, $_.state })) -join '、'
+                if ($aSvc.Count -gt 8) { $stext += ' 等' }
+                $activeBits.Add(('该任务目标对应的服务：{0}' -f $stext))
+            }
+            if ($activeBits.Count -eq 0) { $t.activeSummary = '未发现由该任务直接对应的活跃进程/服务（任务可能处于待命，或拉起链有中转）' }
+            else { $t.activeSummary = ($activeBits -join '；') }
+
+            $cls = Get-TaskClassification $t
+            $t.grade = [string]$cls.grade
+            $t.gradeLabel = Get-TaskGradeLabel $t.grade
+            $t.gradeReasons = @($cls.reasons)
+            $t.closeGuide = Get-TaskCloseGuide $t
+            if ($taskGradeCounts.Contains($t.grade)) { $taskGradeCounts[$t.grade] = [int]$taskGradeCounts[$t.grade] + 1 }
+        }
+        catch { Add-BlindSpot ('计划任务分级失败（' + [string]$t.path + '）：' + $_.Exception.Message) }
+    }
+    $script:Timings['taskGradeMs'] = $sw.ElapsedMilliseconds
     # ---------- 服务分级 S1-S5 ----------
     $clsMark = $sw.ElapsedMilliseconds
     foreach ($s in $svcData) {
@@ -2105,7 +2710,21 @@ try {
     if ($sigResult.CatalogDeferred -gt 0) {
         Add-BlindSpot ('有 {0} 个 Windows 目录内、公司元数据为 Microsoft 的 PE 未做目录签名回退校验（快速路径标记为 CatalogUnverified，不替代嵌入签名 Valid）。' -f $sigResult.CatalogDeferred)
     }
+    $taskGradeSummary = New-Object System.Collections.Generic.List[object]
+    foreach ($g in @('T1', 'T2', 'T3', 'T4', 'T5')) {
+        $items = @($taskItems | Where-Object { $_.grade -eq $g })
+        $taskGradeSummary.Add([pscustomobject]@{
+            grade = $g; label = (Get-TaskGradeLabel $g); count = $items.Count
+            enabled = @($items | Where-Object { $_.enabled }).Count; disabled = @($items | Where-Object { -not $_.enabled }).Count
+        }) | Out-Null
+    }
+    $taskMsCount = @($taskItems | Where-Object { $_.isMicrosoftWindowsPath }).Count
+    $enabledTaskCount = @($taskItems | Where-Object { $_.enabled }).Count
+    $disabledTaskCount = @($taskItems | Where-Object { -not $_.enabled }).Count
     $stats = [pscustomobject]@{
+        totalTasks = $taskItems.Count; enabledTasks = $enabledTaskCount; disabledTasks = $disabledTaskCount
+        microsoftWindowsTasks = $taskMsCount; nonMicrosoftTasks = ($taskItems.Count - $taskMsCount)
+        taskGradeCounts = [pscustomobject]$taskGradeCounts
         totalProcesses = $processList.Count; totalServices = $svcData.Count; driverServices = $driverCount
         nonDriverServices = ($svcData.Count - $driverCount); uniqueSignaturePaths = $sigResult.UniquePaths; existingSignaturePaths = $sigResult.ExistingPaths
         signatureReferences = $sigResult.RefCount; signatureCacheHits = $sigResult.CacheHits; embeddedVerified = $sigResult.EmbeddedChecked; fallbackVerified = $sigResult.FallbackChecked
@@ -2119,13 +2738,21 @@ try {
         $rawPath = [IO.Path]::GetFullPath($RawOut)
         $rawDir = [IO.Path]::GetDirectoryName($rawPath)
         if ($rawDir -and -not (Test-Path -LiteralPath $rawDir -PathType Container)) { New-Item -ItemType Directory -Path $rawDir -Force | Out-Null }
+        $rawTasks = New-Object System.Collections.Generic.List[object]
+        foreach ($rawIt in $taskItems) { $rawTasks.Add((ConvertTo-TaskOut $rawIt $true)) | Out-Null }
+        $rawProc = New-Object System.Collections.Generic.List[object]
+        foreach ($rawIt in $processList) { $rawProc.Add((ConvertTo-ProcessFull $rawIt)) | Out-Null }
+        $rawSvc = New-Object System.Collections.Generic.List[object]
+        foreach ($rawIt in $svcData) { $rawSvc.Add((ConvertTo-ServiceFull $rawIt)) | Out-Null }
         $rawReport = [pscustomobject]@{
             schema = 'ops-win-provenance-raw/v1'; toolVersion = $script:ToolVersion; generatedAtUtc = $generatedUtc; generatedAtLocal = $generatedLocal
             readOnly = $true; admin = $isAdmin; host = $env:COMPUTERNAME; os = $osName; osVersion = $osVersion
-            stats = $stats; timingsMs = [pscustomobject]$timingsOut; blindSpots = @($script:BlindSpots)
-            processes = @($processList | ForEach-Object { ConvertTo-ProcessFull $_ })
-            services = @($svcData | ForEach-Object { ConvertTo-ServiceFull $_ })
-            scheduledTasks = @($scheduledTasks); runEntries = @($runTriggers); startupEntries = @($startupEntries); networkRows = @($netRows)
+            stats = $stats; timingsMs = [pscustomobject]$timingsOut; blindSpots = $script:BlindSpots.ToArray()
+            processes = $rawProc.ToArray()
+            services = $rawSvc.ToArray()
+            tasks = $rawTasks.ToArray()
+            taskGradeSummary = $taskGradeSummary.ToArray()
+            scheduledTasks = $scheduledTasks.ToArray(); runEntries = $runTriggers.ToArray(); startupEntries = $startupEntries.ToArray(); networkRows = @($netRows)
         }
         $rawJson = ConvertTo-Json -InputObject $rawReport -Depth 14
         [IO.File]::WriteAllText($rawPath, $rawJson, $script:Utf8NoBom)
@@ -2134,16 +2761,16 @@ try {
 
     # ---------- Markdown ----------
     $sb = New-Object System.Text.StringBuilder
-    [void]$sb.AppendLine('# Windows 进程溯源 / 服务溯源报告（只读）')
+    [void]$sb.AppendLine('# Windows 进程溯源 / 服务溯源 / 计划任务追源报告（只读）')
     [void]$sb.AppendLine('')
     [void]$sb.AppendLine(('- 生成时间（本地）：{0} ｜ UTC：{1}' -f $generatedLocal, $generatedUtc))
     [void]$sb.AppendLine(('- 主机：{0} ｜ {1} {2} ｜ 权限：{3}' -f $env:COMPUTERNAME, $osName, $osVersion, $(if ($isAdmin) { '管理员（可补充受保护进程细节）' } else { '普通权限（部分受保护进程存在盲区）' })))
-    [void]$sb.AppendLine(('- 采样耗时：{0} 秒（采集+关联+分级，不含报告格式化/写文件） ｜ 进程 {1} 个 ｜ 服务 {2} 个（其中驱动/内核类 {3} 个）' -f $sampleSeconds, $processList.Count, $svcData.Count, $driverCount))
-    [void]$sb.AppendLine('- 只读护栏：本工具默认只读；不结束进程、不修改服务启动类型、不删除注册表或计划任务。`-Output` / `-RawOut` 仅写诊断报告文件。')
-    [void]$sb.AppendLine('- 分级说明：L1-L5（进程）与 S1-S5（服务）是“溯源级别”，不是变更风险定级。清理、禁用服务/自启或结束进程属于后续变更，需走 ops-change-safety 的确认与回滚流程。')
-    [void]$sb.AppendLine(('- 采集统计：唯一路径 {0}（已存在 {1}，验签引用 {2}，缓存命中节省 {3} 次重复验签；内嵌验签/回退验签/目录快路径 {4}/{5}/{6}）；启用非 Microsoft 计划任务 {7} 个；Run/RunOnce {8} 条；启动文件夹 {9} 项；端口记录 {10} 条。' -f $sigResult.UniquePaths, $sigResult.ExistingPaths, $sigResult.RefCount, $sigResult.CacheHits, $sigResult.EmbeddedChecked, $sigResult.FallbackChecked, $sigResult.CatalogDeferred, $scheduledTasks.Count, $runTriggers.Count, $startupEntries.Count, $netRows.Count))
+    [void]$sb.AppendLine(('- 采样耗时：{0} 秒（采集+关联+分级，不含报告格式化/写文件） ｜ 进程 {1} 个 ｜ 服务 {2} 个（其中驱动/内核类 {3} 个） ｜ 计划任务 {4} 个（启用 {5} / 禁用 {6}）' -f $sampleSeconds, $processList.Count, $svcData.Count, $driverCount, $taskItems.Count, $enabledTaskCount, $disabledTaskCount))
+    [void]$sb.AppendLine('- 只读护栏：本工具默认只读；不结束进程、不修改服务启动类型、不删除注册表或计划任务、不禁用/修改任何计划任务。`-Output` / `-RawOut` 仅写诊断报告文件。')
+    [void]$sb.AppendLine('- 分级说明：L1-L5（进程）、S1-S5（服务）与 T1-T5（计划任务）是“溯源级别”，不是变更风险定级。清理、禁用任务/服务/自启或结束进程属于后续变更，需走 ops-change-safety 的确认与回滚流程。')
+    [void]$sb.AppendLine(('- 采集统计：唯一路径 {0}（已存在 {1}，验签引用 {2}，缓存命中节省 {3} 次重复验签；内嵌验签/回退验签/目录快路径 {4}/{5}/{6}）；计划任务 {7} 个（\Microsoft\Windows 原生 {8} 个 / 第三方及其它 {9} 个；T1-T5 = {10}/{11}/{12}/{13}/{14}）；启用非 Microsoft 计划任务 {15} 个；Run/RunOnce {16} 条；启动文件夹 {17} 项；端口记录 {18} 条。' -f $sigResult.UniquePaths, $sigResult.ExistingPaths, $sigResult.RefCount, $sigResult.CacheHits, $sigResult.EmbeddedChecked, $sigResult.FallbackChecked, $sigResult.CatalogDeferred, $taskItems.Count, $taskMsCount, ($taskItems.Count - $taskMsCount), $taskGradeCounts['T1'], $taskGradeCounts['T2'], $taskGradeCounts['T3'], $taskGradeCounts['T4'], $taskGradeCounts['T5'], $scheduledTasks.Count, $runTriggers.Count, $startupEntries.Count, $netRows.Count))
 
-    if ($Mode -ne 'Service') {
+    if ($Mode -in @('All', 'Process')) {
         [void]$sb.AppendLine('')
         [void]$sb.AppendLine('## 进程溯源（L1–L5）')
         [void]$sb.AppendLine('')
@@ -2189,7 +2816,7 @@ try {
         }
     }
 
-    if ($Mode -ne 'Process') {
+    if ($Mode -in @('All', 'Service')) {
         [void]$sb.AppendLine('')
         [void]$sb.AppendLine('## 服务溯源（S1–S5）')
         [void]$sb.AppendLine('')
@@ -2234,6 +2861,74 @@ try {
         }
     }
 
+    if ($Mode -in @('All', 'Task')) {
+        [void]$sb.AppendLine('')
+        [void]$sb.AppendLine('## 计划任务追源（T1–T5）')
+        [void]$sb.AppendLine('')
+        [void]$sb.AppendLine('| 级别 | 含义 | 任务数 | 启用 | 禁用 |')
+        [void]$sb.AppendLine('|---|---|---:|---:|---:|')
+        foreach ($gs in $taskGradeSummary) { [void]$sb.AppendLine(('| {0} | {1} | {2} | {3} | {4} |' -f $gs.grade, $gs.label, $gs.count, $gs.enabled, $gs.disabled)) }
+        foreach ($grade in @('T1', 'T2', 'T3', 'T4', 'T5')) {
+            $gs = @($taskGradeSummary | Where-Object { $_.grade -eq $grade })[0]
+            $items = @($taskItems | Where-Object { $_.grade -eq $grade })
+            [void]$sb.AppendLine('')
+            [void]$sb.AppendLine(('### {0} {1}（{2} 个任务）' -f $grade, (Get-TaskGradeLabel $grade), $gs.count))
+            if ($items.Count -eq 0) { [void]$sb.AppendLine('（无）'); continue }
+            if ($grade -eq 'T1') {
+                $folderMap = @{}
+                $folderOrder = New-Object System.Collections.Generic.List[string]
+                foreach ($it in $items) {
+                    $p = [string]$it.path
+                    $si = $p.LastIndexOf('\')
+                    $fld = if ($si -gt 0) { $p.Substring(0, $si) } else { '\' }
+                    if (-not $folderMap.ContainsKey($fld)) { $folderMap[$fld] = New-Object System.Collections.Generic.List[object]; $folderOrder.Add($fld) }
+                    $folderMap[$fld].Add($it)
+                }
+                foreach ($fld in @($folderOrder | Sort-Object)) {
+                    $subList = $folderMap[$fld]
+                    $sub = @($subList.ToArray())
+                    $en = @($sub | Where-Object { $_.enabled }).Count
+                    [void]$sb.AppendLine(('- `{0}`：{1} 个任务（启用 {2} / 禁用 {3}）' -f $fld, $sub.Count, $en, ($sub.Count - $en)))
+                }
+            }
+            elseif ($grade -in @('T2', 'T3')) {
+                $groups23 = @($items | Group-Object -Property familyKey | Sort-Object -Property @{ Expression = { $_.Count }; Descending = $true })
+                foreach ($g in $groups23) {
+                    $grp = @($g.Group)
+                    $sampleItems = @($grp | Select-Object -First 3 | ForEach-Object { [string]$_.name })
+                    $en = @($grp | Where-Object { $_.enabled }).Count
+                    [void]$sb.AppendLine(('- **{0}**（厂商：{1}）：{2} 个任务（启用 {3} / 禁用 {4}）；示例：{5}' -f [string]$grp[0].familyName, [string]$grp[0].vendor, $g.Count, $en, ($g.Count - $en), ($sampleItems -join '、')))
+                }
+            }
+            elseif ($grade -eq 'T4') {
+                $groups4 = @($items | Group-Object -Property familyKey | Sort-Object -Property @{ Expression = { $_.Count }; Descending = $true })
+                $shown = 0
+                foreach ($g in $groups4) {
+                    $grp = @($g.Group)
+                    [void]$sb.AppendLine(('#### 家族组：{0}（{1} 个任务）' -f [string]$grp[0].familyName, $g.Count))
+                    foreach ($it in $grp) {
+                        if ($shown -ge 80) { break }
+                        foreach ($line in (Get-TaskDetailLines $it)) { [void]$sb.AppendLine($line) }
+                        [void]$sb.AppendLine('')
+                        $shown++
+                    }
+                    if ($shown -ge 80) { break }
+                }
+                if ($items.Count -gt $shown) { [void]$sb.AppendLine(('- 其余 {0} 个 T4 任务见 JSON 输出。' -f ($items.Count - $shown))) }
+            }
+            else {
+                $shown = 0
+                foreach ($it in @($items | Sort-Object -Property path)) {
+                    if ($shown -ge 30) { break }
+                    foreach ($line in (Get-TaskDetailLines $it -FullEvidence)) { [void]$sb.AppendLine($line) }
+                    [void]$sb.AppendLine('')
+                    $shown++
+                }
+                if ($items.Count -gt $shown) { [void]$sb.AppendLine(('- 其余 {0} 个 T5 任务见 JSON 输出（完整 XML 在原始 JSON）。' -f ($items.Count - $shown))) }
+            }
+        }
+    }
+
     [void]$sb.AppendLine('')
     [void]$sb.AppendLine('## 盲区与限制')
     if ($script:BlindSpots.Count -eq 0) { [void]$sb.AppendLine('- 无已知采集盲区（管理员权限下可进一步减少受保护进程盲区）。') }
@@ -2244,19 +2939,32 @@ try {
     [void]$sb.AppendLine('> 再次提醒：本工具的输出是“溯源与认知”，不是清理指令。L1/L2、S1-S3 已折叠；L5/S5 仅表示需要人工核验，不等于恶意软件结论。')
 
     $processSection = $null
-    if ($Mode -ne 'Service') {
+    if ($Mode -in @('All', 'Process')) {
         $processSection = [pscustomobject]@{ total = $processList.Count; gradeSummary = $processGradeSummary.ToArray(); groups = $processGroupsOut.ToArray() }
     }
     $serviceSection = $null
-    if ($Mode -ne 'Process') {
+    if ($Mode -in @('All', 'Service')) {
         $serviceSection = [pscustomobject]@{ total = $svcData.Count; gradeSummary = $serviceGradeSummary.ToArray(); groups = $serviceGroupsOut.ToArray() }
+    }
+    $taskSection = $null
+    if ($Mode -in @('All', 'Task')) {
+        $taskOutList = @()
+        foreach ($it in $taskItems) {
+            $incXml = ($it.grade -in @('T4', 'T5'))
+            $taskOutList += (ConvertTo-TaskOut $it $incXml)
+        }
+        $taskSection = [pscustomobject]@{
+            total = $taskItems.Count; enabled = $enabledTaskCount; disabled = $disabledTaskCount
+            microsoftWindowsTasks = $taskMsCount; nonMicrosoftTasks = ($taskItems.Count - $taskMsCount)
+            gradeSummary = $taskGradeSummary.ToArray(); tasks = $taskOutList
+        }
     }
     $report = [pscustomobject]@{
         schema = 'ops-win-provenance/v1'; toolVersion = $script:ToolVersion; mode = $Mode; readOnly = $true
         generatedAtLocal = $generatedLocal; generatedAtUtc = $generatedUtc; host = $env:COMPUTERNAME; os = $osName; osVersion = $osVersion
         admin = $isAdmin; sampleSeconds = $sampleSeconds; stats = $stats; timingsMs = [pscustomobject]$timingsOut
-        blindSpots = @($script:BlindSpots); process = $processSection; service = $serviceSection
-        provenanceScaleNote = 'L1-L5 / S1-S5 是溯源级别，不是变更风险定级；清理/禁用需走 ops-change-safety。'
+        blindSpots = @($script:BlindSpots); process = $processSection; service = $serviceSection; task = $taskSection
+        provenanceScaleNote = 'L1-L5 / S1-S5 / T1-T5 是溯源级别，不是变更风险定级；清理/禁用任务、服务或自启需走 ops-change-safety。'
     }
 
     if ($Format -eq 'Json') { $text = ConvertTo-Json -InputObject $report -Depth 14 }

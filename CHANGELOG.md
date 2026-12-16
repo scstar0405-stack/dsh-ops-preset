@@ -1,5 +1,17 @@
 # 变更记录
 
+## 0.1.1-alpha.21 — 2026-12-17
+
+**新增 Windows 专属只读「任务计划程序追源」Skill（T1–T5），并把 `win-provenance.ps1` 扩展到 `-Mode Task`：全量枚举（含 `\Microsoft\` 与禁用任务）、XML 触发器/动作还原、ComHandler 注册表解析、套壳剥离、目标去重验签与当前活跃进程/服务关联；只解释，不禁用、不删除、不修改任何计划任务。**
+
+- 新增 `OPSskill/win/ops-win-task-provenance/SKILL.md`（展示名 `任务计划程序追源.skill` / `TaskProvenance.skill`，slug `ops-win-task-provenance`）—— L0 只读；按 T1–T5 分级：T1 Windows 核心系统任务折叠、T2 硬件驱动与安全底座维护任务（标明厂商）、T3 常用软件常规低频更新任务、T4 第三方高频唤醒 / 隐蔽后台拉起器（逐项给出归属软件、人话版触发条件、静默参数、当前是否已拉起进程/服务、人话版关闭指引）、T5 疑似僵尸残留 / 失效目标 / 高疑点未知任务（逐项完整 XML / 路径 / 签名证据链）；明确不禁用（Disable）、不删除（Unregister）、不修改任务，处置交 `ops-change-safety`。
+- `tools/win-provenance.ps1` —— 新增 `-Mode Task`（`All | Process | Service | Task`）：全量遍历任务路径并提取 TaskPath / TaskName / State / Author / Description / Principal（运行账户、RunLevel）/ LastRunTime / LastTaskResult（十六进制翻译）/ NextRunTime；解析 BootTrigger、LogonTrigger（Delay）、SessionStateChangeTrigger（锁屏/解锁/远程连接）、IdleTrigger、TimeTrigger / CalendarTrigger（Repetition.Interval）、EventTrigger（日志与 EventID）；解析 ExecAction（Path / Arguments / WorkingDirectory）与 ComHandlerAction（ClassId → 注册表 InprocServer32 / LocalServer32）；剥离 cmd / powershell / rundll32 等套壳；对所有真实目标唯一路径去重验签、标记存在性（FileMissing 僵尸任务），并关联当前运行 PID / 服务与任务 State=Running；按 T1–T5 计数、按厂商/软件家族折叠，提取 `/silent`、`--background`、`--minimized`、`/b`、`-WindowStyle Hidden` 等静默参数。
+- `tools/win-provenance-helper.cs` —— 新增 C# 侧计划任务 XML 解析器（`TaskXml.ParseTaskXmls`：命名空间无关的 DOM 解析，输出触发器/动作/目标路径/静默参数/隐藏窗口特征，ISO 8601 时长人话化）与 ComHandler ClassId 注册表解析（InprocServer32 / LocalServer32），仅读取，不引用 System.Management.Automation。
+- `tools/win-provenance.ps1` —— 新增任务分级（T1–T5）与判定逻辑：按固定顺序（XML 解析失败/无动作 → T5；`\Microsoft\Windows\` → T1；异常特征 → T5；硬件/安全底座 → T2；第三方活跃唤醒 → T4；其余 → T3，含停用的唤醒型任务）；被停用任务归 T3 并在理由中注明触发暂不生效。
+- `cordis.patch.yml` + `README.md` —— Windows 技能总数 11 → 12、总技能数 17 → 18，Windows 菜单 15 → 16；新增 `任务计划程序追源.skill` / `TaskProvenance.skill` / `ops-win-task-provenance` 表格行、中英展示名与 slug 锚点、加载边界（触发词、`-Mode Task`、T1–T5、不禁用/不删除/不修改、处置交 `ops-change-safety`），并把「两个溯源技能」更新为「三个溯源技能」。
+- `tools/ops-verify.ps1` —— 菜单映射、平台计数、技能总数与 SKILL.md 数量同步到 18；新增 `ops-win-task-provenance` 技能规格（MinBytes 12000，21 个关键词）；采集器检查更新为四种模式、新增 T1/T5 与任务 XML/ComHandler 套壳拆解检查、C# 解析器检查。
+- 实测基线（本机普通权限，Windows PowerShell 5.1，Task 模式）：全量 185 个任务（启用 159 / 禁用 26；`\Microsoft\Windows\` 原生 152 / 第三方及其它 33），T1–T5 = 152 / 7 / 11 / 12 / 3；内部采样 13.62 秒、脚本墙钟约 16.9 秒（含进程启动与报告落盘）；All 模式回归内部约 13.6–14.0 秒、墙钟 19.4 秒。发现 3 个 ASUS 僵尸任务（目标缺失、LastTaskResult 0x80070002）与 12 个 T4 高频/事件唤醒任务（Office 更新维护 6 个、QQBrowser、Chrome/Edge/Google 更新与体验助手、银联在线安全输入程序等）。
+
 ## 0.1.1-alpha.20 — 2026-12-17
 
 **新增 Windows 专属只读「进程溯源」与「服务溯源」两个 Skill，配套去重验签、软件家族折叠与触发链反查的采集器；只解释来源与等级，不执行清理。**

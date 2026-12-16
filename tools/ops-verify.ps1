@@ -262,13 +262,13 @@ $menuNeedles = @(
   @{ Label = '人设：quick triage 双语触发词'; Test = { param($t) ($t -match 'QuickTriage\.skill') -and ($t -match 'quick triage') } },
   @{ Label = '人设：英文下加载边界不放松'; Test = { param($t) $t -match '不因换成英文就放松' } },
   @{ Label = '人设：slug+后缀混写按 slug 命中'; Test = { param($t) $t -match 'slug 加后缀的混写时，按 slug 命中' } },
-  @{ Label = '人设：OS 自动路由（Windows 出 common+win）'; Test = { param($t) ($t -match 'Windows → 菜单只出 `common \+ win`') -and ($t -match '`common \+ win`（15 份）') } },
+  @{ Label = '人设：OS 自动路由（Windows 出 common+win）'; Test = { param($t) ($t -match 'Windows → 菜单只出 `common \+ win`') -and ($t -match '`common \+ win`（16 份）') } },
   @{ Label = '人设：OS 自动路由（Linux 出 common+linux）'; Test = { param($t) ($t -match 'Linux → 只出 `common \+ linux`') -and ($t -match '`common \+ linux`（6 份）') } },
   @{ Label = '人设：OS 判定依据含 tool-bash / tool-pwsh'; Test = { param($t) ($t -match '`tool-bash` 可用而 `tool-pwsh` 被禁用') -and ($t -match '`tool-pwsh` 可用而 `tool-bash` 被禁用') } },
   @{ Label = '人设：判不出 OS 时先问一句，不许猜'; Test = { param($t) $t -match '当前是 Windows 还是 Linux' -and $t -match '不许猜' } },
   @{ Label = '人设：手动呼出 linuxskill'; Test = { param($t) ($t -match '`linuxskill` / `呼出 linuxskill`') -and ($t -match '当前为 Linux 技能视图') } },
   @{ Label = '人设：手动呼出 winskill'; Test = { param($t) ($t -match '`winskill` / `呼出 winskill`') -and ($t -match '当前为 Windows 技能视图') } },
-  @{ Label = '人设：手动呼出 allskill / 全部技能'; Test = { param($t) ($t -match '`allskill` / `全部技能`') -and ($t -match '输出全部 17 份') } },
+  @{ Label = '人设：手动呼出 allskill / 全部技能'; Test = { param($t) ($t -match '`allskill` / `全部技能`') -and ($t -match '输出全部 18 份') } },
   @{ Label = '人设：跨平台视图中同功能带平台标记'; Test = { param($t) ($t -match '`快速巡检-Windows\.skill`') -and ($t -match '`快速巡检-Linux\.skill`') } },
   @{ Label = '人设：手动视图只对当前会话有效'; Test = { param($t) $t -match '视图只对当前会话有效' } },
   @{ Label = '人设：系统盘清理技能进菜单（中英名 + 锚点）'; Test = { param($t) ($t -match '系统盘清理\.skill') -and ($t -match 'SysDiskClean\.skill') -and ($t -match 'ops-win-sysdisk-clean') } },
@@ -281,6 +281,8 @@ $menuNeedles = @(
   @{ Label = '人设：系统盘清理的加载边界（S0–S3 + 三道闸门）'; Test = { param($t) ($t -match '只在用户说「C 盘满了') -and ($t -match 'S0–S3') } },
   @{ Label = '人设：进程/服务溯源进菜单（中英名 + 锚点）'; Test = { param($t) ($t -match '进程溯源\.skill') -and ($t -match 'ProcessProvenance\.skill') -and ($t -match 'ops-win-process-provenance') -and ($t -match '服务溯源\.skill') -and ($t -match 'ServiceProvenance\.skill') -and ($t -match 'ops-win-service-provenance') } },
   @{ Label = '人设：进程/服务溯源加载边界与只读护栏'; Test = { param($t) ($t -match 'win-provenance\.ps1') -and ($t -match '进程溯源') -and ($t -match '服务溯源') -and ($t -match 'L1–L5') -and ($t -match 'S1–S5') -and ($t -match 'ops-change-safety') -and ($t -match '不主动结束') } },
+  @{ Label = '人设：任务计划程序追源进菜单（中英名 + 锚点）'; Test = { param($t) ($t -match '任务计划程序追源\.skill') -and ($t -match 'TaskProvenance\.skill') -and ($t -match 'ops-win-task-provenance') } },
+  @{ Label = '人设：任务计划程序追源加载边界与只读护栏（T1–T5，不禁用/删除/修改）'; Test = { param($t) ($t -match '-Mode Task') -and ($t -match 'T1–T5') -and ($t -match '不禁用、不删除、不修改') -and ($t -match 'ops-change-safety') } },
   @{ Label = '人设：另一平台技能不进菜单也不主动加载'; Test = { param($t) $t -match '不进菜单、也不主动加载' } }
 )
 foreach ($m in $menuNeedles) {
@@ -303,6 +305,7 @@ $menuMap = @(
   @{ Slug = 'ops-win-newpc-check';     Zh = '新机验机.skill';     En = 'NewPcCheck.skill' },
   @{ Slug = 'ops-win-process-provenance'; Zh = '进程溯源.skill';  En = 'ProcessProvenance.skill' },
   @{ Slug = 'ops-win-service-provenance'; Zh = '服务溯源.skill';  En = 'ServiceProvenance.skill' },
+  @{ Slug = 'ops-win-task-provenance'; Zh = '任务计划程序追源.skill'; En = 'TaskProvenance.skill' },
   @{ Slug = 'ops-change-safety';       Zh = '变更护栏.skill';     En = 'ChangeGuard.skill' },
   @{ Slug = 'ops-incident-report';     Zh = '事件报告.skill';     En = 'IncidentReport.skill' },
   @{ Slug = 'ops-bug-triage';          Zh = 'Bug反馈.skill';      En = 'BugReport.skill' },
@@ -315,7 +318,7 @@ foreach ($m in $menuMap) {
     '中文名、英文名、括号锚点缺任何一处都会让菜单路由有歧义'
 }
 
-# ── 5. 十七份技能的完整性（common 4 / win 11 / linux 2） ──────────────────
+# ── 5. 十八份技能的完整性（common 4 / win 12 / linux 2） ──────────────────
 $skillSpec = @(
   @{ Name = 'ops-change-safety'; Dir = 'common'; MinBytes = 9000; Needles = @(
       '先定级', '回滚模板集', '批量变更', 'pnputil', 'nft list ruleset', 'systemctl revert',
@@ -402,6 +405,10 @@ $skillSpec = @(
       '服务溯源', 'S1–S5', 'S4', 'S5', 'ServiceDll', 'Delayed-Auto',
       'DependentServices', 'ServicesDependedOn', '签名', '依赖',
       '盲区', '只读', '不启停', 'ops-change-safety', 'win-provenance.ps1') }
+  @{ Name = 'ops-win-task-provenance'; Dir = 'win'; MinBytes = 12000; Needles = @(
+      '任务计划程序追源', 'T1–T5', 'T4', 'T5', 'LogonTrigger', 'SessionStateChangeTrigger', 'IdleTrigger',
+      'EventTrigger', 'ExecAction', 'ComHandlerAction', 'LastTaskResult', '僵尸', '静默',
+      'taskschd.msc', '不禁用', '不删除', '不修改', 'ops-change-safety', 'win-provenance.ps1', '-Mode Task', 'XML') }
   @{ Name = 'ops-linux-host-triage'; Dir = 'linux'; MinBytes = 12000; Needles = @(
       'Linux 主机 14 维', 'D14', 'systemctl --failed', 'ss -lntup', 'journalctl', 'nft list ruleset',
       'df -i', 'oom-kill', '/var/crash', 'lsmod', '判定阈值与分级', '盲区与假设',
@@ -420,7 +427,7 @@ $skillSpec = @(
 )
 
 $skillsRoot = Join-Path $BundleRoot 'OPSskill'
-$platExpect = @{ common = 4; win = 11; linux = 2 }
+$platExpect = @{ common = 4; win = 12; linux = 2 }
 foreach ($plat in 'common','win','linux') {
   $platDir = Join-Path $skillsRoot $plat
   Check ("OPSskill/{0} 存在" -f $plat) (Test-Path $platDir) $platDir
@@ -431,7 +438,7 @@ foreach ($plat in 'common','win','linux') {
 }
 $strayDirs = @(Get-ChildItem $skillsRoot -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -notin 'common','win','linux' })
 Check 'OPSskill 根下没有遗留的扁平技能目录（只保留 common/win/linux）' ($strayDirs.Count -eq 0) (($strayDirs | ForEach-Object Name) -join ',')
-Check ("技能总数 = 17（当前 {0}）" -f (@($skillSpec).Count)) (@($skillSpec).Count -eq 17)
+Check ("技能总数 = 18（当前 {0}）" -f (@($skillSpec).Count)) (@($skillSpec).Count -eq 18)
 
 foreach ($s in $skillSpec) {
   $name = $s.Name
@@ -460,11 +467,12 @@ Check 'tools\win-provenance.ps1 存在' (Test-Path $provPs1) $provPs1
 Check 'tools\win-provenance-helper.cs 存在' (Test-Path $provCs) $provCs
 if (Test-Path $provPs1) {
   $provText = [IO.File]::ReadAllText($provPs1, [Text.Encoding]::UTF8)
-  Check '溯源脚本提供 All / Process / Service 三种模式' ($provText.Contains("ValidateSet('All', 'Process', 'Service')"))
+  Check '溯源脚本提供 All / Process / Service / Task 四种模式' ($provText.Contains("ValidateSet('All', 'Process', 'Service', 'Task')"))
   Check '溯源脚本按唯一路径去重并缓存验签' ($provText.Contains('function Get-SignatureCache') -and $provText.Contains('Get-AuthenticodeSignature'))
   Check '溯源脚本拆解 svchost / ServiceDll 与触发源' ($provText.Contains('svchost') -and $provText.Contains('ServiceDll') -and $provText.Contains('Schedule.Service'))
   Check '溯源脚本输出采样耗时与盲区并支持 -Quiet' ($provText.Contains('sampleSeconds') -and $provText.Contains('blindSpots') -and $provText.Contains('$Quiet'))
-  Check '溯源脚本覆盖进程 L1–L5 与服务 S1–S5 分级' ($provText.Contains('L1') -and $provText.Contains('L5') -and $provText.Contains('S1') -and $provText.Contains('S5'))
+  Check '溯源脚本覆盖进程 L1–L5 / 服务 S1–S5 / 任务 T1–T5 分级' ($provText.Contains('L1') -and $provText.Contains('L5') -and $provText.Contains('S1') -and $provText.Contains('S5') -and $provText.Contains('T1') -and $provText.Contains('T5'))
+  Check '溯源脚本含计划任务 XML 解析与 ComHandler 套壳拆解' ($provText.Contains('ParseTaskXmls') -and $provText.Contains('ComHandlerAction') -and $provText.Contains('taskGradeCounts'))
   $provMutators = '(?m)^\s*(Stop-Process|Start-Process|Stop-Service|Set-Service|Remove-Item|Remove-Service|Disable-ScheduledTask|Set-ItemProperty|New-ItemProperty)\b'
   $provHits = @([regex]::Matches($provText, $provMutators) | ForEach-Object { $_.Value.Trim() })
   Check '溯源脚本不含进程/服务/注册表/计划任务的写操作命令' ($provHits.Count -eq 0) ($provHits -join ', ')
@@ -472,6 +480,7 @@ if (Test-Path $provPs1) {
 if (Test-Path $provCs) {
   $provCsText = [IO.File]::ReadAllText($provCs, [Text.Encoding]::UTF8)
   Check 'C# 辅助含进程/网络快照与 WinVerifyTrust' ($provCsText.Contains('SnapshotProcesses') -and $provCsText.Contains('VerifyFile') -and $provCsText.Contains('WinVerifyTrust'))
+  Check 'C# 辅助含计划任务 XML 解析器与 COM 服务器解析' ($provCsText.Contains('ParseTaskXmls') -and $provCsText.Contains('InprocServer32') -and $provCsText.Contains('LocalServer32'))
   $csMutators = 'TerminateProcess|Stop-Process|Stop-Service|Set-Service|Remove-Item|Set-ItemProperty|New-ItemProperty|Disable-ScheduledTask|\.Kill\('
   $csHits = @([regex]::Matches($provCsText, $csMutators) | ForEach-Object { $_.Value.Trim() })
   Check 'C# 辅助不含结束进程/改服务/删注册表/杀计划任务调用' ($csHits.Count -eq 0) ($csHits -join ', ')
@@ -521,7 +530,7 @@ Check '旧的 skills 目录已移除（技能只保留一处，避免重复发�
 foreach ($legacy in 'ops-host-triage','ops-quick-triage') {
   Check ("旧的扁平技能目录 OPSskill/{0} 已移除" -f $legacy) (-not (Test-Path (Join-Path $opsSkillRoot $legacy)))
 }
-Check '每个平台根下都有 SKILL.md（无一漏写）' (@(Get-ChildItem $opsSkillRoot -Recurse -Filter 'SKILL.md' -File -ErrorAction SilentlyContinue).Count -eq 17)
+Check '每个平台根下都有 SKILL.md（无一漏写）' (@(Get-ChildItem $opsSkillRoot -Recurse -Filter 'SKILL.md' -File -ErrorAction SilentlyContinue).Count -eq 18)
 # ── 7. 与破甲（dsh-purge）共存的文档口径 ─────────────────────────────────
 $readmePath = Join-Path $BundleRoot 'README.md'
 Check 'README.md 存在' (Test-Path $readmePath) $readmePath

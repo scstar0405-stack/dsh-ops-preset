@@ -11,6 +11,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
+using System.Xml;
 using Microsoft.Win32;
 
 namespace OpsWinProvenance
@@ -661,6 +662,638 @@ namespace OpsWinProvenance
             });
             for (int i = 0; i < paths.Length; i++) result[paths[i]] = code[i];
             return result;
+        }
+    }
+
+    /// <summary>One trigger parsed from a Task Scheduler XML definition.</summary>
+    public sealed class TaskTriggerInfo
+    {
+        public string Kind = "";
+        public bool Enabled = true;
+        public string Delay = "";
+        public string StartBoundary = "";
+        public string EndBoundary = "";
+        public string RepetitionInterval = "";
+        public string RepetitionDuration = "";
+        public string UserId = "";
+        public string StateChange = "";
+        public string LogPath = "";
+        public string EventId = "";
+        public string Subscription = "";
+        public string Human = "";
+    }
+
+    /// <summary>One action parsed from a Task Scheduler XML definition.</summary>
+    public sealed class TaskActionInfo
+    {
+        public string Kind = "";
+        public string Path = "";
+        public string Arguments = "";
+        public string WorkingDirectory = "";
+        public string ClassId = "";
+        public string ComServer = "";
+        public string Command = "";
+        public string[] Targets = new string[0];
+        public string HostKind = "";
+        public bool HiddenHint = false;
+    }
+
+    /// <summary>Parsed Task Scheduler XML definition (read-only, no execution).</summary>
+    public sealed class TaskXmlInfo
+    {
+        public string Author = "";
+        public string Description = "";
+        public string Uri = "";
+        public string Version = "";
+        public string PrincipalUserId = "";
+        public string PrincipalGroupId = "";
+        public string PrincipalLogonType = "";
+        public string PrincipalRunLevel = "";
+        public string IdleDuration = "";
+        public string IdleWaitTimeout = "";
+        public string ExecutionTimeLimit = "";
+        public bool RunOnlyIfIdle = false;
+        public bool Hidden = false;
+        public bool AllowStartIfOnBatteries = true;
+        public bool DontStopIfGoingOnBatteries = true;
+        public TaskTriggerInfo[] Triggers = new TaskTriggerInfo[0];
+        public TaskActionInfo[] Actions = new TaskActionInfo[0];
+        public string ParseError = "";
+    }
+
+    /// <summary>
+    /// Read-only Task Scheduler XML parser: trigger humanization, action unwrapping
+    /// (cmd/powershell/mshta/rundll32), and COM handler registry resolution.
+    /// No task is registered, started, stopped, disabled, or deleted here.
+    /// </summary>
+    public static class TaskXml
+    {
+        private static readonly Regex TokenRe = new Regex("\"([^\"]*)\"|'([^']*)'|(\\S+)", RegexOptions.Compiled);
+        private static readonly Regex DurationRe = new Regex("^P(?:(\\d+)W)?(?:(\\d+)D)?(?:T(?:(\\d+)H)?(?:(\\d+)M)?(?:(\\d+)S)?)?$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        private static readonly Regex HiddenRe = new Regex("(?i)(?:-windowstyle\\b[^;]*?\\b(?:hidden|1)\\b)|(?:\\s-w\\s+h(?:idden)?\\b)|(?:(?:^|\\s)/b(?:\\s|$))|(?:-enc(?:odedcommand)?\\b)", RegexOptions.Compiled);
+        private static readonly HashSet<string> WrapperHosts = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "cmd.exe", "powershell.exe", "pwsh.exe", "rundll32.exe", "mshta.exe", "wscript.exe", "cscript.exe", "regsvr32.exe" };
+        private static readonly HashSet<string> TargetExts = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ".exe", ".dll", ".com", ".bat", ".cmd", ".ps1", ".psm1", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh", ".hta", ".msi", ".msc", ".cpl", ".scr", ".py", ".pyw", ".jar", ".lnk" };
+
+        public static TaskXmlInfo[] ParseTaskXmls(string[] xmls)
+        {
+            if (xmls == null) return new TaskXmlInfo[0];
+            var result = new TaskXmlInfo[xmls.Length];
+            Parallel.For(0, xmls.Length, new ParallelOptions { MaxDegreeOfParallelism = Math.Min(Environment.ProcessorCount, 8) }, i =>
+            {
+                try { result[i] = ParseTaskXml(xmls[i]); }
+                catch (Exception ex) { result[i] = new TaskXmlInfo(); result[i].ParseError = ex.Message; }
+            });
+            for (int i = 0; i < result.Length; i++) { if (result[i] == null) { result[i] = new TaskXmlInfo(); result[i].ParseError = "parser returned null"; } }
+            return result;
+        }
+
+        public static TaskXmlInfo ParseTaskXml(string xml)
+        {
+            var info = new TaskXmlInfo();
+            if (string.IsNullOrWhiteSpace(xml)) { info.ParseError = "empty task xml"; return info; }
+            var doc = new XmlDocument();
+            doc.XmlResolver = null;
+            doc.LoadXml(xml);
+            XmlElement root = doc.DocumentElement;
+            if (root == null) { info.ParseError = "missing task root"; return info; }
+            info.Version = root.GetAttribute("version");
+            XmlElement regInfo = ChildEl(root, "RegistrationInfo");
+            if (regInfo != null)
+            {
+                info.Author = ChildText(regInfo, "Author");
+                info.Description = ChildText(regInfo, "Description");
+                info.Uri = ChildText(regInfo, "URI");
+            }
+            XmlElement principals = ChildEl(root, "Principals");
+            XmlElement principal = principals != null ? ChildEl(principals, "Principal") : null;
+            if (principal != null)
+            {
+                info.PrincipalUserId = ChildText(principal, "UserId");
+                info.PrincipalGroupId = ChildText(principal, "GroupId");
+                info.PrincipalLogonType = ChildText(principal, "LogonType");
+                info.PrincipalRunLevel = ChildText(principal, "RunLevel");
+            }
+            XmlElement settings = ChildEl(root, "Settings");
+            if (settings != null)
+            {
+                info.Hidden = ChildBool(settings, "Hidden", false);
+                info.AllowStartIfOnBatteries = ChildBool(settings, "AllowStartIfOnBatteries", true);
+                info.DontStopIfGoingOnBatteries = ChildBool(settings, "DontStopIfGoingOnBatteries", true);
+                info.ExecutionTimeLimit = ChildText(settings, "ExecutionTimeLimit");
+                XmlElement idle = ChildEl(settings, "IdleSettings");
+                if (idle != null)
+                {
+                    info.IdleDuration = ChildText(idle, "IdleDuration");
+                    info.IdleWaitTimeout = ChildText(idle, "IdleWaitTimeout");
+                    info.RunOnlyIfIdle = ChildBool(idle, "RunOnlyIfIdle", false);
+                }
+            }
+            var triggers = new List<TaskTriggerInfo>();
+            XmlElement triggersEl = ChildEl(root, "Triggers");
+            if (triggersEl != null)
+            {
+                foreach (XmlNode n in triggersEl.ChildNodes)
+                {
+                    var el = n as XmlElement;
+                    if (el == null) continue;
+                    try { triggers.Add(ParseTrigger(el)); }
+                    catch { }
+                }
+            }
+            if (!string.IsNullOrEmpty(info.IdleDuration))
+            {
+                foreach (var tr in triggers)
+                {
+                    if (string.Equals(tr.Kind, "IdleTrigger", StringComparison.OrdinalIgnoreCase) && string.IsNullOrEmpty(tr.Delay))
+                        tr.Human += "（空闲 " + IsoDurationToText(info.IdleDuration) + " 后）";
+                }
+            }
+            info.Triggers = triggers.ToArray();
+            var actions = new List<TaskActionInfo>();
+            XmlElement actionsEl = ChildEl(root, "Actions");
+            if (actionsEl != null)
+            {
+                foreach (XmlNode n in actionsEl.ChildNodes)
+                {
+                    var el = n as XmlElement;
+                    if (el == null) continue;
+                    try { actions.Add(ParseAction(el)); }
+                    catch { }
+                }
+            }
+            info.Actions = actions.ToArray();
+            return info;
+        }
+
+        private static XmlElement ChildEl(XmlElement parent, string local)
+        {
+            if (parent == null) return null;
+            foreach (XmlNode n in parent.ChildNodes)
+            {
+                var e = n as XmlElement;
+                if (e != null && string.Equals(e.LocalName, local, StringComparison.OrdinalIgnoreCase)) return e;
+            }
+            return null;
+        }
+
+        private static string ChildText(XmlElement parent, string local)
+        {
+            XmlElement e = ChildEl(parent, local);
+            return e == null ? "" : (e.InnerText ?? "").Trim();
+        }
+
+        private static bool ChildBool(XmlElement parent, string local, bool dflt)
+        {
+            string t = ChildText(parent, local);
+            bool b;
+            if (!string.IsNullOrEmpty(t) && bool.TryParse(t, out b)) return b;
+            return dflt;
+        }
+
+        private static TaskTriggerInfo ParseTrigger(XmlElement el)
+        {
+            var t = new TaskTriggerInfo();
+            string local = el.LocalName;
+            t.Kind = local;
+            t.Enabled = ChildBool(el, "Enabled", true);
+            t.Delay = ChildText(el, "Delay");
+            t.StartBoundary = ChildText(el, "StartBoundary");
+            t.EndBoundary = ChildText(el, "EndBoundary");
+            t.UserId = ChildText(el, "UserId");
+            t.StateChange = ChildText(el, "StateChange");
+            XmlElement rep = ChildEl(el, "Repetition");
+            if (rep != null)
+            {
+                t.RepetitionInterval = ChildText(rep, "Interval");
+                t.RepetitionDuration = ChildText(rep, "Duration");
+            }
+            string scheduleKind = "";
+            if (string.Equals(local, "EventTrigger", StringComparison.OrdinalIgnoreCase))
+            {
+                t.Subscription = ChildText(el, "Subscription");
+                ExtractEventInfo(t.Subscription, out t.LogPath, out t.EventId);
+            }
+            else if (string.Equals(local, "CalendarTrigger", StringComparison.OrdinalIgnoreCase))
+            {
+                if (ChildEl(el, "ScheduleByDay") != null) scheduleKind = "每天";
+                else if (ChildEl(el, "ScheduleByWeek") != null) scheduleKind = "每周";
+                else if (ChildEl(el, "ScheduleByMonth") != null) scheduleKind = "每月";
+                else if (ChildEl(el, "ScheduleByMonthDayOfWeek") != null) scheduleKind = "每月指定周";
+            }
+            t.Human = BuildTriggerHuman(t, local, scheduleKind);
+            return t;
+        }
+
+        private static void ExtractEventInfo(string sub, out string logs, out string ids)
+        {
+            logs = ""; ids = "";
+            if (string.IsNullOrEmpty(sub)) return;
+            var logList = new List<string>();
+            var idList = new List<string>();
+            foreach (Match m in Regex.Matches(sub, "(?i)\\bPath\\s*=\\s*(?:\"([^\"]+)\"|'([^']+)')"))
+            {
+                string v = m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value;
+                if (!string.IsNullOrEmpty(v) && v != "0" && !logList.Contains(v)) logList.Add(v);
+            }
+            foreach (Match m in Regex.Matches(sub, "(?i)\\bEventID\\s*(?:=|>)\\s*['\"]?(\\d+)"))
+            {
+                string v = m.Groups[1].Value;
+                if (!idList.Contains(v)) idList.Add(v);
+            }
+            logs = string.Join(",", logList.ToArray());
+            ids = string.Join(",", idList.ToArray());
+            if (logs.Length == 0 && ids.Length == 0)
+            {
+                Match pm = Regex.Match(sub, "(?i)\\bProvider\\s+Name\\s*=\\s*\"([^\"]+)\"");
+                if (pm.Success) logs = "Provider:" + pm.Groups[1].Value;
+            }
+        }
+
+        private static string SessionStateText(string state)
+        {
+            string s = (state ?? "").Trim();
+            if (string.Equals(s, "SessionUnlock", StringComparison.OrdinalIgnoreCase)) return "每次解锁屏幕时触发";
+            if (string.Equals(s, "SessionLock", StringComparison.OrdinalIgnoreCase)) return "锁屏时触发";
+            if (string.Equals(s, "ConsoleConnect", StringComparison.OrdinalIgnoreCase)) return "控制台连接时触发";
+            if (string.Equals(s, "ConsoleDisconnect", StringComparison.OrdinalIgnoreCase)) return "控制台断开时触发";
+            if (string.Equals(s, "RemoteConnect", StringComparison.OrdinalIgnoreCase)) return "远程桌面连接时触发";
+            if (string.Equals(s, "RemoteDisconnect", StringComparison.OrdinalIgnoreCase)) return "远程桌面断开时触发";
+            if (string.Equals(s, "SessionConnect", StringComparison.OrdinalIgnoreCase)) return "会话连接时触发";
+            if (string.Equals(s, "SessionDisconnect", StringComparison.OrdinalIgnoreCase)) return "会话断开时触发";
+            if (s.Length == 0) return "会话状态变化时触发";
+            return "会话状态变化（" + s + "）时触发";
+        }
+
+        private static string BuildTriggerHuman(TaskTriggerInfo t, string local, string scheduleKind)
+        {
+            string baseText;
+            switch (local)
+            {
+                case "BootTrigger": baseText = "开机启动时"; break;
+                case "LogonTrigger": baseText = string.IsNullOrEmpty(t.UserId) ? "用户登录时" : ("用户 " + t.UserId + " 登录时"); break;
+                case "SessionStateChangeTrigger": baseText = SessionStateText(t.StateChange); break;
+                case "IdleTrigger": baseText = "电脑空闲时唤醒"; break;
+                case "TimeTrigger":
+                    baseText = "定时触发（起始 " + (string.IsNullOrEmpty(t.StartBoundary) ? "未指定" : t.StartBoundary) + "）";
+                    break;
+                case "CalendarTrigger":
+                    baseText = (scheduleKind.Length > 0 ? scheduleKind : "按日历") + "触发（起始 " + (string.IsNullOrEmpty(t.StartBoundary) ? "未指定" : t.StartBoundary) + "）";
+                    break;
+                case "EventTrigger":
+                    if (!string.IsNullOrEmpty(t.EventId)) baseText = "事件触发（日志 " + (t.LogPath.Length > 0 ? t.LogPath : "未标注") + "，EventID " + t.EventId + "）";
+                    else if (!string.IsNullOrEmpty(t.LogPath)) baseText = "事件触发（日志 " + t.LogPath + "）";
+                    else baseText = "事件触发（自定义订阅）";
+                    break;
+                case "RegistrationTrigger": baseText = "任务注册时触发"; break;
+                default: baseText = "触发器 " + local; break;
+            }
+            string human = baseText;
+            if (!string.IsNullOrEmpty(t.Delay) && !string.Equals(t.Delay, "PT0S", StringComparison.OrdinalIgnoreCase) && !string.Equals(t.Delay, "P0D", StringComparison.OrdinalIgnoreCase))
+            {
+                if (local == "LogonTrigger") human += "，延迟 " + IsoDurationToText(t.Delay) + " 后拉起";
+                else human += "，延迟 " + IsoDurationToText(t.Delay);
+            }
+            if (!string.IsNullOrEmpty(t.RepetitionInterval) && !string.Equals(t.RepetitionInterval, "PT0S", StringComparison.OrdinalIgnoreCase))
+            {
+                human += "，每 " + IsoDurationToText(t.RepetitionInterval) + " 重复";
+                string dur = t.RepetitionDuration;
+                if (string.IsNullOrEmpty(dur) || string.Equals(dur, "P0D", StringComparison.OrdinalIgnoreCase) || string.Equals(dur, "PT0S", StringComparison.OrdinalIgnoreCase)) human += "（无限期）";
+                else human += "（持续 " + IsoDurationToText(dur) + "）";
+            }
+            if (!t.Enabled) human += "（触发器已禁用）";
+            return human;
+        }
+
+        public static string IsoDurationToText(string iso)
+        {
+            if (string.IsNullOrWhiteSpace(iso)) return "";
+            string raw = iso.Trim();
+            Match m = DurationRe.Match(raw);
+            if (!m.Success) return raw;
+            long w = m.Groups[1].Success ? long.Parse(m.Groups[1].Value) : 0;
+            long d = m.Groups[2].Success ? long.Parse(m.Groups[2].Value) : 0;
+            long h = m.Groups[3].Success ? long.Parse(m.Groups[3].Value) : 0;
+            long mi = m.Groups[4].Success ? long.Parse(m.Groups[4].Value) : 0;
+            long s = m.Groups[5].Success ? long.Parse(m.Groups[5].Value) : 0;
+            d += w * 7;
+            var parts = new List<string>();
+            if (d > 0) parts.Add(d + " 天");
+            if (h > 0) parts.Add(h + " 小时");
+            if (mi > 0) parts.Add(mi + " 分钟");
+            if (s > 0) parts.Add(s + " 秒");
+            if (parts.Count == 0) return "0 秒";
+            return string.Join(" ", parts.ToArray());
+        }
+
+        private static TaskActionInfo ParseAction(XmlElement el)
+        {
+            var a = new TaskActionInfo();
+            a.Kind = el.LocalName;
+            if (string.Equals(el.LocalName, "Exec", StringComparison.OrdinalIgnoreCase))
+            {
+                a.Path = ChildText(el, "Command");
+                a.Arguments = ChildText(el, "Arguments");
+                a.WorkingDirectory = ChildText(el, "WorkingDirectory");
+                a.Command = FormatCommand(a.Path, a.Arguments);
+                bool hidden = false;
+                a.Targets = ExtractTargets(a.Path, a.Arguments, a.WorkingDirectory, out a.HostKind, out hidden);
+                a.HiddenHint = hidden || IsHiddenText(a.Arguments);
+            }
+            else if (string.Equals(el.LocalName, "ComHandler", StringComparison.OrdinalIgnoreCase))
+            {
+                a.ClassId = ChildText(el, "ClassId");
+                a.ComServer = ResolveComServer(a.ClassId);
+                a.Command = "COM " + a.ClassId + (a.ComServer.Length > 0 ? " -> " + a.ComServer : "（注册表未解析到服务器）");
+                if (a.ComServer.Length > 0)
+                {
+                    string firstToken; string rest;
+                    SplitFirstToken(a.ComServer, out firstToken, out rest);
+                    bool hidden = false;
+                    string hostKind = "";
+                    a.Targets = ExtractTargets(firstToken, rest, "", out hostKind, out hidden);
+                    a.HostKind = hostKind.Length > 0 ? hostKind : "comhandler";
+                    a.HiddenHint = hidden || IsHiddenText(rest);
+                    if (a.Targets.Length == 0 && !string.IsNullOrEmpty(firstToken)) a.Targets = new string[] { NormalizeFilePath(firstToken, "") };
+                }
+                else { a.HostKind = "comhandler"; }
+            }
+            else
+            {
+                a.Command = "";
+            }
+            return a;
+        }
+
+        private static string FormatCommand(string path, string args)
+        {
+            string p = (path ?? "").Trim();
+            if (p.Length == 0) return (args ?? "").Trim();
+            string quoted = p;
+            if (quoted.IndexOf(' ') >= 0 && !quoted.StartsWith("\"")) quoted = "\"" + quoted + "\"";
+            if (string.IsNullOrWhiteSpace(args)) return quoted;
+            return quoted + " " + args;
+        }
+
+        private static bool IsHiddenText(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return false;
+            return HiddenRe.IsMatch(text);
+        }
+
+        private static void SplitFirstToken(string command, out string first, out string rest)
+        {
+            first = ""; rest = "";
+            if (string.IsNullOrEmpty(command)) return;
+            string s = command.Trim();
+            if (s.StartsWith("\""))
+            {
+                int q = s.IndexOf('"', 1);
+                if (q > 0) { first = s.Substring(1, q - 1); rest = s.Substring(q + 1).Trim(); return; }
+            }
+            int sp = s.IndexOf(' ');
+            if (sp > 0) { first = s.Substring(0, sp); rest = s.Substring(sp + 1).Trim(); }
+            else first = s;
+        }
+
+        private static List<string> Tokenize(string text)
+        {
+            var tokens = new List<string>();
+            if (string.IsNullOrEmpty(text)) return tokens;
+            foreach (Match m in TokenRe.Matches(text))
+            {
+                if (m.Groups[1].Success) tokens.Add(m.Groups[1].Value);
+                else if (m.Groups[2].Success) tokens.Add(m.Groups[2].Value);
+                else tokens.Add(m.Groups[3].Value);
+            }
+            return tokens;
+        }
+
+        private static string ExpandVars(string token)
+        {
+            if (string.IsNullOrEmpty(token)) return "";
+            string t = token.Trim();
+            try { t = Environment.ExpandEnvironmentVariables(t); } catch { }
+            if (t.Length >= 2 && t[0] == '"' && t[t.Length - 1] == '"') t = t.Substring(1, t.Length - 2);
+            t = t.Trim();
+            if (t.StartsWith("\\\\?\\")) t = t.Substring(4);
+            t = t.Replace('/', '\\');
+            return t;
+        }
+
+        private static string CleanEntryToken(string token)
+        {
+            string t = ExpandVars(token);
+            if (t.Length == 0) return "";
+            int comma = t.IndexOf(',');
+            if (comma > 0)
+            {
+                string head = t.Substring(0, comma);
+                if (LooksLikeFilePath(head)) t = head;
+            }
+            return t;
+        }
+
+        private static string NormalizeFilePath(string token, string workingDirectory)
+        {
+            string t = CleanEntryToken(token);
+            if (t.Length == 0) return "";
+            try
+            {
+                if (workingDirectory.Length > 0 && !Path.IsPathRooted(t)) t = Path.Combine(workingDirectory, t);
+                if (Path.IsPathRooted(t)) t = Path.GetFullPath(t);
+            }
+            catch { }
+            return t;
+        }
+
+        private static bool LooksLikeFilePath(string raw)
+        {
+            if (string.IsNullOrEmpty(raw)) return false;
+            string t = raw.Trim();
+            if (t.Length == 0) return false;
+            string low = t.ToLowerInvariant();
+            if (low.StartsWith("http:") || low.StartsWith("https:") || low.StartsWith("shell:") || low.StartsWith("javascript:") || low.StartsWith("vbscript:") || low.StartsWith("ms-settings:")) return false;
+            if (t[0] == '-' || (t[0] == '/' && !(t.Length > 2 && t[2] == '\\'))) return false;
+            string ext = "";
+            try { ext = Path.GetExtension(t.Replace('/', '\\')); } catch { }
+            return ext.Length > 0 && TargetExts.Contains(ext);
+        }
+
+        private static void AddTarget(List<string> found, string path)
+        {
+            if (string.IsNullOrEmpty(path)) return;
+            foreach (string existing in found) { if (string.Equals(existing, path, StringComparison.OrdinalIgnoreCase)) return; }
+            found.Add(path);
+        }
+
+        /// <summary>Extract real launch targets from an Exec action; unwraps common script hosts.</summary>
+        public static string[] ExtractTargets(string path, string args, string workingDirectory, out string hostKind, out bool hiddenHint)
+        {
+            hostKind = "";
+            hiddenHint = IsHiddenText(args);
+            var found = new List<string>();
+            string wd = ExpandVars(workingDirectory ?? "");
+            string rawPath = ExpandVars(path ?? "");
+            if (rawPath.Length == 0) return new string[0];
+            // The Command element occasionally carries arguments in the wild.
+            string pathHead = rawPath; string pathRest = "";
+            if (!ExistsSafe(rawPath) && rawPath.IndexOf(' ') > 0)
+            {
+                string first; string rest;
+                SplitFirstToken(rawPath, out first, out rest);
+                if (first.Length > 0 && LooksLikeFilePath(first)) { pathHead = first; pathRest = rest; }
+            }
+            string baseName = "";
+            try { baseName = Path.GetFileName(pathHead).ToLowerInvariant(); } catch { }
+            if (WrapperHosts.Contains(baseName))
+            {
+                hostKind = baseName;
+                bool hh = hiddenHint;
+                string text = ((args ?? "") + " " + pathRest).Trim();
+                ScanTargets(text, wd, found, 0, ref hostKind, ref hh);
+                hiddenHint = hh;
+            }
+            else
+            {
+                AddTarget(found, NormalizeFilePath(pathHead, wd));
+                if (pathRest.Length > 0)
+                {
+                    string hk2 = "";
+                    bool hh = false;
+                    ScanTargets(pathRest, wd, found, 1, ref hk2, ref hh);
+                }
+            }
+            return found.ToArray();
+        }
+
+        private static bool ExistsSafe(string p) { try { return File.Exists(p); } catch { return false; } }
+
+        private static void ScanTargets(string text, string wd, List<string> found, int depth, ref string hostKind, ref bool hiddenHint)
+        {
+            if (depth > 2 || string.IsNullOrWhiteSpace(text)) return;
+            var tokens = Tokenize(text);
+            for (int i = 0; i < tokens.Count; i++)
+            {
+                string tok = tokens[i];
+                if (string.IsNullOrEmpty(tok)) continue;
+                string low = tok.ToLowerInvariant();
+                if (low == "-encodedcommand" || low == "-enc" || low == "-ec")
+                {
+                    if (i + 1 < tokens.Count)
+                    {
+                        try
+                        {
+                            byte[] bytes = Convert.FromBase64String(tokens[i + 1]);
+                            string decoded = Encoding.Unicode.GetString(bytes);
+                            ScanTargets(decoded, wd, found, depth + 1, ref hostKind, ref hiddenHint);
+                        }
+                        catch { }
+                        i++;
+                    }
+                    continue;
+                }
+                if (low == "-command" || low == "-c")
+                {
+                    if (i + 1 < tokens.Count)
+                    {
+                        var rest = new List<string>();
+                        for (int j = i + 1; j < tokens.Count; j++) rest.Add(tokens[j]);
+                        string restText = string.Join(" ", rest.ToArray());
+                        ScanTargets(restText, wd, found, depth + 1, ref hostKind, ref hiddenHint);
+                    }
+                    break;
+                }
+                if (low == "-file" || low == "-f")
+                {
+                    if (i + 1 < tokens.Count) AddTarget(found, NormalizeFilePath(tokens[i + 1], wd));
+                    i++;
+                    continue;
+                }
+                if (low == "-windowstyle" || low == "-w")
+                {
+                    if (i + 1 < tokens.Count && tokens[i + 1].ToLowerInvariant() == "hidden") hiddenHint = true;
+                    i++;
+                    continue;
+                }
+                if (low == "-executionpolicy" || low == "-ep" || low == "-exec")
+                {
+                    i++;
+                    continue;
+                }
+                if (low == "-noexit" || low == "-noprofile" || low == "-nop" || low == "-noninteractive" || low == "-nologo" || low == "-sta" || low == "-mta") continue;
+                if (tok.StartsWith("-")) continue;
+                if (tok.StartsWith("/") && !(tok.Length > 2 && tok[2] == '\\'))
+                {
+                    if (low == "/b") hiddenHint = true;
+                    continue;
+                }
+                string cleaned = CleanEntryToken(tok);
+                if (cleaned.Length == 0) continue;
+                bool nestedCandidate = cleaned.IndexOf(' ') >= 0;
+                if (nestedCandidate)
+                {
+                    string firstWord; string rest;
+                    SplitFirstToken(cleaned, out firstWord, out rest);
+                    string nestedBase = "";
+                    try { nestedBase = Path.GetFileName(firstWord).ToLowerInvariant(); } catch { }
+                    if (WrapperHosts.Contains(nestedBase))
+                    {
+                        hostKind = nestedBase;
+                        ScanTargets(rest, wd, found, depth + 1, ref hostKind, ref hiddenHint);
+                        continue;
+                    }
+                }
+                string baseName = "";
+                try { baseName = Path.GetFileName(cleaned).ToLowerInvariant(); } catch { }
+                if (WrapperHosts.Contains(baseName))
+                {
+                    hostKind = baseName;
+                    if (i + 1 < tokens.Count)
+                    {
+                        var rest = new List<string>();
+                        for (int j = i + 1; j < tokens.Count; j++) rest.Add(tokens[j]);
+                        string restText = string.Join(" ", rest.ToArray());
+                        if (baseName == "cmd.exe") restText = Regex.Replace(restText, "(?i)^\\s*(?:/[dqsc]{1,4}\\s+)*", "");
+                        ScanTargets(restText, wd, found, depth + 1, ref hostKind, ref hiddenHint);
+                    }
+                    break;
+                }
+                if (LooksLikeFilePath(cleaned)) AddTarget(found, NormalizeFilePath(cleaned, wd));
+            }
+        }
+
+        private static string ResolveComServer(string classId)
+        {
+            string id = (classId ?? "").Trim().Trim('{', '}');
+            if (id.Length == 0) return "";
+            RegistryView[] views = new RegistryView[] { RegistryView.Registry64, RegistryView.Registry32 };
+            foreach (RegistryView view in views)
+            {
+                try
+                {
+                    using (RegistryKey baseKey = RegistryKey.OpenBaseKey(RegistryHive.ClassesRoot, view))
+                    {
+                        using (RegistryKey ls = baseKey.OpenSubKey("CLSID\\" + id + "\\LocalServer32"))
+                        {
+                            if (ls != null)
+                            {
+                                string v = ls.GetValue("") as string;
+                                if (!string.IsNullOrWhiteSpace(v)) return v.Trim();
+                            }
+                        }
+                        using (RegistryKey ip = baseKey.OpenSubKey("CLSID\\" + id + "\\InprocServer32"))
+                        {
+                            if (ip != null)
+                            {
+                                string v = ip.GetValue("") as string;
+                                if (!string.IsNullOrWhiteSpace(v)) return v.Trim();
+                            }
+                        }
+                    }
+                }
+                catch { }
+            }
+            return "";
         }
     }
 }
