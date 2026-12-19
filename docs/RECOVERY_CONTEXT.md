@@ -3,7 +3,7 @@
 > 已按发布要求**去本机化**：盘符路径、备份文件名、校验值、会话编号与主机标识全部移除或改写为占位符（`<repo>` / `<DSH_HOME>` / `<DSH 安装目录>` / `<便携版根>` / `<profile>` / `<U 盘>`）。
 > 保留的是**通用技术口径与排障经验**：版本规则、硬红线、安全模型、技能体系、工具链、机制结论、事故机理。安装与自检以 `README.md` 为准（脚本按自身位置解析，可用 `-DshRoot` / `-DshBin` / `-Node` 覆盖）。
 
-> 生成时间：2026-12-10（原始记录）；本版为对外发布的通用化版本。
+> 生成时间：2026-12-10（原始记录）；2026-12-20 同步至 `0.2.0-alpha.1`。本版为对外发布的通用化版本。
 > 用途：新会话开工前读一遍，即可掌握项目坐标、版本规则、硬红线、已完成状态与待办。**本文只做事实与决策记录，不含过程性推测**；标「待确认」的条目请以磁盘实际状态为准。
 
 ---
@@ -12,7 +12,7 @@
 
 | 项目 | 值 |
 |---|---|
-| 运维模式仓库 | `<repo>`（本仓库，git 仓库，当前 `package.json` 版本 `0.1.1-alpha.8`） |
+| 运维模式仓库 | `<repo>`（本仓库，git 仓库，当前 `package.json` 版本 `0.2.0-alpha.1`） |
 | 包名 | `dsh-ops-preset`（旧包名 `@dsh-ops/preset` 为历史名，已更名统一，两名称语义等价） |
 | preset id | `ops` / `preset-ops` |
 | 侧边栏子项目 | `dsh-ops-preset/sidebar`（独立仓库，`0.1.0-rc1`） |
@@ -26,11 +26,11 @@
 
 ## 2. 版本号规则（唯一权威，改版本只看这一节）
 
-1. 迭代期：`0.1.1-alpha.<N>`，`<N>` 为纯数字，无方括号、无多余后缀，表示第 N 次迭代。
-2. 正式候选：`0.1.1-rc.<N>`，`rc` 后面**必须带点**（历史上 `0.1.0-rc1` 已被纠正为 `0.1.0-rc.1`）。
-3. 历史版本序列已统一改写为：`0.1.0-alpha.1` … `0.1.0-alpha.8`、`0.1.0-rc.1`、`0.1.0-rc.2`；当前处于 `0.1.1-alpha.N` 段。
-4. 校验脚本里的版本断言使用正则 `^0\.1\.\d+-(alpha|rc)\.\d+$`，不要硬编码具体版本号。
-5. 规则写死在四处：`package.json`、`tools/ops-verify.ps1` 断言、`cordis.patch.yml` 的 `persona.suffix`、`CHANGELOG.md`。改版本必须四处同步。
+1. 迭代期统一用 `<X.Y.Z>-alpha.<N>`，`<N>` 为纯数字、从 1 起、每次改动只递增 1，点号不可省；当前为 `0.2.0-alpha.1`。
+2. 确认正式版时去掉后缀，直接写 `<X.Y.Z>`；不再使用 `rc` / `beta` 通道（历史 `0.1.0-rc.1`、`0.1.0-rc.2` 等仅作旧记录保留）。
+3. 改版本必须同步 `package.json` 的 `version` 与 `CHANGELOG.md` 顶部条目，`tools/ops-verify.ps1` 会校验二者一致；不要硬编码单一版本断言，保持规则正则。
+4. `package.json` 不加 `exports`；版本升级不自动改动 `engines.dsh`，`0.2.0-alpha.1` 仍保持 `>=0.2.2-rc.5 <0.3.0`。
+5. 仓库文本类文件必须 UTF-8 无 BOM + LF，`.ps1` 必须 UTF-8 with BOM + CRLF；详见 `AGENTS.md` 与 `tools/ops-verify.ps1` 的编码分区。
 
 ---
 
@@ -51,11 +51,12 @@
 **核对校验 → 危险操作确认 → 人工最后授权**。落到配置、人设（`persona.suffix` 的 `OPS-GATE-PRIORITY`）、技能触发规则中，可审计、可自检。
 
 ### 4.2 授权分级 L0–L4
-- L0：纯只读，免授权直放（`Get-Service`/`Get-Process`/`Get-NetTCPConnection`/`Get-WinEvent`/`Get-CimInstance`/`Test-NetConnection` 一类）
-- L1：单机可逆小改，核对后可做
-- L2：影响面较大，需明确确认
-- L3：高危，双重确认
-- L4：禁止 / 必须人工操作
+- L0：纯只读，免授权直放（`Get-Service`/`Get-Process`/`Get-NetTCPConnection`/`Get-WinEvent`/`Get-CimInstance`/`Test-NetConnection` 一类；Linux 网络急救的 G0–G8 只读取证也属 L0）。
+- L1 配置：单文件配置修改等低风险可逆动作，核对后执行并给回滚。
+- L2 服务启停：服务重载/重启，需写明中断窗口、备份和复验。
+- L3 网络与防火墙：网络接口/地址/路由/DNS/防火墙/SSH 的范围受限变更，必须写明暴露面、带外路径与回滚；远程场景遵循 `ops-linux-net-rescue` 的“带外控制台 + 延时回滚定时器”，虚拟机快照为首选恢复手段。
+- L4 驱动与内核（及红线动作）：驱动/内核/存储或可能切断管理路径、清空整表等动作，默认拦截，需双人确认与红线授权；无恢复路径时停在提案。
+- 各技能可在自身场景细化级别，但 `ops-change-safety` 的三道闸门与 L4 红线优先。
 
 ### 4.3 删除影响分级 S0–S3（磁盘清理类技能共用底座）
 - S3 强锁区（`WinSxS`、`System32`、`SysWOW64`、引导/EFI/BCD、用户目录下的 `.dsh`/`.local` 等）**禁删**
@@ -95,12 +96,14 @@ OPSskill/
 - 手动：`winskill` / `linuxskill` / `allskill`（也接受「呼出 winskill」「全部技能」等说法）
 - 手动切换只切菜单视图，不改变本机实际可执行的探针能力。
 
-### 5.4 已落地技能（共 13 份）
+### 5.4 已落地技能（共 19 份）
 
 ```
 OPSskill/
   common/  ops-change-safety        变更护栏
            ops-incident-report      事件报告
+           ops-bug-triage           Bug 反馈（含 Linux 断网分流）
+           ops-tool-selfcheck       工具自检
   win/     ops-win-host-triage      主机排障
            ops-win-quick-triage     快速巡检
            ops-win-sysdisk-clean    系统盘清理
@@ -110,11 +113,15 @@ OPSskill/
            ops-win-adware-audit     流氓清道夫
            ops-win-newpc-check      新机验机
            ops-emulator-vmm-bsod    模拟器/虚拟化驱动蓝屏定因
+           ops-win-process-provenance  进程溯源
+           ops-win-service-provenance  服务溯源
+           ops-win-task-provenance     任务计划程序追源
   linux/   ops-linux-host-triage    主机排障
            ops-linux-quick-triage   快速巡检
+           ops-linux-net-rescue     Linux 网络急救
 ```
 
-菜单条数：Windows 宿主显示 **11 条**（common 2 + win 9），Linux 显示 **4 条**（common 2 + linux 2），`allskill` 显示 13 条。
+菜单条数：Windows 宿主显示 **16 条**（common 4 + win 12），Linux 显示 **7 条**（common 4 + linux 3），`allskill` 显示 19 条。`Linux网络急救.skill` / `LinuxNetRescue.skill` 的 slug 为 `ops-linux-net-rescue`。
 
 > 历史重构（`skills/` → `OPSskill/`）在 git 里表现为删除 + 新增，**不要误判为数据丢失**。
 
@@ -126,7 +133,7 @@ OPSskill/
 |---|---|
 | `verify.ps1` | 冷启动/启动验证，支持 `-Boot`；自动探测运行时，可用 `-DshRoot` / `-DshBin` / `-Node` 覆盖 |
 | `install-preset.ps1` | 把预设装进指定 profile（默认 `desktop`；会触发插件重载、刷新会话）；含旧包名迁移逻辑 |
-| `ops-verify.ps1` | 全量内容自检（断言数 **536** 项：532 + 更名守卫 4 项） |
+| `ops-verify.ps1` | 全量内容自检（当前断言数 **939** 项，含技能/菜单/测试矩阵/编码检查） |
 | `check-preset.mjs` | `npm run check` / `verify` 的校验入口 |
 | `archive-host-info.ps1` | `host_info-*.md` → Word/PDF 归档。Word COM 导出必须 **15 秒超时强杀 + 无头浏览器降级**（实测 Word COM 会挂死 40–79 秒无产物） |
 | `md2docx.py` | Markdown → docx（`python-docx`），保持代码块排版与源 `.md` 校验 |
@@ -154,9 +161,11 @@ OPSskill/
 | 普惠技能二 | 流氓清道夫 + 新机验机 | 0.1.1-alpha.6 | 526 |
 | 项目更名 | 统一为 `dsh-ops-preset` | 0.1.1-alpha.7 | 532 |
 | 更名契约对齐 | 假阴性识别 + 引用形状守卫 + 源名契约 | 0.1.1-alpha.8 | **536** |
+| 平台能力补齐 | 普惠技能、溯源技能、工具自检、首次引导与设置卡等演进 | 0.1.1-alpha.9 – alpha.21 | 536 → 775 |
+| Linux 网络急救 | G0–G8 / 8 状态 / L0–L4 / 远程防断连 + 独立测试矩阵 | 0.2.0-alpha.1 | **939** |
 
 > 断言数只增不减；每次提交前必须 `verify.ps1 -Boot` 与 `ops-verify.ps1` 双绿。
-> 2026-12-10 `0.1.1-alpha.8`：`ops-verify.ps1` **536/536 PASS**（+4 更名守卫），`verify.ps1` 全绿。
+> 2026-12-20 `0.2.0-alpha.1`：`ops-verify.ps1` **939/939 PASS**；`verify.ps1 -Boot` 结果见当轮开发日志。Ubuntu 24.04.3 Server VM 故障注入尚未执行。
 
 ---
 
@@ -194,7 +203,7 @@ OPSskill/
 2. 会话正文可从 `billion-context` 的会话库（`<会话库>\sessions\index.db`）全量导出——**这是唯一底本，应纳入自动备份**。
 3. 插件按 profile 重装：`install-preset.ps1` 写入 `dsh.profile.bundles`，再 `dump-config` 复核含 `preset-ops` / `运维模式`。
 4. 原生技能目录（`<DSH_HOME>\skills`）若不存在，需重新迁移；`OPSskill\` 下的技能不受影响（随 bundle 走）。
-5. 事后必须复核：`verify.ps1 -Boot` + `ops-verify.ps1` 双绿；菜单技能数 11/4/13。
+5. 事后必须复核：`verify.ps1 -Boot` + `ops-verify.ps1` 双绿；菜单技能数 16/7/19（Windows 宿主/Linux 宿主/allskill）。
 
 ### 10.3 `dump-config` 对 `desktop` profile 的假阴性（必读）
 宿主对 `--profile desktop` 的 `--dump-config` 会被硬编码拒绝（源码里是 `rejectElectronProfile`），实际报错文本为 `error: profile "desktop" is managed exclusively by the Electron application`。两种措辞都必须认。`tools\install-preset.ps1` 已按此识别并降级为「黄色警告 + 退出码 0」；只有「退出码 0 却没 `preset-ops`」或「不认识的错」才算失败。
@@ -208,14 +217,17 @@ $env:DSH_HOME="$env:TEMP\dsh-probe"; node <bin.js> --profile desktop-probe --dum
 
 ---
 
-## 11. 下一步待办与盲区
+## 11. 下一步待办与盲区（2026-12-20 更新）
 
-- [x] 重挂 `dsh-ops-preset` 并跑双绿自检（2026-12-10，536/536 PASS）
-- [ ] 启动后核对运维模式菜单 11 条、`winskill/linuxskill/allskill` 三口令是否正常
-- [ ] 回填外部插件的自定义补丁，复验「ops 闸门 > 破甲注入」
-- [ ] 恢复 `<DSH_HOME>\skills` 下的原生技能（至少 `ops-emulator-vmm-bsod`）
-- [ ] 侧边栏后续：门控显隐完善 + 只读单次秒查
-- [ ] 给会话库与 `.dsh\sessions` 配自动备份（这两处是唯一底本）
+- [x] 启动 `0.2.0-alpha.1` 阶段，完成 `ops-linux-net-rescue` 静态实现（SKILL + 独立 T01–T12 测试矩阵）
+- [x] 同步菜单/路由计数（19 份：common 4 / win 12 / linux 3）、README、CHANGELOG、HANDOFF、RECOVERY_CONTEXT、自检脚本
+- [x] `tools/ops-verify.ps1` 通过：**939 项检查全部通过**
+- [ ] 审阅通过后启动 Ubuntu 24.04.3 Server（`ubuntu-24.04.3-live-server-amd64.iso`）隔离虚拟机，执行 `docs/linux-net-rescue-test-matrix.md` 的 T01–T12；当前状态为“已编码、待 VM 实测”
+- [ ] 按 VM 实测结果回填证据、修正技能并记录恢复时间；未实测前不宣称动态验收通过
+- [ ] 待确认是否将本地改动形成提交；本轮未执行 `git push`
+- [ ] 历史待办（2026-12-10 快照，按需复核）：回填外部插件自定义补丁、侧边栏只读单次秒查、会话库自动备份
+
+历史下一步（2026-12-10）：重挂 `dsh-ops-preset` 并核对 `winskill/linuxskill/allskill` 三口令、恢复 `<DSH_HOME>\skills` 原生技能。
 
 盲区：
 1. 事件根因未定罪、未复现。

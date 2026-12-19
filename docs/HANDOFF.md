@@ -7,7 +7,7 @@
 
 - 仓库根：`<repo>`（独立 git 仓库）
 - 前身：作者另一个私有仓库中的初版（包名曾为 `@dsh-ops/preset`，属历史名，已改名到 `dsh-ops-preset`）
-- 版本：`0.1.1-alpha.21`（预发布编号，规则见 CHANGELOG 末尾「版本号规范」），自检基线 DSH `0.2.2-rc.5`，兼容实测 DSH `0.3.0-rc.2`
+- 版本：`0.2.0-alpha.1`（预发布编号，规则见 CHANGELOG 末尾「版本号规范」），自检基线 DSH `0.2.2-rc.5`，兼容实测 DSH `0.3.0-rc.2`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`
 - 一句话：给 DSH 加「运维模式」的**纯声明式 profile bundle**，原生 dsh 与 dsh-move 便携版通用。
 
 ---
@@ -39,6 +39,8 @@
 | 技能（win） | `OPSskill/win/ops-win-perf-triage/SKILL.md` | 14.5 KB（普惠：卡顿揪凶） |
 | 技能（linux） | `OPSskill/linux/ops-linux-host-triage/SKILL.md` | 18.0 KB |
 | 技能（linux） | `OPSskill/linux/ops-linux-quick-triage/SKILL.md` | 6.2 KB |
+| 技能（linux） | `OPSskill/linux/ops-linux-net-rescue/SKILL.md` | 41.1 KB（Linux 网络急救，G0–G8 / 8 状态 / L0–L4，0.2.0-alpha.1） |
+| 测试矩阵 | `docs/linux-net-rescue-test-matrix.md` | 14.5 KB（Ubuntu 24.04.3 Server 隔离 VM，T01–T12） |
 | 安装器 | `tools/install-preset.ps1` | 装包 + 并入 `dsh.profile.bundles` + dump-config 自检 |
 | 名字解析检查 | `tools/check-preset.mjs` | 逐个 `resolve(<name>/package.json)` |
 | 三段自检 | `tools/verify.ps1` | 名字解析 / 组合层 / 冷启动（`-Boot`） |
@@ -96,7 +98,7 @@ plugin-selftest: 49 项全部通过
 全部通过。
 ```
 
-内容自检（`tools/ops-verify.ps1`，当前断言数 **663**）：`== 全部通过：663 项检查`。
+内容自检（`tools/ops-verify.ps1`，当前断言数 **939**）：`== 全部通过：939 项检查`。
 
 安装器端到端（从零，profile 不存在；`-DshHome` 指向一次性目录以免污染真实 profile）：
 
@@ -252,6 +254,21 @@ powershell -ExecutionPolicy Bypass -File <repo>\tools\install-preset.ps1 `
 自检：`tools/ops-verify.ps1` 第 8.6 分区 23 项 + 技能本体 40+ needle；`tools/verify.ps1` 步骤 2/4 追加 `-SelfTest` 21 项。当前合计 **663** 项静态断言。
 
 一个编码坑（本轮踩到，已修）：批量改写 `cordis.patch.yml` 与 `tools/ops-verify.ps1` 时，行内反引号曾被误替换成字母 `c`（`\`common + win\`` → `ccommon + winc`），续行反引号被打掉后 `Check 'x' \`` 的测试表达式会变成独立语句、断言静默失效（脚本仍 exit 0）。修复方式：以 `HEAD` 版本为参照逐行比对还原，再用「反引号数量/续行孤立行/ParseFile 零错误」三条自检兜住；以后改这两个文件请用编辑器或 `write` 工具写整段文本，不要用命令行的字符串替换拼接反引号。
+
+## Linux 网络急救（0.2.0-alpha.1，阶段 0/1 首项）
+
+2026-12-20 启动 0.2 阶段。目标测试基线：`Ubuntu 24.04.3 Server`（`ubuntu-24.04.3-live-server-amd64.iso`），当前已完成静态设计与仓库内实现，**尚未启动 VM、未执行故障注入**。
+
+- **展示名**：`Linux网络急救.skill` / `LinuxNetRescue.skill`；slug `ops-linux-net-rescue`。
+- **技能结构**（`OPSskill/linux/ops-linux-net-rescue/SKILL.md`）：12 节；G0 基线、G1 链路与地址、G2 路由/邻居/策略、G3 DNS 与配置源、G4 有界连通性、G5 监听与连接、G6 防火墙后端、G7 SSH/service+socket、G8 时间与日志复验。
+- **预算与截断**：整轮 90 秒、顶层探针 ≤ 60 条；单命令 64 KiB / 120 行、stderr 16 KiB / 40 行、单组 256 KiB、原始 1 MiB、报告 32 KiB / 300 行（详见技能第 2 节）。
+- **统一状态（8 个）**：正常 / 异常 / 不确定 / 未检查 / 无权限 / 不适用 / 工具缺失 / 超时或部分完成。
+- **变更分级**：网络接口/地址、路由、DNS、防火墙、SSH 的 L0–L4 均在技能第 5 节逐项给出；所有 >L0 走 `ops-change-safety` 与三道闸门。
+- **远程防断连（固定口径）**：带外控制台 + 可取消的延时回滚定时器 + 首选 VM 快照；先备份、后变更、独立客户端/新 SSH 复验，失败或断连即回滚。
+- **测试矩阵**：`docs/linux-net-rescue-test-matrix.md`，T01–T12，覆盖 DNS、默认/策略路由、UFW/nft、SSH socket、非 root、工具缺失、超时截断、IPv6/MTU、管理面断连与重启持久化。执行前需快照、带外控制台、独立客户端。
+- **版本与计数**：`package.json` = `0.2.0-alpha.1`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；技能 19 份（common 4 / win 12 / linux 3），Windows 菜单 16、Linux 菜单 7、allskill 19。
+- **静态自检**：`tools/ops-verify.ps1` → `== 全部通过：939 项检查`。仓库通用自检 `tools/verify.ps1 -Boot` 结果见本轮开发日志；VM 动态验收尚未执行。
+- **开发日志**：追加到 `H:\DSH\开发日志\`（本机运行期记录，不入仓库）。
 
 ## 工具集自检（0.1.1-alpha.17）
 

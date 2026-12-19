@@ -263,12 +263,12 @@ $menuNeedles = @(
   @{ Label = '人设：英文下加载边界不放松'; Test = { param($t) $t -match '不因换成英文就放松' } },
   @{ Label = '人设：slug+后缀混写按 slug 命中'; Test = { param($t) $t -match 'slug 加后缀的混写时，按 slug 命中' } },
   @{ Label = '人设：OS 自动路由（Windows 出 common+win）'; Test = { param($t) ($t -match 'Windows → 菜单只出 `common \+ win`') -and ($t -match '`common \+ win`（16 份）') } },
-  @{ Label = '人设：OS 自动路由（Linux 出 common+linux）'; Test = { param($t) ($t -match 'Linux → 只出 `common \+ linux`') -and ($t -match '`common \+ linux`（6 份）') } },
+  @{ Label = '人设：OS 自动路由（Linux 出 common+linux）'; Test = { param($t) ($t -match 'Linux → 只出 `common \+ linux`') -and ($t -match '`common \+ linux`（7 份）') } },
   @{ Label = '人设：OS 判定依据含 tool-bash / tool-pwsh'; Test = { param($t) ($t -match '`tool-bash` 可用而 `tool-pwsh` 被禁用') -and ($t -match '`tool-pwsh` 可用而 `tool-bash` 被禁用') } },
   @{ Label = '人设：判不出 OS 时先问一句，不许猜'; Test = { param($t) $t -match '当前是 Windows 还是 Linux' -and $t -match '不许猜' } },
   @{ Label = '人设：手动呼出 linuxskill'; Test = { param($t) ($t -match '`linuxskill` / `呼出 linuxskill`') -and ($t -match '当前为 Linux 技能视图') } },
   @{ Label = '人设：手动呼出 winskill'; Test = { param($t) ($t -match '`winskill` / `呼出 winskill`') -and ($t -match '当前为 Windows 技能视图') } },
-  @{ Label = '人设：手动呼出 allskill / 全部技能'; Test = { param($t) ($t -match '`allskill` / `全部技能`') -and ($t -match '输出全部 18 份') } },
+  @{ Label = '人设：手动呼出 allskill / 全部技能'; Test = { param($t) ($t -match '`allskill` / `全部技能`') -and ($t -match '输出全部 19 份') } },
   @{ Label = '人设：跨平台视图中同功能带平台标记'; Test = { param($t) ($t -match '`快速巡检-Windows\.skill`') -and ($t -match '`快速巡检-Linux\.skill`') } },
   @{ Label = '人设：手动视图只对当前会话有效'; Test = { param($t) $t -match '视图只对当前会话有效' } },
   @{ Label = '人设：系统盘清理技能进菜单（中英名 + 锚点）'; Test = { param($t) ($t -match '系统盘清理\.skill') -and ($t -match 'SysDiskClean\.skill') -and ($t -match 'ops-win-sysdisk-clean') } },
@@ -283,6 +283,7 @@ $menuNeedles = @(
   @{ Label = '人设：进程/服务溯源加载边界与只读护栏'; Test = { param($t) ($t -match 'win-provenance\.ps1') -and ($t -match '进程溯源') -and ($t -match '服务溯源') -and ($t -match 'L1–L5') -and ($t -match 'S1–S5') -and ($t -match 'ops-change-safety') -and ($t -match '不主动结束') } },
   @{ Label = '人设：任务计划程序追源进菜单（中英名 + 锚点）'; Test = { param($t) ($t -match '任务计划程序追源\.skill') -and ($t -match 'TaskProvenance\.skill') -and ($t -match 'ops-win-task-provenance') } },
   @{ Label = '人设：任务计划程序追源加载边界与只读护栏（T1–T5，不禁用/删除/修改）'; Test = { param($t) ($t -match '-Mode Task') -and ($t -match 'T1–T5') -and ($t -match '不禁用、不删除、不修改') -and ($t -match 'ops-change-safety') } },
+  @{ Label = '人设：Linux 网络急救的加载边界与恢复口径'; Test = { param($t) ($t -match 'ops-linux-net-rescue') -and ($t -match 'Linux网络急救\.skill') -and ($t -match '带外控制台') -and ($t -match '延时回滚定时器') -and ($t -match 'VM 快照') -and ($t -match '8 个状态') } },
   @{ Label = '人设：另一平台技能不进菜单也不主动加载'; Test = { param($t) $t -match '不进菜单、也不主动加载' } }
 )
 foreach ($m in $menuNeedles) {
@@ -297,6 +298,7 @@ $menuMap = @(
   @{ Slug = 'ops-emulator-vmm-bsod';   Zh = '蓝屏定因.skill';     En = 'BsodTrace.skill' },
   @{ Slug = 'ops-linux-host-triage';   Zh = 'Linux排障.skill';   En = 'LinuxTriage.skill' },
   @{ Slug = 'ops-linux-quick-triage';  Zh = 'Linux快检.skill';   En = 'LinuxQuickTriage.skill' },
+  @{ Slug = 'ops-linux-net-rescue';    Zh = 'Linux网络急救.skill'; En = 'LinuxNetRescue.skill' },
   @{ Slug = 'ops-win-sysdisk-clean';   Zh = '系统盘清理.skill';   En = 'SysDiskClean.skill' },
   @{ Slug = 'ops-win-fulldisk-clean';  Zh = '全盘清理.skill';     En = 'FullDiskClean.skill' },
   @{ Slug = 'ops-win-net-rescue';      Zh = '网络急救.skill';     En = 'NetRescue.skill' },
@@ -318,7 +320,7 @@ foreach ($m in $menuMap) {
     '中文名、英文名、括号锚点缺任何一处都会让菜单路由有歧义'
 }
 
-# ── 5. 十八份技能的完整性（common 4 / win 12 / linux 2） ──────────────────
+# ── 5. 十九份技能的完整性（common 4 / win 12 / linux 3） ──────────────────
 $skillSpec = @(
   @{ Name = 'ops-change-safety'; Dir = 'common'; MinBytes = 9000; Needles = @(
       '先定级', '回滚模板集', '批量变更', 'pnputil', 'nft list ruleset', 'systemctl revert',
@@ -333,7 +335,8 @@ $skillSpec = @(
       '## 3. 初步定位结果', '## 4. 脱敏环境快照', '## 5. 复现步骤',
       'reports/bug_report-<TAG>-<YYYY-MM-DD>.md', 'tools/redact-diag.ps1',
       '不会改动你电脑上的任何文件', '三道闸门', 'dsh-move', 'communicationLevel',
-      '未识', '通玄', '现场被改过', '`disabled` 守卫', '选择题') }
+      '未识', '通玄', '现场被改过', '`disabled` 守卫', '选择题',
+      'ops-linux-net-rescue', 'Linux网络急救.skill', 'LinuxNetRescue.skill') }
   @{ Name = 'ops-incident-report'; Dir = 'common'; MinBytes = 5000; Needles = @(
       '严重度与结论口径', '假设表', '证据索引与复核清单', '待提权取证', '交付格式',
       '授权依据', '拦截记录', '暴露面变化',
@@ -418,6 +421,15 @@ $skillSpec = @(
       '5 组探针', 'host_info-LINUX-QUICK', 'dmesg', 'oom-kill', '/var/crash',
       'journalctl -p err', 'systemctl --failed', 'ss -tulnp', 'nft list ruleset',
       '分级', '按需加载', '不主动', 'L0', '伪只读', 'find /') }
+  @{ Name = 'ops-linux-net-rescue'; Dir = 'linux'; MinBytes = 18000; Needles = @(
+      'Linux 网络急救', 'G0–G8', 'G0', 'G8', '正常', '异常', '不确定', '未检查',
+      '无权限', '不适用', '工具缺失', '超时或部分完成', '90 秒', '60 条',
+      'L0', 'L1', 'L2', 'L3', 'L4', '三道闸门', '核对校验', '危险操作确认', '人工最后授权',
+      '带外控制台', '延时回滚定时器', '虚拟机快照', '回滚', '复验', '常见误判',
+      'Ubuntu 24.04.3 Server', 'ubuntu-24.04.3-live-server-amd64.iso', 'ssh.socket',
+      'resolvectl', 'networkctl', 'nft list ruleset', 'ufw status',
+      'net_rescue-<TAG>-<YYYY-MM-DD>.md', 'docs/linux-net-rescue-test-matrix.md',
+      'ops-change-safety', 'ops-linux-host-triage', 'ops-linux-quick-triage') }
   @{ Name = 'ops-tool-selfcheck'; Dir = 'common'; MinBytes = 4000; Needles = @(
       '工具自检', 'ops_tool_snapshot', 'settings/tool-selfcheck.json', 'L0',
       'session-start', 'menu', 'after-compaction', 'task-gap', 'manual',
@@ -427,7 +439,7 @@ $skillSpec = @(
 )
 
 $skillsRoot = Join-Path $BundleRoot 'OPSskill'
-$platExpect = @{ common = 4; win = 12; linux = 2 }
+$platExpect = @{ common = 4; win = 12; linux = 3 }
 foreach ($plat in 'common','win','linux') {
   $platDir = Join-Path $skillsRoot $plat
   Check ("OPSskill/{0} 存在" -f $plat) (Test-Path $platDir) $platDir
@@ -438,7 +450,7 @@ foreach ($plat in 'common','win','linux') {
 }
 $strayDirs = @(Get-ChildItem $skillsRoot -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -notin 'common','win','linux' })
 Check 'OPSskill 根下没有遗留的扁平技能目录（只保留 common/win/linux）' ($strayDirs.Count -eq 0) (($strayDirs | ForEach-Object Name) -join ',')
-Check ("技能总数 = 18（当前 {0}）" -f (@($skillSpec).Count)) (@($skillSpec).Count -eq 18)
+Check ("技能总数 = 19（当前 {0}）" -f (@($skillSpec).Count)) (@($skillSpec).Count -eq 19)
 
 foreach ($s in $skillSpec) {
   $name = $s.Name
@@ -460,6 +472,27 @@ foreach ($s in $skillSpec) {
     Check ("技能 {0} 含「{1}」" -f $name, $n) ($text.Contains($n))
   }
 }
+# ── 5c. Linux 网络急救测试矩阵（Ubuntu 24.04.3 Server） ──────────────────
+$netRescueDocPath = Join-Path $BundleRoot 'docs\linux-net-rescue-test-matrix.md'
+$netRescueSkillPath = Join-Path $BundleRoot 'OPSskill\linux\ops-linux-net-rescue\SKILL.md'
+Check 'docs/linux-net-rescue-test-matrix.md 存在' (Test-Path $netRescueDocPath) $netRescueDocPath
+if (Test-Path $netRescueDocPath) {
+  $netRescueDoc = [IO.File]::ReadAllText($netRescueDocPath, [Text.Encoding]::UTF8)
+  Check 'Linux 网络急救测试矩阵 ≥ 8000 B' ((Get-Item $netRescueDocPath).Length -ge 8000) ("实际 {0} B" -f (Get-Item $netRescueDocPath).Length)
+  foreach ($n in @(
+      'Ubuntu 24.04.3 Server', 'ubuntu-24.04.3-live-server-amd64.iso', 'G0–G8', 'T01–T12',
+      '8 个统一状态', 'L0–L4', 'T05', 'UFW', 'T06', 'nft', 'ssh.socket', 'T08', '无权限',
+      'T09', '工具缺失', 'T10', '超时或部分完成', 'T11', 'MTU', 'T12',
+      '带外控制台', '延时回滚定时器', '快照', '回滚', '复验', '误判'
+  )) {
+    Check ("Linux 网络急救测试矩阵含「{0}」" -f $n) ($netRescueDoc.Contains($n))
+  }
+}
+if (Test-Path $netRescueSkillPath) {
+  $netRescueSkill = [IO.File]::ReadAllText($netRescueSkillPath, [Text.Encoding]::UTF8)
+  Check 'Linux 网络急救 SKILL 引用独立测试矩阵' ($netRescueSkill.Contains('docs/linux-net-rescue-test-matrix.md'))
+}
+
 # ── 5b. 进程/服务溯源只读采集器 ────────────────────────────────────────────
 $provPs1 = Join-Path $BundleRoot 'tools\win-provenance.ps1'
 $provCs = Join-Path $BundleRoot 'tools\win-provenance-helper.cs'
@@ -530,7 +563,7 @@ Check '旧的 skills 目录已移除（技能只保留一处，避免重复发�
 foreach ($legacy in 'ops-host-triage','ops-quick-triage') {
   Check ("旧的扁平技能目录 OPSskill/{0} 已移除" -f $legacy) (-not (Test-Path (Join-Path $opsSkillRoot $legacy)))
 }
-Check '每个平台根下都有 SKILL.md（无一漏写）' (@(Get-ChildItem $opsSkillRoot -Recurse -Filter 'SKILL.md' -File -ErrorAction SilentlyContinue).Count -eq 18)
+Check '每个平台根下都有 SKILL.md（无一漏写）' (@(Get-ChildItem $opsSkillRoot -Recurse -Filter 'SKILL.md' -File -ErrorAction SilentlyContinue).Count -eq 19)
 # ── 7. 与破甲（dsh-purge）共存的文档口径 ─────────────────────────────────
 $readmePath = Join-Path $BundleRoot 'README.md'
 Check 'README.md 存在' (Test-Path $readmePath) $readmePath
@@ -964,7 +997,7 @@ $hostPathHits = @()
 $hostNeedles = @(('H:' + '\DSH'), ('E:' + '\Deepseek'), ('E:' + '\DSH-Move'))
 if ($env:USERPROFILE) { $hostNeedles += $env:USERPROFILE }
 if ($env:COMPUTERNAME) { $hostNeedles += ('\\' + $env:COMPUTERNAME + '\') }
-foreach ($p in @($patchPath, $depthJsonPath, $depthDocPath, $prefsJsPath, $firstRunJsonPath, $firstRunDocPath, $redactPath, $bugSkillPath, $uiPkgPath, $uiHostPath, $uiClientPath, $toolcheckJsonPath, $toolcheckJsPath, $toolcheckCorePath, $toolcheckDocPath, $toolcheckSkillPath)) {
+foreach ($p in @($patchPath, $depthJsonPath, $depthDocPath, $prefsJsPath, $firstRunJsonPath, $firstRunDocPath, $redactPath, $bugSkillPath, $uiPkgPath, $uiHostPath, $uiClientPath, $toolcheckJsonPath, $toolcheckJsPath, $toolcheckCorePath, $toolcheckDocPath, $toolcheckSkillPath, $netRescueDocPath, $netRescueSkillPath)) {
   if (-not (Test-Path $p)) { continue }
   $t = [IO.File]::ReadAllText($p, [Text.Encoding]::UTF8)
   foreach ($bad in $hostNeedles) {

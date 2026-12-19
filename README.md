@@ -9,7 +9,7 @@
 
 给 [DSH](https://github.com/deepseek-ai/deepseek-harness) 加一个面向现场运维的 agent 模式：**先取证后动手、只读优先、变更必带备份与回滚、结论结构化**。
 
-- **纯声明式**：一个 `cordis.patch.yml` + 五份技能文档，没有宿主代码、没有 native 依赖、不写注册表。
+- **纯声明式**：一个 `cordis.patch.yml` + 一套私有技能目录，没有宿主代码、没有 native 依赖、不写注册表。
 - **不改他人**：只 `insert` 一行 `@deepseek-ai/dsh-agent-preset`，不动 profile 里任何已有行，卸载即消失。
 - **两边通用**：同一份目录既能装进原生 dsh 的 profile，也能装进 `dsh-move` 便携版的 `.dsh` —— 因为「模式」本身就是 profile 层的一行配置。
 
@@ -54,7 +54,7 @@
 
 ## 版本号规范
 
-当前版本：**`0.1.1-alpha.21`**。规则只有两条，历史 `0.1.0-alpha.1`–`0.1.0-alpha.9` 条目与 `0.1.0-rc.1`/`rc.2` 属旧体系（CHANGELOG 里原文保留）：
+当前版本：**`0.2.0-alpha.1`**。规则只有两条，历史 `0.1.0-alpha.1`–`0.1.0-alpha.9` 条目与 `0.1.0-rc.1`/`rc.2` 属旧体系（CHANGELOG 里原文保留）：
 
 - **迭代期**：`<X.Y.Z>-alpha.<N>`，`N` 从 1 开始，每改动一次只递增 1（`0.1.1-alpha.1` → `0.1.1-alpha.2`…）。点号是分隔符，`alpha1` / `alpha-1` / `alpha.01` 不接受。
 - **转正**：在同一 `<X.Y.Z>` 上确认正式版时去掉后缀，直接写 `<X.Y.Z>`（例如 `0.1.1`）。
@@ -77,7 +77,7 @@
 
 运维模式的人设里给技能菜单定了统一渲染口径：第一列标题固定 `Skill`，内容用 `<功能简称>.skill`，用途列末尾用括号标真实 slug，点编号、说展示名、说真实 slug、说自然语言意图都落到同一份技能。
 
-技能按平台分三组：`common`（跨平台 4 份）、`win`（Windows 12 份）、`linux`（Linux 2 份），共 18 份。菜单默认**按当前 OS 自动过滤**：Windows 只出 `common + win`（16 份），Linux 只出 `common + linux`（6 份）。判定靠工具面（`tool-bash` 可用而 `tool-pwsh` 被禁用 ⇒ Linux；反之 ⇒ Windows），判不出一句就问，不许猜。跨平台审阅时用口令手动呼出：`linuxskill`（Linux 视图）、`winskill`（Windows 视图）、`allskill` / `全部技能`（18 份全出，带平台标记）；`toolcheck` / `工具自检` 直接出工具快照表。
+技能按平台分三组：`common`（跨平台 4 份）、`win`（Windows 12 份）、`linux`（Linux 3 份），共 19 份。菜单默认**按当前 OS 自动过滤**：Windows 只出 `common + win`（16 份），Linux 只出 `common + linux`（7 份）。判定靠工具面（`tool-bash` 可用而 `tool-pwsh` 被禁用 ⇒ Linux；反之 ⇒ Windows），判不出一句就问，不许猜。跨平台审阅时用口令手动呼出：`linuxskill`（Linux 视图）、`winskill`（Windows 视图）、`allskill` / `全部技能`（19 份全出，带平台标记）；`toolcheck` / `工具自检` 直接出工具快照表。
 
 中文（Windows 视图）：
 
@@ -106,10 +106,11 @@
 |---|---|---|---|
 | 1 | `Linux排障.skill` | 常规只读取证主清单，14 维（`ops-linux-host-triage`） | L0 只读免授权 |
 | 2 | `Linux快检.skill` | 5 组 L0 探针 / 30 秒体检（`ops-linux-quick-triage`） | L0 只读免授权 |
-| 3 | `变更护栏.skill` | 变更单、备份回滚、复验，含 systemd/apt/dnf/nft 模板（`ops-change-safety`） | L1–L4 按级门禁 |
-| 4 | `事件报告.skill` | 七段报告骨架 + 归档（`ops-incident-report`） | L0 只读免授权 |
-| 5 | `Bug反馈.skill` | 预设报错/工具异常：只读根因初筛 + 强制脱敏导出反馈（`ops-bug-triage`） | L0 只读 / 写盘只落报告 |
-| 6 | `工具自检.skill` | 当前会话工具注册表快照与三态核对（`ops-tool-selfcheck`） | L0 只读免授权 |
+| 3 | `Linux网络急救.skill` | 网卡/地址/路由/DNS/端口/防火墙/SSH 分层急救，G0–G8（`ops-linux-net-rescue`） | L0 只读诊断 / 写入按 L1–L4 |
+| 4 | `变更护栏.skill` | 变更单、备份回滚、复验，含 systemd/apt/dnf/nft 模板（`ops-change-safety`） | L1–L4 按级门禁 |
+| 5 | `事件报告.skill` | 七段报告骨架 + 归档（`ops-incident-report`） | L0 只读免授权 |
+| 6 | `Bug反馈.skill` | 预设报错/工具异常：只读根因初筛 + 强制脱敏导出反馈（`ops-bug-triage`） | L0 只读 / 写盘只落报告 |
+| 7 | `工具自检.skill` | 当前会话工具注册表快照与三态核对（`ops-tool-selfcheck`） | L0 只读免授权 |
 
 英文（Windows view）：
 
@@ -138,10 +139,11 @@
 |---|---|---|---|
 | 1 | `LinuxTriage.skill` | Baseline 14-dimension read-only triage（`ops-linux-host-triage`） | L0 read-only |
 | 2 | `LinuxQuickTriage.skill` | 5 L0 probes / 30-second check（`ops-linux-quick-triage`） | L0 read-only |
-| 3 | `ChangeGuard.skill` | Change plans, backups, rollback（`ops-change-safety`） | L1–L4 gated |
-| 4 | `IncidentReport.skill` | Seven-section report + archive（`ops-incident-report`） | L0 read-only |
-| 5 | `BugReport.skill` | Preset/tool failures: read-only triage + redacted bug report（`ops-bug-triage`） | L0 read-only / report is the only write |
-| 6 | `ToolCheck.skill` | Current-session tool registry snapshot and three-state check（`ops-tool-selfcheck`） | L0 read-only |
+| 3 | `LinuxNetRescue.skill` | Interface/address/route/DNS/listener/firewall/SSH rescue, G0–G8（`ops-linux-net-rescue`） | L0 read-only / L1–L4 writes |
+| 4 | `ChangeGuard.skill` | Change plans, backups, rollback（`ops-change-safety`） | L1–L4 gated |
+| 5 | `IncidentReport.skill` | Seven-section report + archive（`ops-incident-report`） | L0 read-only |
+| 6 | `BugReport.skill` | Preset/tool failures: read-only triage + redacted bug report（`ops-bug-triage`） | L0 read-only / report is the only write |
+| 7 | `ToolCheck.skill` | Current-session tool registry snapshot and three-state check（`ops-tool-selfcheck`） | L0 read-only |
 
 语言判定顺序（人设原文）：系统/指令层指定语言 → 本轮用户消息语言 → 本会话用户最近一次主动说出的自然语言 → 简体中文。`Skill` 列名与 `.skill` 后缀是格式锚点，任何语言下都不翻译；只翻译功能简称、用途与授权级别。宿主 UI 的 `locale.preference` 只作用于界面文案、不进模型上下文，因此不作为判断依据。
 
@@ -195,7 +197,7 @@
 | `OPSskill/` | **运维模式的私有技能根**：`skill-filesystem` 挂 `common`/`win`/`linux` 三个子目录（它只扫直接子目录、不递归），预设自带私有 `skills` 注册表，所以运维会话的技能菜单里不会出现宿主自带/用户级/项目级的技能 |
 | `OPSskill/common/` | 跨平台技能（4 份）：`ops-change-safety`、`ops-incident-report`、`ops-bug-triage`、`ops-tool-selfcheck` |
 | `OPSskill/win/` | Windows 技能（12 份）：`ops-win-host-triage`、`ops-win-quick-triage`、`ops-emulator-vmm-bsod`、`ops-win-sysdisk-clean`、`ops-win-fulldisk-clean`、`ops-win-net-rescue`、`ops-win-perf-triage`、`ops-win-adware-audit`、`ops-win-newpc-check`、`ops-win-process-provenance`、`ops-win-service-provenance`、`ops-win-task-provenance` |
-| `OPSskill/linux/` | Linux 技能（2 份）：`ops-linux-host-triage`、`ops-linux-quick-triage` |
+| `OPSskill/linux/` | Linux 技能（3 份）：`ops-linux-host-triage`、`ops-linux-quick-triage`、`ops-linux-net-rescue` |
 | `OPSskill/common/ops-change-safety` | 变更单模板、备份与回滚命令、四步复验、七条陷阱；回滚模板覆盖 Windows（服务/驱动/防火墙）与 Linux（systemd drop-in、apt 版本回装、dnf history、nft/iptables/firewalld 快照） |
 | `OPSskill/common/ops-incident-report` | 七段运维报告骨架 |
 | `OPSskill/common/ops-bug-triage` | **只读诊断与脱敏 Bug 反馈**（`Bug反馈.skill`）：第一步 8 项只读环境快照（版本号、安装位置、当前档位、标准版/`dsh-move` 便携版、OS、核心配置完整性、自检摘要）→ 第二步 A–J 根因分流（本机环境/误配置 vs 预设自身 Bug，前者只给指引、不出报告）→ 第三步 10 条脱敏规则 + 五段标准化报告（收件人 `xlixseek@gmail.com`、标题前缀 `[DSH-OPS Bug]`）；写盘唯一出口是 `reports/bug_report-<TAG>-<YYYY-MM-DD>.md` |
@@ -213,11 +215,13 @@
 | `OPSskill/win/ops-emulator-vmm-bsod` | **模拟器 VMM 蓝屏定因**：Event 41/1001 反复异常关机 + 机器装过 MuMu/雷电/夜神/逍遥/BlueStacks 或 VirtualBox 系驱动时的取证链路——dump 提权提取、cdb 符号配置（`cache*` 本地缓存，否则静默 `WRONG_SYMBOLS`）、`PAGE/DU64` 头直接读 BugCheckCode、VMM hook 点 bucket 对照表、单变量降维阶梯（一次只禁一个驱动 + 回滚模板） |
 | `OPSskill/linux/ops-linux-host-triage` | Linux 14 维只读取证：`systemd` 单元与失败态、进程与内存、`df`/`df -i`、`dmesg` 与 panic、`/var/crash`、`journalctl`、`ss -lntup`、网络/DNS/NTP、`nft`/`iptables`/`firewalld`、包管理与补丁、cron/timer、账号与 sudo、SELinux/AppArmor；明令 `find /` 一类无界遍历算伪只读 |
 | `OPSskill/linux/ops-linux-quick-triage` | **Linux 精简快速巡检**：5 组 L0 探针 + 「Linux 侧常见误判」，落盘 `host_info-LINUX-QUICK-<DATE>.md`；按需加载 |
+| `OPSskill/linux/ops-linux-net-rescue` | **Linux 网络急救**（`Linux网络急救.skill` / `LinuxNetRescue.skill`）：G0–G8 只读取证（基线、链路/地址、路由、DNS、连通性分层、监听、防火墙后端、SSH/socket、复验），90 秒总预算与输出截断；8 个统一状态；网络/路由/DNS/防火墙/SSH 变更按 L1–L4 分级，远程用带外控制台 + 延时回滚定时器，VM 快照首选 |
+| `docs/linux-net-rescue-test-matrix.md` | Linux 网络急救的 Ubuntu 24.04.3 Server 隔离 VM 测试矩阵（T01–T12：DNS、默认/策略路由、UFW/nft、SSH socket、权限、工具缺失、超时/截断、IPv6/MTU、管理面断连恢复） |
 | `tools/win-provenance.ps1` | **Windows 只读进程/服务/计划任务溯源采集器**（`-Mode All|Process|Service|Task`、`-Format Markdown|Json`、`-Output`、`-RawOut`、`-Quiet`）：唯一路径去重批量 Authenticode、元数据缓存、svchost/ServiceDll 拆解、进程/服务/Run 关联、家族折叠与 L1–L5/S1–S5/T1–T5 预分级；Task 模式全量枚举计划任务（含 `\Microsoft\` 与禁用任务）、XML 触发器 / 动作 / ComHandler 注册表解析、套壳剥离、目标存在性与活跃进程/服务关联；配套 `tools/win-provenance-helper.cs`（P/Invoke 采集、签名、端口、计划任务 COM 与 XML 解析器） |
 | `tools/install-preset.ps1` | 一条命令装进指定 profile（装包 → 并入 bundles → dump-config 自检） |
 | `tools/check-preset.mjs` | 校验 patch 里每个插件名都能在指定 DSH 运行时树里解析 |
 | `tools/verify.ps1` | 四段自检：插件名解析 / **插件设置行运行时自检**（含脱敏脚本 `-SelfTest` 21 项） / `--dump-config` 组合（含 `ops-prefs`） / 冷启动无 stderr |
-| `tools/ops-verify.ps1` | 内容自检：patch 结构（含三平台 `customSkillDirs`）、人设口径与平台路由、18 份技能的 frontmatter / 字数下限 / 关键小节、归档工具、更名守卫（无 `exports` / 无旧包名残留，字段数见脚本汇总行）、**沟通深度四档契约与落点**、**首次弹窗与设置持久化契约**、**诊断脱敏管线（脚本自检 / 拒绝覆盖输入 / 作者邮箱哨兵 / 占位符齐全 / 只读立场）**、**工具集核对契约（JSON ↔ core ↔ js ↔ patch ↔ skill ↔ docs 五处对账）**、**全仓编码格式（`.ps1` 带 BOM；文本类无 BOM + LF）**；含「tool-schedule 无 static Config、不得臆造 config」守卫 |
+| `tools/ops-verify.ps1` | 内容自检：patch 结构（含三平台 `customSkillDirs`）、人设口径与平台路由、19 份技能的 frontmatter / 字数下限 / 关键小节、归档工具、更名守卫（无 `exports` / 无旧包名残留，字段数见脚本汇总行）、**沟通深度四档契约与落点**、**首次弹窗与设置持久化契约**、**诊断脱敏管线（脚本自检 / 拒绝覆盖输入 / 作者邮箱哨兵 / 占位符齐全 / 只读立场）**、**工具集核对契约（JSON ↔ core ↔ js ↔ patch ↔ skill ↔ docs 五处对账）**、**全仓编码格式（`.ps1` 带 BOM；文本类无 BOM + LF）**；含「tool-schedule 无 static Config、不得臆造 config」守卫 |
 | `tools/redact-diag.ps1` | **诊断脱敏器**（`-InFile` / `-OutFile` / `-Tag WIN|LINUX` / `-Template` / `-SelfTest`）：一次过替换主机名、用户名、家目录、绝对路径、私网/公网 IP、域名、Token、账号、会话标识，作者邮箱例外保留；输入=输出直接拒绝 |
 | `lib/prefs.js` | **插件设置行实现**（patch 条目 `ops-prefs`）：五个 volatile 设置键 + 四件工具 `ops_prefs_status` / `ops_first_run_notice` / `ops_prefs_accept` / `ops_prefs_reset`，写入经 `configEditor` 落 profile patch |
 | `lib/toolcheck.js` | **工具自检行实现**（patch 条目 `ops-toolcheck`）：按 agent 作用域只读宿主工具注册表（0.3 `getAll` / 0.2.2 `definitions`、`schemas`），与 `settings/tool-selfcheck.json` 对照，注册只读工具 `ops_tool_snapshot`（`reason` 六个枚举 + `need` 点名）；刻意无 `Config`、不写任何配置 |
@@ -280,7 +284,7 @@ powershell -ExecutionPolicy Bypass -File tools\verify.ps1 -Boot
 
 默认按 `-DshRoot` → `$env:DSH_ROOT` → 运行中的 DSH 进程 → 常见安装位置 自动探测；都不命中就显式传 `-DshRoot '<运行时根>'`（已安装版例如 `<DSH 安装目录>`）或 `-Node` / `-DshBin`。
 
-内容自检（**775** 项断言：patch 结构、人设口径、三平台技能完整性、沟通深度契约、首次弹窗与设置持久化、输入框快捷胶囊、脱敏管线、卡片简介与首条状态角标、BOM 与换行、更名守卫）：
+内容自检（**939** 项断言：patch 结构、人设口径、三平台技能完整性、沟通深度契约、首次弹窗与设置持久化、输入框快捷胶囊、脱敏管线、卡片简介与首条状态角标、BOM 与换行、更名守卫）：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\ops-verify.ps1
@@ -366,7 +370,7 @@ powershell -ExecutionPolicy Bypass -File tools\archive-host-info.ps1
 
 ## 版本
 
-- 当前版本：`0.1.1-alpha.21`（包名 `dsh-ops-preset`；本版新增 Windows **任务计划程序追源** 只读 Skill（T1–T5）与 `tools/win-provenance.ps1 -Mode Task`：全量计划任务枚举、XML 触发器/动作还原、ComHandler 注册表解析、套壳剥离、目标验签与当前活跃进程/服务关联；加上 alpha.20 的 **进程溯源** / **服务溯源** 两个只读 Skill 及高速采集器；**全人群定位收口 + 预设卡片简介压到 59 字 + 新会话首条回复状态角标 `〔档位 · 安全档 · 状态〕` + 「模式说明 / 如何使用」宿主能力核查结论**；首次进入运维模式弹出内嵌四档单选的公告与免责声明；输入框底部新增沟通深度快捷胶囊（仅运维模式显示、切换持久化、下一轮即时生效）；只读诊断与脱敏 Bug 反馈技能 `ops-bug-triage` + `tools/redact-diag.ps1` 脱敏器（21 项自检）；首次加载声明弹窗 + 插件设置持久化（四档档位 / 确认标记 / 重看与重置入口）；沟通深度四档（未识 / 识途 / 驭术 / 通玄）+ 许愿式提问收敛 + settings 契约；三平台技能分层 + OS 路由菜单 + 磁盘清理主从技能 + 普惠技能四件套：网络急救 / 卡顿揪凶 / 流氓清道夫 / 新机验机）。
+- 当前版本：`0.2.0-alpha.1`（包名 `dsh-ops-preset`；本版启动 0.2 阶段，新增 Linux 只读 **网络急救** Skill `ops-linux-net-rescue`（展示名 `Linux网络急救.skill` / `LinuxNetRescue.skill`，G0–G8、8 个统一状态、90 秒总预算与截断上限、L1–L4 变更分级、带外控制台 + 延时回滚定时器、VM 快照首选）及 `docs/linux-net-rescue-test-matrix.md`；技能总数 19（common 4 / win 12 / linux 3），Linux 视图 7、Windows 视图 16、allskill 19；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`）。
 - 向下兼容基线：`dsh 0.2.2-rc.5`（每个插件名都在该版本运行时树里实测存在）。
 - 兼容实测上限：`dsh 0.3.0-rc.2`；正式 `0.3.0` 与更早的 `0.2.2-rc.*` 尚未纳入 `engines.dsh` 声明范围。
 - 上游再升级（含正式 `0.3.0`）时需要复检插件名漂移与动态工具，见 `docs/HANDOFF.md`。

@@ -1,5 +1,16 @@
 # 变更记录
 
+## 0.2.0-alpha.1 — 2026-12-20
+
+**启动 0.2 阶段：新增 Linux 专属只读「网络急救」Skill（G0–G8），补齐 Ubuntu 24.04.3 Server 的网络分层取证、L0–L4 变更分级与带外 + 定时器 + 快照恢复方案；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0` 不变。**
+
+- 新增 `OPSskill/linux/ops-linux-net-rescue/SKILL.md`（展示名 `Linux网络急救.skill` / `LinuxNetRescue.skill`，slug `ops-linux-net-rescue`）—— L0 只读诊断，12 节结构，G0–G8 九组探针（基线、链路与地址、路由、DNS、连通性分层、监听端口、防火墙后端、SSH/socket、复验），总预算 90 秒、60 条顶层探针及单命令/单组/报告截断上限；统一 8 个状态，避免把「没看到」写成「正常」。
+- 新增 `docs/linux-net-rescue-test-matrix.md` —— Ubuntu 24.04.3 Server 隔离 VM 的 T01–T12 故障注入测试矩阵，覆盖 DNS、默认路由、策略路由、UFW/nft、SSH socket、权限、工具缺失、超时截断、IPv6/MTU 与管理面断连恢复。
+- `cordis.patch.yml` + `README.md` + `OPSskill/common/ops-bug-triage/SKILL.md` —— 技能总数 18 → 19、Linux 技能 2 → 3（Linux 菜单 6 → 7，Windows 菜单仍 16，allskill 19）；补齐 `Linux网络急救.skill` / `LinuxNetRescue.skill` / `ops-linux-net-rescue` 的菜单行、中英文展示名、slug 锚点与加载边界；Bug 反馈分流表补入 Linux 断网路径。
+- `package.json` + `tools/ops-verify.ps1` —— 版本切换到 `0.2.0-alpha.1`（`engines.dsh` 不变）；自检映射/规格/目录计数同步到 19 份（common 4 / win 12 / linux 3），新增新技能与测试矩阵的内容断言。
+- `docs/HANDOFF.md` + `docs/RECOVERY_CONTEXT.md` —— 同步当前版本、技能数量、菜单视图和接手基线；历史条目保留。
+- 本轮仅完成静态盘点、设计与仓库内实现，不启动 VM、不执行故障注入，不执行 `git push`；虚拟机实测待后续确认。
+
 ## 0.1.1-alpha.21 — 2026-12-17
 
 **新增 Windows 专属只读「任务计划程序追源」Skill（T1–T5），并把 `win-provenance.ps1` 扩展到 `-Mode Task`：全量枚举（含 `\Microsoft\` 与禁用任务）、XML 触发器/动作还原、ComHandler 注册表解析、套壳剥离、目标去重验签与当前活跃进程/服务关联；只解释，不禁用、不删除、不修改任何计划任务。**
