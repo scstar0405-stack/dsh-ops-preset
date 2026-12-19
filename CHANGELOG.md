@@ -10,6 +10,9 @@
 - `package.json` + `tools/ops-verify.ps1` —— 版本切换到 `0.2.0-alpha.1`（`engines.dsh` 不变）；自检映射/规格/目录计数同步到 19 份（common 4 / win 12 / linux 3），新增新技能与测试矩阵的内容断言。
 - `docs/HANDOFF.md` + `docs/RECOVERY_CONTEXT.md` —— 同步当前版本、技能数量、菜单视图和接手基线；历史条目保留。
 - 本轮仅完成静态盘点、设计与仓库内实现，不启动 VM、不执行故障注入，不执行 `git push`；虚拟机实测待后续确认。
+- 本版追加 `OPSskill/linux/ops-linux-service-manager/SKILL.md`（展示名 `Linux服务管理.skill` / `LinuxServiceManager.skill`）—— Linux 服务/unit/journal 只读诊断，12 节结构，G0–G8（unit 状态、依赖/排序、fragment/drop-in、运行用户/环境/限制、journal、启用/触发、启动耗时、manager/时钟），90 秒总预算、顶层探针 ≤60、8 个统一状态与 25 条常见误判；docs 测试矩阵 `docs/linux-service-manager-test-matrix.md` 规划 T01–T12，暂未执行动态实测。
+- `cordis.patch.yml` + `OPSskill/common/ops-bug-triage/SKILL.md` + `README.md` —— 技能总数 19 → 20、Linux 技能 3 → 4（Linux 视图 7 → 8，Windows 视图仍 16，allskill 20）；补齐 `Linux服务管理.skill` / `LinuxServiceManager.skill` / `ops-linux-service-manager` 的菜单、展示名、slug 锚点与加载边界，Bug 反馈分流表补入 Linux 服务管理路径。
+- `tools/ops-verify.ps1` + `docs/HANDOFF.md` + `docs/RECOVERY_CONTEXT.md` —— 同步 20 份技能与 linux 4 份的菜单映射、规格、目录计数、新技能/矩阵断言和接手文档；本轮保持 `package.json` 版本 `0.2.0-alpha.1` 与 `engines.dsh` 不变，不启动 VM、不改 `ops-linux-host-triage` 与网络急救正文。
 
 ## 0.1.1-alpha.21 — 2026-12-17
 

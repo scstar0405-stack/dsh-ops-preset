@@ -96,7 +96,7 @@ OPSskill/
 - 手动：`winskill` / `linuxskill` / `allskill`（也接受「呼出 winskill」「全部技能」等说法）
 - 手动切换只切菜单视图，不改变本机实际可执行的探针能力。
 
-### 5.4 已落地技能（共 19 份）
+### 5.4 已落地技能（共 20 份）
 
 ```
 OPSskill/
@@ -119,9 +119,10 @@ OPSskill/
   linux/   ops-linux-host-triage    主机排障
            ops-linux-quick-triage   快速巡检
            ops-linux-net-rescue     Linux 网络急救
+           ops-linux-service-manager Linux 服务管理
 ```
 
-菜单条数：Windows 宿主显示 **16 条**（common 4 + win 12），Linux 显示 **7 条**（common 4 + linux 3），`allskill` 显示 19 条。`Linux网络急救.skill` / `LinuxNetRescue.skill` 的 slug 为 `ops-linux-net-rescue`。
+菜单条数：Windows 宿主显示 **16 条**（common 4 + win 12），Linux 显示 **8 条**（common 4 + linux 4），`allskill` 显示 20 条。`Linux网络急救.skill` / `LinuxNetRescue.skill` 的 slug 为 `ops-linux-net-rescue`；`Linux服务管理.skill` / `LinuxServiceManager.skill` 的 slug 为 `ops-linux-service-manager`。
 
 > 历史重构（`skills/` → `OPSskill/`）在 git 里表现为删除 + 新增，**不要误判为数据丢失**。
 
@@ -133,7 +134,7 @@ OPSskill/
 |---|---|
 | `verify.ps1` | 冷启动/启动验证，支持 `-Boot`；自动探测运行时，可用 `-DshRoot` / `-DshBin` / `-Node` 覆盖 |
 | `install-preset.ps1` | 把预设装进指定 profile（默认 `desktop`；会触发插件重载、刷新会话）；含旧包名迁移逻辑 |
-| `ops-verify.ps1` | 全量内容自检（当前断言数 **939** 项，含技能/菜单/测试矩阵/编码检查） |
+| `ops-verify.ps1` | 全量内容自检（当前断言数 **1065** 项，含技能/菜单/测试矩阵/编码检查） |
 | `check-preset.mjs` | `npm run check` / `verify` 的校验入口 |
 | `archive-host-info.ps1` | `host_info-*.md` → Word/PDF 归档。Word COM 导出必须 **15 秒超时强杀 + 无头浏览器降级**（实测 Word COM 会挂死 40–79 秒无产物） |
 | `md2docx.py` | Markdown → docx（`python-docx`），保持代码块排版与源 `.md` 校验 |
@@ -163,9 +164,10 @@ OPSskill/
 | 更名契约对齐 | 假阴性识别 + 引用形状守卫 + 源名契约 | 0.1.1-alpha.8 | **536** |
 | 平台能力补齐 | 普惠技能、溯源技能、工具自检、首次引导与设置卡等演进 | 0.1.1-alpha.9 – alpha.21 | 536 → 775 |
 | Linux 网络急救 | G0–G8 / 8 状态 / L0–L4 / 远程防断连 + 独立测试矩阵 | 0.2.0-alpha.1 | **939** |
+| Linux 服务管理 | G0–G8 / 8 状态 / L0–L4 / 备份回滚 / SSH socket 双栈 + 独立测试矩阵 | 0.2.0-alpha.1 | **1065** |
 
 > 断言数只增不减；每次提交前必须 `verify.ps1 -Boot` 与 `ops-verify.ps1` 双绿。
-> 2026-12-20 `0.2.0-alpha.1`：`ops-verify.ps1` **939/939 PASS**；`verify.ps1 -Boot` 结果见当轮开发日志。Ubuntu 24.04.3 Server VM 故障注入尚未执行。
+> 2026-12-20 `0.2.0-alpha.1`：`ops-linux-net-rescue` 已完成静态实现与 Ubuntu 24.04.3 Server 定向复测并恢复干净基线（收口时 966 项断言）；`ops-linux-service-manager` 随后完成静态实现，当前 `ops-verify.ps1` **1065/1065 PASS**，服务管理 VM 故障注入尚未执行。
 
 ---
 
@@ -203,7 +205,7 @@ OPSskill/
 2. 会话正文可从 `billion-context` 的会话库（`<会话库>\sessions\index.db`）全量导出——**这是唯一底本，应纳入自动备份**。
 3. 插件按 profile 重装：`install-preset.ps1` 写入 `dsh.profile.bundles`，再 `dump-config` 复核含 `preset-ops` / `运维模式`。
 4. 原生技能目录（`<DSH_HOME>\skills`）若不存在，需重新迁移；`OPSskill\` 下的技能不受影响（随 bundle 走）。
-5. 事后必须复核：`verify.ps1 -Boot` + `ops-verify.ps1` 双绿；菜单技能数 16/7/19（Windows 宿主/Linux 宿主/allskill）。
+5. 事后必须复核：`verify.ps1 -Boot` + `ops-verify.ps1` 双绿；菜单技能数 16/8/20（Windows 宿主/Linux 宿主/allskill）。
 
 ### 10.3 `dump-config` 对 `desktop` profile 的假阴性（必读）
 宿主对 `--profile desktop` 的 `--dump-config` 会被硬编码拒绝（源码里是 `rejectElectronProfile`），实际报错文本为 `error: profile "desktop" is managed exclusively by the Electron application`。两种措辞都必须认。`tools\install-preset.ps1` 已按此识别并降级为「黄色警告 + 退出码 0」；只有「退出码 0 却没 `preset-ops`」或「不认识的错」才算失败。
@@ -222,8 +224,11 @@ $env:DSH_HOME="$env:TEMP\dsh-probe"; node <bin.js> --profile desktop-probe --dum
 - [x] 启动 `0.2.0-alpha.1` 阶段，完成 `ops-linux-net-rescue` 静态实现（SKILL + 独立 T01–T12 测试矩阵）
 - [x] 同步菜单/路由计数（19 份：common 4 / win 12 / linux 3）、README、CHANGELOG、HANDOFF、RECOVERY_CONTEXT、自检脚本
 - [x] `tools/ops-verify.ps1` 通过：**939 项检查全部通过**
-- [ ] 审阅通过后启动 Ubuntu 24.04.3 Server（`ubuntu-24.04.3-live-server-amd64.iso`）隔离虚拟机，执行 `docs/linux-net-rescue-test-matrix.md` 的 T01–T12；当前状态为“已编码、待 VM 实测”
-- [ ] 按 VM 实测结果回填证据、修正技能并记录恢复时间；未实测前不宣称动态验收通过
+- [x] 完成 `ops-linux-service-manager` 静态实现（SKILL + 独立 T01–T12 测试矩阵），菜单/路由计数同步为 20 份（common 4 / win 12 / linux 4；Windows 16、Linux 8、allskill 20）；本轮不启动 VM、不执行动态故障注入
+- [x] `tools/ops-verify.ps1` 通过：**1065 项检查全部通过**；仓库通用自检结果见当轮开发日志
+- [x] `ops-linux-net-rescue` 完成首轮 T01–T12 与定向复测收口（收口时 966 项通过，VM 已恢复干净基线；证据见当轮开发日志）
+- [ ] 审阅通过后启动 Ubuntu 24.04.3 Server（`ubuntu-24.04.3-live-server-amd64.iso`）隔离虚拟机，执行 `docs/linux-service-manager-test-matrix.md` 的 T01–T12；当前状态为“已编码、待 VM 实测”
+- [ ] 按服务管理 VM 实测结果回填证据、修正技能并记录恢复时间；未实测前不宣称动态验收通过
 - [ ] 待确认是否将本地改动形成提交；本轮未执行 `git push`
 - [ ] 历史待办（2026-12-10 快照，按需复核）：回填外部插件自定义补丁、侧边栏只读单次秒查、会话库自动备份
 

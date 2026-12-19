@@ -41,6 +41,8 @@
 | 技能（linux） | `OPSskill/linux/ops-linux-quick-triage/SKILL.md` | 6.2 KB |
 | 技能（linux） | `OPSskill/linux/ops-linux-net-rescue/SKILL.md` | 41.1 KB（Linux 网络急救，G0–G8 / 8 状态 / L0–L4，0.2.0-alpha.1） |
 | 测试矩阵 | `docs/linux-net-rescue-test-matrix.md` | 14.5 KB（Ubuntu 24.04.3 Server 隔离 VM，T01–T12） |
+| 技能（linux） | `OPSskill/linux/ops-linux-service-manager/SKILL.md` | Linux 服务管理，12 节 / G0–G8 / 8 状态 / L0–L4 / 25 条误判，0.2.0-alpha.1 |
+| 测试矩阵 | `docs/linux-service-manager-test-matrix.md` | Ubuntu 24.04.3 Server 隔离 VM，T01–T12 服务管理故障注入计划 |
 | 安装器 | `tools/install-preset.ps1` | 装包 + 并入 `dsh.profile.bundles` + dump-config 自检 |
 | 名字解析检查 | `tools/check-preset.mjs` | 逐个 `resolve(<name>/package.json)` |
 | 三段自检 | `tools/verify.ps1` | 名字解析 / 组合层 / 冷启动（`-Boot`） |
@@ -98,7 +100,7 @@ plugin-selftest: 49 项全部通过
 全部通过。
 ```
 
-内容自检（`tools/ops-verify.ps1`，当前断言数 **939**）：`== 全部通过：939 项检查`。
+内容自检（`tools/ops-verify.ps1`，当前断言数 **1065**）：`== 全部通过：1065 项检查`。
 
 安装器端到端（从零，profile 不存在；`-DshHome` 指向一次性目录以免污染真实 profile）：
 
@@ -268,6 +270,25 @@ powershell -ExecutionPolicy Bypass -File <repo>\tools\install-preset.ps1 `
 - **测试矩阵**：`docs/linux-net-rescue-test-matrix.md`，T01–T12，覆盖 DNS、默认/策略路由、UFW/nft、SSH socket、非 root、工具缺失、超时截断、IPv6/MTU、管理面断连与重启持久化。执行前需快照、带外控制台、独立客户端。
 - **版本与计数**：`package.json` = `0.2.0-alpha.1`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；技能 19 份（common 4 / win 12 / linux 3），Windows 菜单 16、Linux 菜单 7、allskill 19。
 - **静态自检**：`tools/ops-verify.ps1` → `== 全部通过：939 项检查`。仓库通用自检 `tools/verify.ps1 -Boot` 结果见本轮开发日志；VM 动态验收尚未执行。
+- **开发日志**：追加到 `H:\DSH\开发日志\`（本机运行期记录，不入仓库）。
+- **后续收口补记（2026-12-20）**：本项已完成首轮 VM 实测、7 个误判/判读问题的定向修正与复测，VM 已恢复干净基线；收口时内容自检为 966 项。当前仓库已进入 20 份技能 / 1065 项自检，详见阶段开发日志。
+
+## Linux 服务管理（0.2.0-alpha.1，阶段 1 第 2 项）
+
+2026-12-20 在阶段 1 第 1 项网络急救完成后启动。目标测试基线仍为 `Ubuntu 24.04.3 Server`（`ubuntu-24.04.3-live-server-amd64.iso`）；本轮仅完成静态实现与本地自检，**尚未启动 VM、未执行故障注入**。
+
+- **展示名**：`Linux服务管理.skill` / `LinuxServiceManager.skill`；slug `ops-linux-service-manager`。
+- **技能结构**（`OPSskill/linux/ops-linux-service-manager/SKILL.md`）：12 节；G0 环境与工具、G1 unit 运行时状态、G2 依赖/逆依赖/排序/任务、G3 fragment/drop-in/加载路径/静态校验、G4 运行用户/环境/资源限制、G5 journal 与轮转、G6 启用/触发与开机链接、G7 启动耗时与关键链、G8 manager/失败列表/任务/时钟与复核。
+- **预算与截断**：整轮 90 秒、顶层探针 ≤ 60 条；单命令 64 KiB / 120 行、stderr 16 KiB / 40 行、单组 256 KiB、原始 1 MiB、报告 32 KiB / 300 行（详见技能第 2 节）。
+- **统一状态（8 个）**：正常 / 异常 / 不确定 / 未检查 / 无权限 / 不适用 / 工具缺失 / 超时或部分完成；组级汇总不用退出码或单一探针替代。
+- **变更分级**：`restart` / `reload` / `enable` / `disable` / `daemon-reload`、unit 与 drop-in 修改、mask/unmask、SSH socket 变更均在技能第 5 节逐项给出 L0–L4；所有 >L0 走 `ops-change-safety` 与三道闸门。
+- **备份与回滚**：变更前按 `/var/backups/ops-service-manager/<UTC>-<ID>/` 保存 originalPaths、manifest、unit/drop-in 全文、mask/启用状态与哈希；回滚按「停新增单元 → 还原文件 → daemon-reload → 按原状态恢复启用/启动 → 独立会话复验」顺序执行。
+- **远程防断连**：固定带外控制台 + 可取消的延时回滚定时器 + 首选 VM 快照；SSH socket 变更保留旧端口、显式双栈增量、独立会话复验后再清理，禁止清空 `ListenStream=` 仅写裸端口。
+- **常见误判**：技能第 9 节列 25 条，覆盖 `is-active` 假阴性/假阳性、ExecStartPre/Post 失败、依赖循环/超时、drop-in 覆盖顺序、空赋值、模板实例、journal 缓冲/轮转盲区、非 root 限制与 `sshd -T`/socket 差异。
+- **测试矩阵**：`docs/linux-service-manager-test-matrix.md`，T01–T12，覆盖干净基线、unit 状态边界、Exec 失败链、drop-in、依赖、运行环境、journal、非 root、工具缺失、超时/预算、循环与重启、SSH socket 双栈与重启持久化。
+- **版本与计数**：`package.json` = `0.2.0-alpha.1`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；技能 20 份（common 4 / win 12 / linux 4），Windows 菜单 16、Linux 菜单 8、allskill 20。
+- **静态自检**：`tools/ops-verify.ps1` → `== 全部通过：1065 项检查`；`tools/verify.ps1 -Boot` → 全部通过（4/4 冷启动、33 个插件名解析、55 项设置自检、21 项脱敏自检、63 项工具自检）。VM 动态验收尚未执行。
+- **范围约束**：未修改 `OPSskill/linux/ops-linux-net-rescue/SKILL.md`、`OPSskill/linux/ops-linux-host-triage/SKILL.md`、`OPSskill/common/ops-tool-selfcheck/` 与 `tools/verify.ps1`。
 - **开发日志**：追加到 `H:\DSH\开发日志\`（本机运行期记录，不入仓库）。
 
 ## 工具集自检（0.1.1-alpha.17）
