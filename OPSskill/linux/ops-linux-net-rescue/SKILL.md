@@ -28,7 +28,7 @@ description: "Linux 网络急救（Ubuntu 24.04.3 Server 基线）：按 G0–G8
 | 方向 | 人话解释 | 关键证据组合 | 下一步 |
 |---|---|---|---|
 | **A. 本地链路/地址** | 网卡没就绪/网线或 VM 虚拟网卡没起来，或地址没拿到 | G1 显示接口无 `LOWER_UP`、无 IPv4/IPv6 地址，或地址 `tentative`/`dadfailed`；G2 无可用默认路由 | 查接口与 VM 网络；缺少地址且 DHCP 失败时转 L3 排查 |
-| **B. 路由/邻居/策略** | 本机有地址，但出口选错、默认路由缺失或网关邻居解析失败 | G1 有地址；G2 没有预期 `default`、`ip route get` 指向错误接口/表、邻居 `FAILED`/`INCOMPLETE`；G4 网关探测失败 | 先补证路由表/策略路由/VM 网络；路由变更为 L3，默认管理路由改动为 L4 |
+| **B. 路由/邻居/策略** | 本机有地址，但出口选错、默认路由缺失或网关邻居解析失败 | G1 有地址；G2 没有预期 `default`，或 `ip rule show`/`ip route show table all` 显示策略错误，`ip route get` 仅作辅助；邻居 `FAILED`/`INCOMPLETE`；G4 网关探测失败 | 先补证路由表/策略路由/VM 网络；路由变更为 L3，默认管理路由改动为 L4 |
 | **C. DNS/解析** | 纯 IP 能通，域名解析失败、超时或结果与预期不符 | G4 网关/纯 IP 探测成功，`resolvectl query`/`getent` 失败或返回异常；G3 显示解析器或配置源异常 | 查 resolver 与 netplan/NM/networkd；DNS 变更 L3（主 DNS/后端替换 L4） |
 | **D. 监听/防火墙** | 服务没在正确地址监听，或监听存在但被防火墙挡住 | G5 监听地址/端口与预期不符或缺失；G6 对应规则阻断；独立客户端连接失败 | 先核对服务；规则变更 L3，整表清空/重置 L4 |
 | **E. SSH 管理面** | 网通但 SSH 新连接失败，或管理端口/监听/认证配置异常 | G7 显示 `ssh.service`/`ssh.socket` 状态、监听或 `sshd -T` 与预期不符；G5 无对应监听 | 保持现有会话与带外控制台；SSH 变更 L3，停服/删旧端口 L4 |
@@ -44,22 +44,24 @@ description: "Linux 网络急救（Ubuntu 24.04.3 Server 基线）：按 G0–G8
 
 ### 2.1 统一状态（每个子项和每个组都要标）
 
-| 状态 | 什么时候写 | 报告处理 |
-|---|---|---|
-| **正常** | 命令真实执行、退出码符合预期、输出完整，且结论与预期一致 | 附证据；不得用「未运行」冒充 |
-| **异常** | 命令真实执行并证明故障，例如缺少默认路由、邻居 `FAILED`、关键监听缺失、规则阻断 | 写证据与影响面；不自动修复 |
-| **不确定** | 命令执行了，但结果有歧义、需要与另一组交叉验证、或只能证明「未发现」 | 写「下一步补证」，结论不与异常混同 |
-| **未检查** | 因总预算、剩余时间不足、前置条件缺失而没跑 | 写入盲区；不能写成正常 |
-| **无权限** | 命令因 `Operation not permitted`、`Permission denied`、需要 root 而失败 | 标明所需权限与受影响字段；不自动 `sudo` 代为提权 |
-| **不适用** | 该功能/后端在该主机或场景本来就不存在，例如容器内的链路字段、未安装的 NetworkManager/firewalld、未启用 IPv6 | 记录原因；不算故障 |
-| **工具缺失** | 所需命令或工具不在 PATH；或本应使用的后端命令缺失但有配置引用 | 写替代路径或盲区；不用猜输出 |
-| **超时或部分完成** | 任一命令超时、组超时、输出被截断，或只完成了组内部分命令 | 写明截断/超时点；后续组视剩余预算决定是否继续 |
+| 状态 | 什么时候写 | 触发示例（Ubuntu 24.04.3 Server） | 报告处理 |
+|---|---|---|---|
+| **正常** | 命令真实执行、退出码符合预期、输出完整，且结论与预期一致 | 基线地址/默认路由/SSH 22 均符合现场预期 | 附证据；不得用「未运行」冒充 |
+| **异常** | 命令真实执行并证明故障，例如缺少默认路由、邻居 `FAILED`、关键监听缺失、规则阻断 | 有 IPv4 默认路由却仍 blackhole；UFW/inet 表明确阻断目标端口 | 写证据与影响面；不自动修复 |
+| **不确定** | 命令执行了，但结果有歧义、需要与另一组交叉验证、或只能证明「未发现」 | `ip route get` 与 `ip rule`/`ip route show table all` 冲突；只看到监听但拿不到权限 | 写「下一步补证」，结论不与异常混同 |
+| **未检查** | 因整轮 90 秒预算不足、剩余时间少于 8 秒、前置条件缺失（没有默认网关/探测目标），或前一组中止而未运行 | 总预算耗尽后未跑 G6/G7；没有 <GW> 时 G4 网关/大包探针未执行 | 写「未检查 + 原因」进入盲区；不得写成正常；runner 对未运行组和未运行子项保留占位 |
+| **无权限** | 命令因 `Operation not permitted`、`Permission denied`、需要 root 而失败 | 非 root 的 `nft`/`iptables`/`ufw status`；`ss` 无 PID；`sshd -T` 报 `no hostkeys available` | 标明所需权限与受影响字段；不自动 `sudo` 代为提权 |
+| **不适用** | 该功能/后端在该主机或场景本来就不存在、明确未启用或未被使用 | IPv6 只有链路本地地址且无全局/默认路由；未安装且无配置引用的 NetworkManager/firewalld；容器内没有链路字段 | 写「不适用 + 原因」；不算故障；若功能已配置/被引用却缺失或失效，转「工具缺失」或「异常」 |
+| **工具缺失** | 所需命令或工具不在 PATH；或本应使用的后端命令缺失但有配置引用 | 受限 PATH 中没有 `nft`/`curl`；已安装/使用的后端命令缺失 | 写替代路径或盲区；不用猜输出 |
+| **超时或部分完成** | 任一命令超时、组超时、输出被截断，或只完成了组内部分命令 | 单条 `ping` 4 秒超时；组输出超过 120 行/64 KiB；总预算提前截断 | 写明截断/超时点；后续组视剩余预算决定是否继续 |
 
 判定规则：
 
-- **后端没有被使用且无配置引用**时，缺少该后端工具记「不适用」；**配置或当前系统正在使用该后端、命令却缺失**记「工具缺失」。
-- 一个组内同时出现多种状态时，组状态取最影响结论的那个，并在明细里保留所有子项状态。
-- 超时退出码（GNU `timeout` 返回 `124`）、SIGTERM/SIGKILL、输出截断都归入「超时或部分完成」，不要归为「命令失败 = 异常」。
+- **先判“是否启用/被引用”，再判“缺失/故障”**：后端没有被使用且没有配置引用时，缺少该后端工具记「不适用」；配置或当前系统正在使用该后端、命令却缺失记「工具缺失」。IPv6 只有链路本地地址、系统没有 IPv6 默认路由时，IPv6 相关探针记「不适用」；有全局 IPv6 地址或已配置 IPv6 默认路由却缺失时才记「异常」。
+- **组状态只由子项状态按规则汇总，组级退出码（RC）不得单独作为结论**：一个组内同时出现多种状态时，组状态取最影响结论的那个（顺序：异常 > 无权限/工具缺失/超时或部分完成/未检查 > 不确定 > 正常），并在明细里保留所有子项状态。只有全部必需子项真实执行、输出完整、结论与预期一致，组才写「正常」。
+- **管道不传递真实 RC**：`cmd | head` 的退出码通常只反映 `head`，不得据此断言 `cmd` 成功。统一 runner 对每条子命令单独记录 `rc`、stdout/stderr、墙钟耗时、是否超时、是否截断；必要时使用 `set -o pipefail` 或 `PIPESTATUS`。`rc=0` 加空输出、截断输出或权限错误，同样不得直接写「正常」。
+- **退出码分类**：GNU `timeout` 返回 `124`（或 `--kill-after` 后的 `137`）归「超时或部分完成」；命令缺失（`127`）归「工具缺失」；权限拒绝（`126`/`EACCES`、`Permission denied`）归「无权限」；`sshd -T` 的 `no hostkeys available` 也归「无权限」。其它非零值先看 stderr 和运行身份，再归「异常」或「不确定」，不单凭数字定因。
+- **未检查/不适用必须有可见占位**：每个未运行组、未运行子项都要写出状态和原因（如 `未检查(reason=budget<8s)`、`不适用(reason=no_ipv6_default_route)`）；不得留空白，也不得用「未见异常」代替未知。
 
 ### 2.2 预算与上限
 
@@ -70,9 +72,9 @@ description: "Linux 网络急救（Ubuntu 24.04.3 Server 基线）：按 G0–G8
 | G1 | 6 秒 | 保留已有输出，截断处标「超时或部分完成」 |
 | G2 | 6 秒 | 同上；不再追加无限路由表查询 |
 | G3 | 8 秒 | 同上 |
-| G4 | 20 秒；单次探测 4–5 秒；最多 4 个探测目标 | 剩余目标记「未检查」；不把失败都归为目标侧 |
+| G4 | 20 秒；单次探测 4–5 秒；最多 4 个探测目标；每个目标最多小包 + 一次有界大包 | 因预算未跑的目标/包长记「未检查」；无 IPv6 能力记「不适用」；不把失败都归为目标侧 |
 | G5 | 6 秒 | 同上 |
-| G6 | 12 秒 | 任一后端超时就停止其余后端，组标部分完成 |
+| G6 | 12 秒；先 `nft list tables` 全表，再按非 UFW 表定向，最多展开到预算/行数上限 | 任一后端超时或表规则被截断时停止追加，组标「超时或部分完成」，并写明未覆盖的表 |
 | G7 | 8 秒 | 同上；保持仅查询 |
 | G8 | 8 秒 | 同上 |
 | 单条命令 stdout | **64 KiB 或 120 行**，任一先到即截断 | 标截断；保留错误摘要与关键行 |
@@ -131,19 +133,28 @@ ip -s -s link
 
 ```bash
 timeout 6s bash -c '
-ip route show default
-ip -6 route show default
-ip rule show
-ip route show table all
-ip -6 route show table all
-ip neigh show
+printf "== default routes ==\n"
+ip route show default 2>&1
+ip -6 route show default 2>&1
+printf "== rules ==\n"
+ip rule show 2>&1 | head -n 40
+printf "== v4 policy/blackhole rows ==\n"
+ip route show table all 2>&1 | grep -E "blackhole|unreachable|prohibit" | head -n 30
+printf "== v6 policy/blackhole rows ==\n"
+ip -6 route show table all 2>&1 | grep -E "blackhole|unreachable|prohibit" | head -n 30
+printf "== v4 all tables ==\n"
+ip route show table all 2>&1 | head -n 70
+printf "== v6 all tables ==\n"
+ip -6 route show table all 2>&1 | head -n 50
+printf "== neighbors ==\n"
+ip neigh show 2>&1 | head -n 50
 sysctl net.ipv4.ip_forward net.ipv6.conf.all.forwarding 2>/dev/null
 if [ -n "${PROBE_IP:-}" ]; then ip route get "$PROBE_IP" 2>&1; fi
 if [ -n "${PROBE_IP6:-}" ]; then ip -6 route get "$PROBE_IP6" 2>&1; fi
 ' 2>&1 | head -n 120
 ```
 
-判读：`default` 缺失、metric 冲突、多默认路由、`unreachable/blackhole/prohibit`、策略规则导致 `ip route get` 走错接口/表，都是 B 类证据；`ip neigh show` 只有 `REACHABLE/STALE/DELAY/PROBE/PERMANENT` 等可见状态。`FAILED/INCOMPLETE` 是邻居解析失败线索，不等于目标侧故障。`ip route show table all` 包含 `local`/`broadcast`，数量多时直接截断，不追加无界查询。转发开关只在做网关/桥接判断时使用，单项异常不靠它单独定因。
+**判读优先级**：`ip rule show` + `ip -4/-6 route show table all`（含 `blackhole/unreachable/prohibit`、规则优先级、表号与前缀）是策略路由的主证据；`ip -4/-6 route get` 只作辅助线索。两者冲突时（例如规则/表明确是 blackhole，而 `route get` 仍返回默认路径），子项记「不确定」，保留规则/表号/前缀并按主证据判断方向，再用 `ip route show table <ID>` 补证；不得只凭 `route get` 判正常，也不得据此提出路由修复。`default` 缺失、metric 冲突、多默认路由、`unreachable/blackhole/prohibit`、策略规则改变实际出口，都是 B 类证据；`ip neigh show` 只有 `REACHABLE/STALE/DELAY/PROBE/PERMANENT` 等可见状态，`FAILED/INCOMPLETE` 是邻居解析失败线索，不等于目标侧故障。`ip route show table all` 包含 `local`/`broadcast`，数量多时按上限截断并记「超时或部分完成」，不追加无界查询。IPv6 只有链路本地地址且无 IPv6 默认路由时，IPv6 默认路由项记「不适用」；有全局 IPv6 地址或已配置 IPv6 默认路由却缺失时记「异常」。转发开关只在做网关/桥接判断时使用，单项异常不靠它单独定因。
 
 ### G3 DNS 与配置源（8 秒）
 
@@ -163,11 +174,15 @@ nmcli -t -f DEVICE,TYPE,STATE,CONNECTION device status 2>/dev/null || echo "NM_U
 
 判读：先识别谁在管解析——`systemd-resolved`、NetworkManager 还是静态 `/etc/resolv.conf`；`127.0.0.53` 是 resolved 的 stub，不等于「DNS 地址写错」。`/etc/resolv.conf` 是指针还是普通文件、`resolvectl` 显示哪些 `DNS Servers`/`DNS Domain`/`Current DNS Server`，比单看文件更可靠。netplan 文件存在不等于已应用，必须和运行时 `ip`/`resolvectl`/`networkctl` 交叉。配置筛选只输出网络键，不打印整份含口令的 YAML。
 
-### G4 有界连通性（20 秒，单探测 4–5 秒，最多 4 个目标）
+### G4 有界连通性（20 秒，单探测 4–5 秒，最多 4 个目标；同目标最多小包 + 一次大包）
 
 ```bash
 # 1) 网关（<GW> 来自 G2；没有默认网关就跳过并记未检查）
 timeout 5s ping -c 3 -W 2 <GW> 2>&1 | head -n 20
+# 1b) 有界大包/MTU：IPv4、DF、payload 1400（IP 包约 1428 B）。没有 <GW> 时记未检查，接口基线 MTU 更低时按现场调整 payload。
+timeout 4s ping -M do -s 1400 -c 2 -W 2 -i 0.2 <GW> 2>&1 | head -n 20
+# 有 IPv6 默认网关 <GW6> 时，按同一上限做 IPv6 大包探测；无 IPv6 能力或无默认路由记「不适用(reason=no_ipv6_default_route)」，仅因预算未跑记「未检查」：
+# timeout 4s ping -6 -c 2 -W 2 -s 1400 <GW6> 2>&1 | head -n 20
 # 2) 目标纯 IP（绕开 DNS）
 timeout 5s ping -c 3 -W 2 <PROBE_IP> 2>&1 | head -n 20
 # 3) 域名解析：系统解析器 + NSS 两路对照
@@ -178,7 +193,7 @@ timeout 5s curl -sS -I --connect-timeout 3 --max-time 5 "http://<PROBE_NAME>/" 2
 if [ -n "${TCP_PORT:-}" ]; then timeout 4s bash -c 'exec 3<>/dev/tcp/<PROBE_IP>/'"$TCP_PORT" 2>&1; fi
 ```
 
-判读：`ping` 失败可能只是 ICMP 被过滤；看 G2 路由与 G4 的 DNS/TCP/HTTP 组合。DNS 两路结果不一致时，检查 `/etc/hosts`、NSS、搜索域、DoH/解析器区别，不把其中一路当唯一真相。`curl` 报证书错误先看 G8 时钟；报连接超时再区分路由、防火墙、目标端口。所有目标均为显式提供，不扫其它地址。超时但其它探测成功，该子项记「超时或部分完成」，不要掩盖为「目标侧」。
+判读：`ping` 失败可能只是 ICMP 被过滤；看 G2 路由与 G4 的 DNS/TCP/HTTP 组合。G4 的子项包括网关小包、有界大包/MTU、纯 IP、DNS、HTTP/TCP；任一大包探测失败都保留为独立子项，不能被其它成功项覆盖。**MTU 判读**：小包成功不代表 MTU 正常；`ping -M do -s 1400` 若返回 `message too long, mtu=...`，说明本机/路径发送尺寸受限；返回 `Frag needed and DF set (mtu=...)`，说明路径 MTU 较小；若只是超时，可能只是 ICMP 被过滤或丢包，需与 G1 的 MTU、小包结果及错误文本组合，证据不足时记「不确定」，不直接判网卡故障。接口基线 MTU 低于 1428 时，先记录现场 MTU 并把 payload 调整到 `MTU-28` 作对照，不把本来就不允许的包长当故障。IPv6 无全局地址/默认路由时，IPv6 大包项记「不适用」；有 IPv6 时按同样上限探测。DNS 两路结果不一致时，检查 `/etc/hosts`、NSS、搜索域、DoH/解析器区别，不把其中一路当唯一真相。`curl` 报证书错误先看 G8 时钟；报连接超时再区分路由、防火墙、目标端口。所有目标均为显式提供，不扫其它地址。超时但其它探测成功，该子项记「超时或部分完成」，不要掩盖为「目标侧」。
 
 ### G5 监听与连接（6 秒）
 
@@ -198,30 +213,46 @@ ss -s 2>&1
 ```bash
 timeout 12s bash -c '
 printf "== ufw ==\n"; ufw status verbose 2>&1 | head -n 70
-printf "== nft ==\n"; nft list ruleset 2>&1 | head -n 110
-printf "== iptables ==\n"; iptables -S 2>&1 | head -n 80; iptables -t nat -S 2>&1 | head -n 50
-printf "== firewalld ==\n"; firewall-cmd --state 2>&1; firewall-cmd --list-all 2>&1 | head -n 60
+printf "== nft tables (all) ==\n"; nft list tables 2>&1
+printf "== nft non-ufw table rules ==\n"
+while read -r _ fam name; do
+  [ -n "${name:-}" ] || continue
+  if nft list table "$fam" "$name" 2>/dev/null | grep -qE "chain ufw6?-user-input "; then
+    printf "ufw-owned (table listed above): table %s %s\n" "$fam" "$name"
+  else
+    printf "== table %s %s ==\n" "$fam" "$name"
+    nft list table "$fam" "$name" 2>&1 | head -n 60
+  fi
+done < <(nft list tables 2>/dev/null) 2>&1 | head -n 55
+printf "== iptables ==\n"; iptables -S 2>&1 | head -n 40; iptables -t nat -S 2>&1 | head -n 20
+printf "== firewalld ==\n"; firewall-cmd --state 2>&1; firewall-cmd --list-all 2>&1 | head -n 30
 printf "== backend ==\n"; update-alternatives --query iptables 2>/dev/null | grep -E "^(Value|Alternative)" | head -n 8
 ' 2>&1 | head -n 120
 ```
 
-判读：同时看**前端**（`ufw`/`firewalld`）和**内核规则**（`nft`/`iptables`）。`ufw status` 显示 inactive 时，`nft list ruleset` 仍可能有 Docker、libvirt、Kubernetes 或手工规则；`iptables -S` 与 `nft list ruleset` 要看后端（`iptables-nft` 与原生 nft 的关系）。`firewalld` 没运行通常是「不适用」，但如果配置引用了它而 `firewall-cmd` 缺失则为「工具缺失」。规则过长被截断时标「超时或部分完成」，并只针对 SSH/管理端口查关键链，不执行写操作。`ufw`/`nft`/`iptables` 的权限错误记「无权限」，不要降级为「无规则」。
+判读：先看 **`nft list tables` 的完整表清单**（family + table 名），再按表定向读取非 UFW 表的规则；`table ip filter` 等 UFW 管理表先列名、跳过完整规则展开，不因 UFW 表很大就把后面的自定义表截掉。不得把单条 `nft list ruleset | head -n 110` 当作 L0 的唯一证据：UFW 的残留表可能占满前 110 行，导致 `table inet <TEST_TABLE>` 等独立表漏报。需要完整备份或交叉核对时仍可读取 `nft list ruleset`，但截断时组状态必须记「超时或部分完成」。`ufw status` 显示 inactive 时，Docker、libvirt、Kubernetes 或手工 nft/iptables 规则仍可能存在；`iptables -S` 与 nft 要看后端（`iptables-nft` 与原生 nft 的关系）。`firewalld` 没运行且未被配置引用时通常是「不适用」，若配置引用了它而 `firewall-cmd` 缺失则为「工具缺失」。`nft list tables` 本身被截断、超时或无权限时，分别记「超时或部分完成/无权限」并写明未覆盖的表；某张非 UFW 表在 60 行上限被截断时，该子项同样记「超时或部分完成」并写出表名，不得宣称该表无阻断规则。`ufw`/`nft`/`iptables` 的权限错误不得降级为「无规则」。
 
 ### G7 SSH 管理面（8 秒）
 
 ```bash
 timeout 8s bash -c '
+printf "== services ==\n"
 systemctl is-active ssh.service 2>&1
 systemctl is-active ssh.socket 2>&1
+printf "== socket listen ==\n"
 systemctl show ssh.socket -p ActiveState -p Listen 2>&1 | head -n 20
+printf "== socket unit ==\n"
 systemctl cat ssh.socket 2>&1 | head -n 50
-sshd -t 2>&1
-sshd -T 2>&1 | grep -E "^(port|listenaddress|permitrootlogin|passwordauthentication|pubkeyauthentication|allowusers|allowgroups|strictmodes) " | head -n 30
-ss -ltnp 2>&1 | grep -E ":22\b|sshd|ssh" | head -n 20
+printf "== sshd -t ==\n"
+sshd -t 2>&1 | head -n 20
+printf "== sshd -T ==\n"
+sshd -T 2>&1 | grep -E "^(port|listenaddress|permitrootlogin|passwordauthentication|pubkeyauthentication|allowusers|allowgroups|strictmodes) |no hostkeys available|Could not load host key|Permission denied" | head -n 30
+printf "== all listeners (ports; pids when permitted) ==\n"
+ss -H -ltnp 2>&1 | head -n 80
 ' 2>&1 | head -n 120
 ```
 
-判读：Ubuntu 24.04.3 Server 要同时识别 `ssh.service` 与 `ssh.socket`——传统 `sshd` 常驻和 socket 激活的 ListenStream 是两套入口。`ssh.service` inactive 不等于 SSH 没监听；`ssh.socket` active 时以 `Listen`/实际 `ss` 为准。`sshd -T` 中的 `port`/`listenaddress` 只是配置结果，仍要看 socket 与 `ss` 的真实监听。`sshd -t` 失败说明配置语法有误，但不能据此断言当前运行的守护进程立即失效。G7 不建立登录会话、不测试口令、不改认证配置。
+判读：Ubuntu 24.04.3 Server 要同时识别 `ssh.service` 与 `ssh.socket`——传统 `sshd` 常驻和 socket 激活的 ListenStream 是两套入口。`ssh.service` inactive 不等于 SSH 没监听；`ssh.socket` active 时以 `systemctl show ssh.socket -p Listen` 和 `ss` 的实际监听为准。`sshd -T` 的 `port`/`listenaddress` 是 daemon 配置展开，**不代表 `ssh.socket` 的实际 Listen**：socket activation 场景下两者可能不同，需分别记录并以实际 `Listen` 为准。**非 root 权限**：`sshd -t`/`-T` 可能因读取 host key 报 `no hostkeys available`、`Could not load host key` 或 `Permission denied`，此时记「无权限」，不得判成配置语法错误；只有具备相应权限的语法失败才归「异常」。**端口覆盖**：`ss` 不得只用 `:22` 过滤，否则会漏掉自定义 SSH 端口或无 PID 的监听；先列全部 `-ltnp` 监听，再与 socket 的 `Listen` 字段逐项核对。`ss -p` 无 PID 也不等于无进程。G7 不建立登录会话、不测试口令、不改认证配置。
 
 ### G8 时间与网络日志（8 秒）
 
@@ -243,12 +274,13 @@ journalctl -k --since "-30 min" -n 60 --no-pager 2>&1 | head -n 60
 | 观察组合 | 结论倾向 | 必须补的对照 | 避免 |
 |---|---|---|---|
 | G1 无接口 `LOWER_UP` 或地址 `tentative`；G2 无默认路由 | A（本地链路/地址） | VM 控制台、虚拟网卡、DHCP 客户端日志 | 把 `ip link` 的 `UP` 单独当成已连网 |
-| G1 有地址；G2 无默认路由/策略错误/邻居 `FAILED` | B（路由/邻居） | `ip route get <PROBE_IP>`、网关 ARP/ND | 把 `ip route show` 的第一条默认路由当成全部策略 |
+| G1 有地址；G2 无默认路由/策略错误/邻居 `FAILED` | B（路由/邻居） | `ip rule show`、`ip route show table all`（主证据）、网关 ARP/ND；`ip route get` 仅辅助 | 把第一条默认路由当成全部策略；只信 `route get` |
+| G2 的 `ip rule show`/`ip route show table all` 与 `ip route get` 冲突 | B 线索，状态「不确定」 | 规则优先级、表号、blackhole/前缀、对应 `ip route show table <ID>` | 用 `route get` 覆盖规则/全表证据 |
 | G4 网关与纯 IP 成功，域名解析失败 | C（DNS） | G3 的 `resolvectl`/`/etc/resolv.conf`/netplan；`getent` 与 `resolvectl` 对照 | 把 `127.0.0.53` stub 当故障；只看浏览器结果 |
 | G4 IP 也失败但 G2 正常；G6 有阻断规则 | D（防火墙/上游） | G5 监听、独立客户端、规则命中的具体端口 | 不核对监听就删防火墙规则；把 ping 失败当端口失败 |
 | G5 无监听；G6 无相关阻断 | D（服务监听） | `systemctl status`（只读）、服务日志 | 立刻重启服务，抹掉现场 |
 | G5 有监听、G6 允许，但独立客户端失败 | D 或 F（可能上游/路由/NAT） | 客户端路由、目标端口、主机防火墙、云安全组 | 只在主机上改规则，不验证外部路径 |
-| G7 `ssh.service`/`ssh.socket`/监听/配置不一致 | E（SSH） | G5 真实监听、`sshd -t`、独立新连接 | 把 `ssh.service` inactive 直接判成 SSH 不存在 |
+| G7 `ssh.service`/`ssh.socket`/监听/配置不一致 | E（SSH） | G5 真实监听、`systemctl show ssh.socket -p Listen`、具备权限的 `sshd -t`、独立新连接 | 把 `ssh.service` inactive 或无权限的 `sshd -T` 失败直接判成 SSH 配置故障 |
 | 仅单站点/单端口失败，本机各层正常 | F（目标侧/上游/不确定） | 同一路径上的对照目标、时间、TLS | 把单点失败上升为全网故障 |
 | 关键组「无权限/工具缺失/超时/未检查」 | 不确定/部分完成 | 在报告中列盲区并按需补证 | 用「未见异常」代替未知 |
 
@@ -266,7 +298,7 @@ journalctl -k --since "-30 min" -n 60 --no-pager 2>&1 | head -n 60
 | 路由/策略 | `ip route`/`ip rule`/`ip route get`/`ip neigh` | 无 | 非管理接口刷新 DHCP 路由 | 新增特定前缀/策略规则，保留现有默认路由与旧路径 | 删除/替换默认路由或网关、整表 flush、把管理流量切到未验证路径 |
 | DNS | `resolvectl`、`/etc/resolv.conf`、netplan/NM 配置源 | `resolvectl flush-caches`（重建缓存，几秒影响） | 相同配置下重载/重启 `systemd-resolved` 或 `systemd-timesyncd` | 增加次级 DNS、调整搜索域、改非管理连接 DNS | 替换/清空主 DNS、删除 `/etc/resolv.conf` 目标、切换 resolver 后端且未保留可恢复路径 |
 | 防火墙 | `ufw status`、`nft list ruleset`、`iptables -S`、`firewall-cmd --state` | 无 | 无（同配置 reload 不当作 L2） | 增加/删除精确到端口+来源的规则；保留现有 SSH/管理放行 | `ufw reset`、`iptables -F/-X`、`nft flush ruleset`、默认拒绝且未验证 SSH 放行、删除最后一条管理放行规则、整表替换 |
-| SSH | `systemctl is-active/show/cat`、`sshd -t/-T`、`ss` 监听 | 无 | 无（同配置 reload 仅在确认无变更时考虑） | 增加备用监听端口/地址，保留旧端口；加载新 drop-in 前先 `sshd -t` | 停止/禁用 `ssh.service` 或 `ssh.socket`、删除旧端口后才验证新端口、删除主机密钥、带着未验证配置重载/重启 |
+| SSH | `systemctl is-active/show/cat`、`sshd -t/-T`、`ss -H -ltnp` 监听 | 无 | 无（同配置 reload 仅在确认无变更时考虑） | 增加备用监听端口/地址，保留旧端口；加载新 drop-in 前先 `sshd -t`；显式双栈新增监听 | 停止/禁用 `ssh.service` 或 `ssh.socket`、**清空 `ListenStream=` 后仅写裸端口**、删除旧端口后才验证新端口、删除主机密钥、带着未验证配置重载/重启 |
 | NTP/时间 | `timedatectl`、`timesync-status` | 无 | 重载/重启 `systemd-timesyncd`/chrony（相同配置） | 修改 NTP 服务器、调整时区/时钟策略 | 清空时间源或强制写入系统时间造成大跳变（按主机策略另定级） |
 
 **定级细则**：
@@ -274,6 +306,7 @@ journalctl -k --since "-30 min" -n 60 --no-pager 2>&1 | head -n 60
 - 只要动作会改管理接口（承载当前 SSH 的接口）的地址、默认路由、MTU、链路状态，或可能清空管理入口，**至少 L4**；修改前需列出带外控制台、快照和回滚路径。
 - `ufw status` inactive 时，若系统中存在 nft/iptables 规则，仍按「有防火墙」评估；不能因为前端显示 inactive 就把规则变更降为 L2。
 - 增加 SSH 备用端口属于 L3，**旧端口保持监听**；「删除旧端口」单独作为一张 L4 变更单，不能与「新增备用端口」合并成一次操作。
+- **SSH socket 安全形态（硬规则）**：`ListenStream=` 空赋值会清空 unit 原有的监听列表，**禁止先清空 `ListenStream=` 再只写裸 `<NEW_PORT>`**。新增时保留旧监听，drop-in 只做显式双栈追加：`ListenStream=0.0.0.0:<NEW_PORT>` 与 `ListenStream=[::]:<NEW_PORT>`；确认 `systemctl show ssh.socket -p Listen` 同时包含旧端口和新端口，独立新 SSH 会话验证新旧端口都可用后，才用单独的 L4 变更单清理旧端口。原 unit 的 `BindIPv6Only=ipv6-only` 等设置会让裸端口只落在 IPv6，显式双栈写法可避免。
 - 任何**批量、通配符、整表、整文件覆盖**的变更按 L4；一次只改一个明确目标。L3 及以上不「顺手一起改」。
 - 所有 >L0 动作必须依次通过三道闸门：**核对校验 → 危险操作确认 → 人工最后授权**；L4 另需双人确认/用户复述目标（沿用 `ops-change-safety`）。加载本技能只给 L0，不代表授权任何变更。
 
@@ -304,7 +337,7 @@ journalctl -k --since "-30 min" -n 60 --no-pager 2>&1 | head -n 60
 6. 必要时在隔离测试 VM 重启验证持久化；复验全部通过后取消回滚定时器并记录。
 7. 任一关键验证失败、当前管理会话断开、或定时器触发：**立即按第 7 节回滚**；需要时直接从虚拟机快照恢复。
 
-**危险示例的硬顺序**：改 SSH 端口时先在 `sshd -t` 通过后加载新 drop-in，确认新端口可登录；保留旧端口与旧会话，直到明确宣告观察窗口结束。改防火墙时先确认当前管理端口的精确放行规则，再执行拒绝/默认策略动作；选择 `ufw`/`nft`/`iptables` 中实际管理的后端，不叠加多个前端。
+**危险示例的硬顺序**：改 SSH 端口时，**禁止在 drop-in 中先清空 `ListenStream=` 再写裸端口**；必须保留原有 `ListenStream`，用 `ListenStream=0.0.0.0:<NEW_PORT>` 和 `ListenStream=[::]:<NEW_PORT>` 显式双栈追加，确认 `systemctl show ssh.socket -p Listen` 同时含旧端口与新端口；先在原 drop-in 上验证语法，再从独立新 SSH 会话验证新旧端口，保留旧端口与旧会话直到明确宣告观察窗口结束；清理旧端口另走 L4 变更单。改防火墙时先确认当前管理端口的精确放行规则，再执行拒绝/默认策略动作；选择 `ufw`/`nft`/`iptables` 中实际管理的后端，不叠加多个前端。
 
 ---
 
@@ -319,7 +352,7 @@ journalctl -k --since "-30 min" -n 60 --no-pager 2>&1 | head -n 60
 | 接口/路由 | `ip -j addr`、`ip -j link`、`ip -j route show table all`、`ip -j rule show`、持久化网络配置（netplan/NM/networkd） | 同时保存运行时与持久化来源；记录原始 MTU、地址、默认路由、度量值、策略规则 |
 | DNS | `resolvectl status`、`/etc/resolv.conf` 真实目标与内容、netplan/NM DNS 配置、`systemd-resolved` 配置 | 记录解析器当前指向哪个来源；不把一个纯 stub 地址当唯一配置文件 |
 | 防火墙 | `ufw status numbered`、`nft list ruleset`、`iptables-save`/`ip6tables-save`、`firewall-cmd --list-all-zones` | 标明当前前端与后端；快照按后端分别保存，恢复时不混用 |
-| SSH | `sshd_config`、`sshd_config.d/*.conf`、`sshd -T` 输出、`systemctl cat ssh.service/ssh.socket`、监听地址 | 记录 `ssh.socket` 的 `ListenStream` 与 drop-in；不要只备份 `sshd_config` |
+| SSH | `sshd_config`、`sshd_config.d/*.conf`、`sshd -T` 输出、`systemctl cat ssh.service/ssh.socket`、`systemctl show ssh.socket -p Listen`、`ss -H -ltnp` | 记录 `ssh.socket` 的 `ListenStream`、实际 Listen 与 drop-in；不要只备份 `sshd_config` 或只看 `sshd -T` |
 | NTP/时间 | `timedatectl`、`timesyncd.conf`/chrony 配置、服务单元 | 记录当前时间源与同步状态 |
 
 **备份验收**：每个关键文件存在且非空；复制后校验哈希或再次解析（例如 `sshd -t` 对 SSH 配置）；确认备份不位于即将被清空的临时目录；确认快照可恢复。备份失败即停止变更。
@@ -331,7 +364,7 @@ journalctl -k --since "-30 min" -n 60 --no-pager 2>&1 | head -n 60
 | 接口/路由 | 删除本次新增的精确规则/路由；恢复备份的 netplan/NM/networkd 配置后通过**实际管理前端**重新应用；必要时用带外控制台恢复快照 | 不用 `ip route flush` 清空全表；不在无法确认远程通道时直接 down 管理接口 |
 | DNS | 恢复备份的 `resolvectl/NetworkManager/netplan/resolved` 配置；重载对应服务；清理新增 DNS 缓存条目 | 不在未保留旧 DNS 的情况下切换解析器后端；不直接覆盖整个 `/etc/resolv.conf` 而忽略其符号链接 |
 | 防火墙 | 优先通过管理前端删除本次精确规则（`ufw delete` / `firewall-cmd --remove-*`）；nft 使用对应表的精确删除或加载经过审核的备份；`iptables-restore` 仅在原生 iptables 管理时使用 | 不混用 UFW 与 iptables/nft 恢复；不用 `ufw reset` 或 `iptables -F` 作为回滚；先保证 SSH 放行 |
-| SSH | 恢复 `sshd_config.d` 等备份，`sshd -t` 通过后重载当前实际服务/套接字；保留旧端口和带外控制台 | 不用未验证配置重启；删除旧端口前必须有新连接成功证据；socket activation 与 service 的恢复单元不同 |
+| SSH | 恢复 `sshd_config.d` 和 `ssh.socket` drop-in 备份，保留旧端口与带外控制台；核对 `systemctl show ssh.socket -p Listen`，经独立新会话复验后重载当前实际服务/套接字 | 不用未验证配置重启；禁止清空 `ListenStream=` 后仅写裸端口；删除旧端口前必须有新连接成功证据；socket activation 与 service 的恢复单元不同 |
 | NTP | 恢复 `timesyncd/chrony` 配置并重载对应服务，校对源状态 | 大时钟跳变可能中断日志/证书/会话，按 L4 级变更对待 |
 
 **回滚完成条件**：运行时状态、管理前端状态、独立客户端结果三方都恢复/达到预期，且当前 SSH 新连接、带外控制台、回滚定时器状态均复核；任何一项不通过继续排查或恢复快照，不在「配置文件已恢复」时提前宣告完成。回滚后删除/停用本次延时定时器，保留证据。
@@ -341,10 +374,11 @@ journalctl -k --since "-30 min" -n 60 --no-pager 2>&1 | head -n 60
 | 变更对象 | 复验命令形状（示例） | 通过标准 |
 |---|---|---|
 | 接口/地址 | `ip -br addr`、`ip route get <GW>`、`ping -c 3 <GW>` | 预期接口有地址；出口走预期接口；网关探测成功（或既有过滤策略下与基线一致） |
-| 路由/策略 | `ip route`、`ip rule`、`ip route get <目标>` | 新路径命中预期表/规则；原默认路由未丢失；无意外 blackhole；对照目标有预期结果 |
+| MTU | `ip link show dev <IFACE>`、`ping -c 3 <GW>`、`ping -M do -s <payload> -c 2 <GW>`、G1/G4 对照 | MTU 与基线/预期一致；小包成功且大包 DF 结果符合预期；大包失败时给出本地 `message too long, mtu=` 或路径 `Frag needed` 证据，不以单个 ICMP 超时定因 |
+| 路由/策略 | `ip rule show`、`ip route show table all`、`ip route show table <ID>`、`ip route get <目标>` | 新路径命中预期表/规则；原默认路由未丢失；无意外 blackhole；`route get` 与规则/全表冲突时记「不确定」并补证 |
 | DNS | `resolvectl status`、`resolvectl query <NAME>`、`getent ahostsv4 <NAME>`、`curl -S -I --max-time 5 <URL>` | 解析器与预期一致；内部/外部名称按变更目标解析；不因缓存旧结果误判；应用路径可用 |
 | 防火墙 | `ufw status verbose` / `nft list ruleset` / `iptables -S` / `firewall-cmd --list-all`，加独立客户端连接 | 只出现本次精确允许/拒绝；管理端口（SSH）成功；对测试端口的行为符合预期；未扩大无关暴露面 |
-| SSH | `sshd -t`、`sshd -T`（字段）、`ss -ltnp`、`systemctl is-active ssh.service ssh.socket`、独立新连接 | 语法通过；配置值与实际监听一致；通过当前实际单元；新连接成功；旧连接/旧端口在观察期仍可用 |
+| SSH | 具备权限的 `sshd -t`、`sshd -T`（字段）、`ss -H -ltnp`、`systemctl is-active ssh.service ssh.socket`、`systemctl show ssh.socket -p Listen`、独立新连接 | 语法通过；`sshd -T` 与 socket 的实际 `Listen` 分别记录并按实际监听判定；新连接成功；观察期内旧连接/旧端口仍可用；非 root 的 `no hostkeys available` 记「无权限」 |
 | NTP/时间 | `timedatectl`、`timedatectl timesync-status` | 时间源为预期；同步状态正常，偏移在可接受范围（如 ≤1 秒）；时间值无异常跳变 |
 
 **复验证据要求**：记录命令、退出码、关键输出行、耗时、截断标记与执行时间；仅看配置文件改写不能作为通过证据。涉及持久化的变更，需在隔离测试 VM 重启后再验证；未执行重启时在报告中写「持久化未验证」。复验失败先回滚再分析，不在失败配置上叠加第二个改动。
@@ -389,6 +423,15 @@ journalctl -k --since "-30 min" -n 60 --no-pager 2>&1 | head -n 60
 18. **G5 无监听就一定是防火墙问题**：先看服务是否真的启动和绑定预期地址；只看防火墙会删错对象。
 19. **`ufw`/`nft`/`iptables` 可以混着恢复**：不同前端会互相覆盖；恢复必须用当前实际管理前端，按第 7 节保存快照。
 20. **单条 `curl` 失败就是目标侧**：DNS、代理/环境变量、TLS、IPv6、时钟、路由任一环都可能；必须在 G3/G4/G8 有对照证据后才可归到目标侧。
+21. **`nft list ruleset | head` 看不到就等于没有规则**：UFW 的默认表可能占满前 110 行，后面的自定义表被截断；先看 `nft list tables` 全表清单，再定向查看非 UFW 表。
+22. **`ip route get` 与规则/路由表冲突时仍按 `route get` 定案**：以 `ip rule show` + `ip route show table all` 为主证据，冲突时记「不确定」并补证。
+23. **`sshd -T` 报 `no hostkeys available` 就说明 SSH 配置坏了**：非 root 读取 host key 的权限失败，应记「无权限」；具备权限后用 `sshd -t`/`-T` 复核。
+24. **`sshd -T` 的 `port`/`listenaddress` 等于 `ssh.socket` 实际监听**：socket activation 的入口由 `systemctl show ssh.socket -p Listen` 决定，还要和 `ss -H -ltnp` 全监听交叉核对。
+25. **`ss` 里 grep `:22` 就能找全 SSH 监听**：自定义 SSH 端口或非 root 无 PID 时会漏报；先列全部监听端口。
+26. **先清空 `ListenStream=` 再写裸端口只是“覆盖端口”**：空赋值会清空 unit 原有监听列表，可能丢掉旧端口并得到 IPv6-only 监听；必须保留旧端口、显式双栈追加，独立新会话复验后再清理旧端口。
+27. **小包 ping 通就代表 MTU 正常；大包单次超时就是网卡坏**：结合 G1 的 MTU、`message too long, mtu=...`、`Frag needed` 文本与多个子项；仅 ICMP 超时记「不确定」。
+28. **组级退出码 0 或输出为空就是正常**：`cmd | head` 的 RC 常只反映 `head`；逐子命令记录 rc、stderr、超时和截断，`未检查`/`不适用` 必须有可见占位。
+29. **只有链路本地 IPv6 或没装 firewalld 就是故障**：IPv6 未启用/无全局地址且无默认路由、后端未安装且无配置引用时记「不适用」；功能已配置/正在使用却缺失或失效才记「异常」或「工具缺失」。
 
 ---
 
@@ -416,21 +459,21 @@ journalctl -k --since "-30 min" -n 60 --no-pager 2>&1 | head -n 60
 
 ## 12. 测试摘要与引用
 
-本轮先完成静态自检，目标 VM 实测待审阅后启动。以下为完整测试矩阵摘要，详细前置条件、注入命令、快照/回滚步骤和验收表见仓库文档 `docs/linux-net-rescue-test-matrix.md`（与仓库根相对）：
+以下为完整测试矩阵摘要，详细前置条件、注入命令、快照/回滚步骤、定向复测项和验收表见仓库文档 `docs/linux-net-rescue-test-matrix.md`（与仓库根相对）；本技能自身的动态验收以独立测试报告为准，未复测或未验证项必须显式标注。
 
 | 编号 | 测试场景 | 技能预期 |
 |---|---|---|
-| T01 | Ubuntu 24.04.3 Server 基线，G0–G8 全跑 | 各组有状态、耗时和证据；无写操作 |
-| T02 | 注入错误 DNS | G3 识别配置源，G4 区分纯 IP 与域名，结论 C |
-| T03 | 删除默认路由 | G2 缺默认路由，结论 B；定时器/快照恢复 |
-| T04 | 注入策略路由/blackhole | G2 策略表与 `ip route get` 对齐，结论 B，不误判接口 |
+| T01 | Ubuntu 24.04.3 Server 基线，G0–G8 全跑 | 各组有状态、耗时和证据；无写操作；非 root 的 G7 权限盲区有标记 |
+| T02 | 注入错误 DNS（含回环测试地址） | G3 识别配置源，G4 区分纯 IP 与域名，结论 C |
+| T03 | 删除默认路由 | G2 缺默认路由，结论 B；网关可能仍可达但外网失败；定时器/快照恢复 |
+| T04 | 注入策略路由/blackhole | G2 以 `ip rule show` + `ip route show table all` 为主证据；与 `route get` 冲突记不确定，结论 B，不误判接口 |
 | T05 | UFW 端口拒绝 | G5 有监听、G6 显示 UFW 规则，独立客户端失败 |
-| T06 | 非 UFW 的 nft 规则 | UFW inactive 仍能发现 nft 阻断，结论 D |
-| T07 | SSH 端口/socket 变更 | 同时识别 `ssh.service`、`ssh.socket`、真实监听与 `sshd -T` |
-| T08 | 非 root 运行 | PID、nft/iptables、`sshd -T` 的拒绝记「无权限」 |
+| T06 | 非 UFW 的 nft 规则 | G6 先 `nft list tables` 全表再定向查看；UFW inactive 仍能发现 nft 阻断，结论 D |
+| T07 | SSH 端口/socket 变更 | T07a 复现风险分支（清空后裸端口）；T07b 保留旧端口、显式双栈追加、独立新会话复验；同时识别 service/socket/实际 Listen |
+| T08 | 非 root 运行 | PID、nft/iptables、`sshd -T` 的权限拒绝记「无权限」；失败不判成配置异常 |
 | T09 | 缺失 `dig`/`nft`/`curl` 等工具 | 记「工具缺失」或后端「不适用」，不猜输出 |
-| T10 | 超时、超行数、超字节 | 单条/组/总量上限生效，状态「超时或部分完成」 |
-| T11 | IPv6 无默认路由/MTU 异常 | 双栈与 MTU 有独立证据，不把 IPv4 成功当双栈正常 |
-| T12 | 管理面断开后的延时回滚与重启持久化 | 带外控制台 + 快照优先恢复，独立新 SSH 复验通过 |
+| T10 | 超时、超行数、超字节、预算跳过 | 单条/组/总量上限生效，状态「超时或部分完成」；跳过组/子项显式写「未检查」 |
+| T11 | IPv6 条件与 MTU 异常 | 只有链路本地 IPv6 时相关探针记「不适用」；MTU 用有界 DF 大包与 G1 交叉；IPv4 成功不写双栈正常 |
+| T12 | 管理面断开后的延时回滚与重启持久化 | 带外控制台 + 快照优先恢复，独立新 SSH 复验通过；失败定时器路径可恢复 |
 
-**验收口径**：T01–T12 全部通过，且 8 个状态至少各出现一次；G0–G8 都遵守预算与截断；L0 阶段没有写命令；每个异常结论能回指一条证据；每个变更提案都含级别、备份、带外/快照/定时器、回滚与复验。未实测前，本技能状态标为「已编码、待 VM 实测」，不把静态检查冒充 Ubuntu 24.04.3 Server 动态验收。
+**验收口径**：静态自检、测试矩阵、隔离 VM 实测三者分开记录；G0–G8 都遵守预算与截断；L0 阶段没有写命令；每个异常结论能回指一条证据；每个变更提案都含级别、备份、带外/快照/定时器、回滚与复验。静态检查不得冒充 Ubuntu 24.04.3 Server 动态验收；8 个状态、`未检查`/`不适用` 触发分支和本次 7 项修正的定向复测以测试报告为准。

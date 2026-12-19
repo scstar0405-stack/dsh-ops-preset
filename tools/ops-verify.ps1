@@ -428,6 +428,9 @@ $skillSpec = @(
       '带外控制台', '延时回滚定时器', '虚拟机快照', '回滚', '复验', '常见误判',
       'Ubuntu 24.04.3 Server', 'ubuntu-24.04.3-live-server-amd64.iso', 'ssh.socket',
       'resolvectl', 'networkctl', 'nft list ruleset', 'ufw status',
+      'nft list tables', 'ip rule show', 'ip route show table all', 'ping -M do -s',
+      'ListenStream=', '显式双栈', 'ss -H -ltnp', 'no hostkeys available',
+      '组级退出码', '未检查(reason=budget<8s)', '不适用(reason=no_ipv6_default_route)',
       'net_rescue-<TAG>-<YYYY-MM-DD>.md', 'docs/linux-net-rescue-test-matrix.md',
       'ops-change-safety', 'ops-linux-host-triage', 'ops-linux-quick-triage') }
   @{ Name = 'ops-tool-selfcheck'; Dir = 'common'; MinBytes = 4000; Needles = @(
@@ -483,7 +486,10 @@ if (Test-Path $netRescueDocPath) {
       'Ubuntu 24.04.3 Server', 'ubuntu-24.04.3-live-server-amd64.iso', 'G0–G8', 'T01–T12',
       '8 个统一状态', 'L0–L4', 'T05', 'UFW', 'T06', 'nft', 'ssh.socket', 'T08', '无权限',
       'T09', '工具缺失', 'T10', '超时或部分完成', 'T11', 'MTU', 'T12',
-      '带外控制台', '延时回滚定时器', '快照', '回滚', '复验', '误判'
+      '带外控制台', '延时回滚定时器', '快照', '回滚', '复验', '误判',
+      'T02b', 'T03', 'T06', 'T07a', 'T07b', 'T11', '127.0.0.1', '网关仍可能',
+      'nft list tables', 'ip rule show', 'ip route show table all', 'ping -M do -s',
+      '显式双栈', 'ss -H -ltnp', 'no hostkeys available', '未检查(reason=budget<8s)'
   )) {
     Check ("Linux 网络急救测试矩阵含「{0}」" -f $n) ($netRescueDoc.Contains($n))
   }
