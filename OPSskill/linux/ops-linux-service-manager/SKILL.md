@@ -92,7 +92,7 @@ description: "Linux 服务管理（Ubuntu 24.04.3 Server 基线）：按 G0–G8
 - **只读**：只能运行查询、读取、统计与有界解析；不得执行 `systemctl` 的写入动作、`journalctl` 的清理动作、`systemd-analyze plot`、`systemd-run`、`systemd-escape` 之外的生成文件动作；不得读取 `/etc/shadow`、私钥或无边界地 `/proc/*/environ`。
 - **不用 `sudo` 代替权限判断**：当前用户无权限时记「无权限」；需要 root 才能看清的字段（journal、`/proc/<pid>/environ`、部分 unit 文件、`systemd-analyze` 片段）写入盲区，后续在变更单中说明如何补证。
 - **不群扫、不无界枚举**：只围绕用户给出的 `<UNIT>` 取证；`--failed`、`list-jobs`、`list-timers` 等全局视图只取有限条并注明是全局线索，不扫全部 unit、不读取所有日志。
-- **不读敏感明文**：G4 的 `Environment=`/`EnvironmentFiles=` 可能含口令/Token/私钥；报告只保留变量名，值按 `*PASS*`/`*TOKEN*`/`*SECRET*`/`*KEY*`/`*CREDENTIAL*` 等模式遮蔽，命令行的 `args` 同理。备份与原始证据留在受控本机路径。
+- **不读敏感明文**：G3 的 `systemctl cat` 原文与 G4 的 `Environment=`/`EnvironmentFiles=` 可能含口令/Token/私钥；**原始证据与报告输出都必须先脱敏**，值统一替换为 `<redacted>`，报告中最多保留变量名（G3 的 `Environment=` 行可整行替换为 `Environment=<redacted>`，不得直接粘贴未经脱敏的 `systemctl cat` 原文）。无法可靠过滤时删除敏感行并记「不确定」；命令行的 `args` 同理。需保留的原始证据只写入受控加密/最小权限目录并记录路径，不进入仓库或对外报告。
 - **不把写盘当 L0**：本技能的输出报告是唯一允许的落盘产物；备份、回滚脚本、临时 unit 属于 >L0 的变更准备，获准后按变更单执行，不能混在本轮只读命令里。
 
 ---
@@ -146,21 +146,21 @@ printf "== jobs ==\n"; systemctl list-jobs --no-pager --no-legend 2>&1 | head -n
 ' _ "<UNIT>" 2>&1 | head -n 140
 ```
 
-判读：**顺序（Before/After）不产生依赖，依赖（Requires/Wants）也不自动保证顺序**；`Wants` 是弱依赖，子项失败通常不拖垮父项；`Requires`/`BindsTo` 失败会按语义传播；`PartOf` 影响 stop/restart 传播。`list-dependencies` 只展示当前可见/加载的依赖，可能漏掉未加载或静态定义的逆向关系，必须与 `show` 的属性和 `--reverse --all` 交叉看。`list-jobs` 的等待/运行 job 是启动卡住的关键线索；Job 超时先看 G5/G7 和依赖，不要直接归为 unit 本身。没有反向依赖时记「不适用(reason=no_reverse_dependency)」而不是「正常」。
+判读：**顺序（Before/After）不产生依赖，依赖（Requires/Wants）也不自动保证顺序**；`Wants` 是弱依赖，子项失败通常不拖垮父项；`Requires`/`BindsTo` 失败会按语义传播；`PartOf` 影响 stop/restart 传播。`list-dependencies` 只展示当前可见/加载的依赖，可能漏掉未加载或静态定义的逆向关系，必须与 `show` 的属性和 `--reverse --all` 交叉看。`list-jobs` 的等待/运行 job 是启动卡住的关键线索；Job 超时先看 G5/G7 和依赖，不要直接归为 unit 本身。没有反向依赖时记「不适用(reason=no_reverse_dependency)」而不是「正常」。**ordering cycle 的运行态陷阱**：出现排序环时，`systemctl start` 的退出码可能仍为 0，但 unit 最终可能停在 `inactive/dead`（或启动 job 被取消），不能以 `RC=0` 断言已启动；必须联合 G2 的依赖/环路属性与 `list-jobs`、G3 的 `systemd-analyze verify`、G1 的 `ActiveState`/`SubState`/`Result` 和 G5 journal 判读，若没有 G1 `active/running` 与 job 完成证据，结论记「不确定」或「异常」。
 
 ### G3 fragment、drop-in、加载路径与静态校验（9 秒）
 
 ```bash
 timeout 9s bash -c '
 v="$1"
-printf "== cat ==\n"; systemctl cat --no-pager "$v" 2>&1 | head -n 100
+printf "== cat ==\n"; systemctl cat --no-pager "$v" 2>&1 | sed -E "s/^[[:space:]]*Environment=.*/Environment=<redacted>/" | head -n 100
 printf "== fragment/drop-in paths ==\n"; systemctl show "$v" -p FragmentPath,SourcePath,DropInPaths,UnitFileState,UnitFilePreset,Transient,LoadState,Usage,Names 2>&1
 printf "== unit search paths ==\n"; systemd-analyze unit-paths 2>&1 | head -n 30
 printf "== verify ==\n"; timeout 4s systemd-analyze verify "$v" 2>&1 | head -n 40
 ' _ "<UNIT>" 2>&1 | head -n 140
 ```
 
-判读：`systemctl cat` 按**实际加载顺序**列出片段与全部 drop-in，文件头部注释给出路径；不要只看某个文件名猜覆盖关系。unit 路径优先级通常为 `/etc/systemd/system` > `/run/systemd/system` > `/usr/local/lib/systemd/system` > `/usr/lib/systemd/system`，同名片段/同名 drop-in 高优先级目录遮蔽低优先级目录；同一 drop-in 目录内按文件名字典序加载，后加载的赋值覆盖前值，空的 `ExecStart=`、`Environment=`、`ListenStream=` 等会清空此前列表/值。模板 unit（`foo@.service`）的实例 `foo@bar.service` 还可能读取 `foo@.service.d` 和实例 drop-in，`systemctl cat <INSTANCE>` 是主证据。`systemd-analyze verify` 是静态读取而非当前 manager 的运行时判定；它可能因依赖/模板/环境噪声给出警告，逐条保留原文和 RC，不能替代 `systemctl show/status`。
+判读：`systemctl cat` 按**实际加载顺序**列出片段与全部 drop-in，文件头部注释给出路径；不要只看某个文件名猜覆盖关系。unit 路径优先级通常为 `/etc/systemd/system` > `/run/systemd/system` > `/usr/local/lib/systemd/system` > `/usr/lib/systemd/system`，同名片段/同名 drop-in 高优先级目录遮蔽低优先级目录；同一 drop-in 目录内按文件名字典序加载，后加载的赋值覆盖前值，空的 `ExecStart=`、`Environment=`、`ListenStream=` 等会清空此前列表/值。模板 unit（`foo@.service`）的实例 `foo@bar.service` 还可能读取 `foo@.service.d` 和实例 drop-in，`systemctl cat <INSTANCE>` 是主证据。**G3 输出脱敏前置**：示例命令在输出前把 `Environment=` 行整行替换为 `Environment=<redacted>`；原始 `systemctl cat` 输出不得直接落证或进入报告，自建命令绕开过滤器时也必须按第 7 节规则过滤；无法可靠识别敏感值时删除整行并记「不确定」，变量名只从经过去值的 G4 字段获取。`systemd-analyze verify` 是静态读取而非当前 manager 的运行时判定；它可能因依赖/模板/环境噪声给出警告，逐条保留原文和 RC，不能替代 `systemctl show/status`。
 
 ### G4 运行用户、环境、工作目录、限制与沙箱（12 秒）
 
@@ -414,7 +414,7 @@ systemctl is-enabled "$UNIT" > "$BK/enabled-before.txt" 2>&1 || true
 17. **masked 和 disabled 是一回事**：`disable` 只删安装链接，unit 仍可被依赖/手工启动；`mask` 通常链接到 `/dev/null`，会阻止启动并压过其他片段；`unmask` 也不会自动 enable；先记录原始 symlink 和状态。
 18. **只检查 `foo.service` 本体就是看全模板 unit**：`foo@bar.service` 还会读模板片段与 `foo@.service.d`/实例 drop-in；`systemctl get-default`、alias、generator 也可能产生 unit；用 `systemctl cat "$UNIT"`、`FragmentPath`/`DropInPaths`、模板展开核对。
 19. **`list-dependencies` 显示了依赖/After 就等于依赖成立**：`After`/`Before` 只排序、不拉起，`Wants` 是弱依赖且失败通常不拖垮父项，`list-dependencies` 还可能漏掉未加载/静态或逆向关系；用 `show` 的 Requires/Wants/After/Before、`--reverse --all` 和实际 `list-jobs` 交叉验证。
-20. **依赖失败/启动超时只会在 `systemctl status` 里显示**：`requires` 传播、ordering cycle、启动 job 卡住可能只在 `systemd-analyze verify`、`list-jobs`、journal 或 failed 全局列表中出现；不要仅看单个 unit 的 status。
+20. **依赖失败/启动超时只会在 `systemctl status` 里显示**：`requires` 传播、ordering cycle、启动 job 卡住可能只在 `systemd-analyze verify`、`list-jobs`、journal 或 failed 全局列表中出现；不要仅看单个 unit 的 status。特别地，ordering cycle 下 `systemctl start` 退出码可能为 0，但 unit 最终为 `inactive/dead`；必须联合 G2 依赖/环路、G3 `verify`、G1 unit 状态、G5 journal 与 job 列表判读，不能把 RC=0 当成启动成功。
 21. **所有环境变量都在 `systemctl show -p Environment` 里**：`EnvironmentFiles=` 只列路径、不展开内容；shell/PAM 变量、`PassEnvironment`、`Credential`、`WorkingDirectory`/RootDirectory 下的文件都会影响进程；`Environment=` 值可能含密钥，报告必须脱敏，不能盲信或盲抄。
 22. **非 root 看不到 journal/status 输出就等于没有日志或没有故障**：journal 访问受 `systemd-journal` 组/ACL 限制，`/proc/<pid>/environ` 也会拒绝；记「无权限」并说明所需权限，不把权限缺失判成「没有异常」。
 23. **journal 没有输出就代表服务没有失败/没有日志**：`Storage=none`/volatile、日志已轮转/`--vacuum` 清理、rate-limit、时钟偏差、当前 boot 范围、unit 名/实例不匹配、容器/namespace 都可能让日志为空；看 `--disk-usage`、`--list-boots`、journald 配置和时钟，空输出记「不确定」或「未检查」。
