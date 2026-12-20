@@ -30,7 +30,7 @@ description: 'Use when the ops preset itself misbehaves — a plugin row fails t
 | 现象 | 走哪份 |
 |---|---|
 | 插件行加载失败、工具报错、菜单/路由不对、`--dump-config` 异常 | **本技能** |
-| 机器本身慢、卡、蓝屏、断网、盘满、服务异常 | Windows 走 `ops-win-perf-triage` / `ops-emulator-vmm-bsod` / `ops-win-net-rescue` / `系统盘清理.skill`；Linux 断网走 `ops-linux-net-rescue`（`Linux网络急救.skill` / `LinuxNetRescue.skill`），Linux 服务起不来、unit/依赖/drop-in/journal 异常走 `ops-linux-service-manager`（`Linux服务管理.skill` / `LinuxServiceManager.skill`），其余 Linux 问题走 `ops-linux-host-triage` / `ops-linux-quick-triage` 等对应技能 |
+| 机器本身慢、卡、蓝屏、断网、盘满、服务异常 | Windows 走 `ops-win-perf-triage` / `ops-emulator-vmm-bsod` / `ops-win-net-rescue` / `系统盘清理.skill`；Linux 断网走 `ops-linux-net-rescue`（`Linux网络急救.skill` / `LinuxNetRescue.skill`），Linux 服务起不来、unit/依赖/drop-in/journal 异常走 `ops-linux-service-manager`（`Linux服务管理.skill` / `LinuxServiceManager.skill`），Linux 磁盘满、inode 耗尽、目录占用、日志缓存或容器卷占空间走 `ops-linux-disk-clean`（`Linux磁盘清理.skill` / `LinuxDiskClean.skill`），其余 Linux 问题走 `ops-linux-host-triage` / `ops-linux-quick-triage` 等对应技能 |
 | 已经定位到要改什么、准备动手 | `变更护栏.skill`（`ops-change-safety`） |
 | 要把结论写成正式交付物 | `事件报告.skill`（`ops-incident-report`） |
 

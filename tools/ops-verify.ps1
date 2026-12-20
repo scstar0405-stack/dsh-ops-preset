@@ -263,12 +263,12 @@ $menuNeedles = @(
   @{ Label = '人设：英文下加载边界不放松'; Test = { param($t) $t -match '不因换成英文就放松' } },
   @{ Label = '人设：slug+后缀混写按 slug 命中'; Test = { param($t) $t -match 'slug 加后缀的混写时，按 slug 命中' } },
   @{ Label = '人设：OS 自动路由（Windows 出 common+win）'; Test = { param($t) ($t -match 'Windows → 菜单只出 `common \+ win`') -and ($t -match '`common \+ win`（16 份）') } },
-  @{ Label = '人设：OS 自动路由（Linux 出 common+linux）'; Test = { param($t) ($t -match 'Linux → 只出 `common \+ linux`') -and ($t -match '`common \+ linux`（8 份）') } },
+  @{ Label = '人设：OS 自动路由（Linux 出 common+linux）'; Test = { param($t) ($t -match 'Linux → 只出 `common \+ linux`') -and ($t -match '`common \+ linux`（9 份）') } },
   @{ Label = '人设：OS 判定依据含 tool-bash / tool-pwsh'; Test = { param($t) ($t -match '`tool-bash` 可用而 `tool-pwsh` 被禁用') -and ($t -match '`tool-pwsh` 可用而 `tool-bash` 被禁用') } },
   @{ Label = '人设：判不出 OS 时先问一句，不许猜'; Test = { param($t) $t -match '当前是 Windows 还是 Linux' -and $t -match '不许猜' } },
   @{ Label = '人设：手动呼出 linuxskill'; Test = { param($t) ($t -match '`linuxskill` / `呼出 linuxskill`') -and ($t -match '当前为 Linux 技能视图') } },
   @{ Label = '人设：手动呼出 winskill'; Test = { param($t) ($t -match '`winskill` / `呼出 winskill`') -and ($t -match '当前为 Windows 技能视图') } },
-  @{ Label = '人设：手动呼出 allskill / 全部技能'; Test = { param($t) ($t -match '`allskill` / `全部技能`') -and ($t -match '输出全部 20 份') } },
+  @{ Label = '人设：手动呼出 allskill / 全部技能'; Test = { param($t) ($t -match '`allskill` / `全部技能`') -and ($t -match '输出全部 21 份') } },
   @{ Label = '人设：跨平台视图中同功能带平台标记'; Test = { param($t) ($t -match '`快速巡检-Windows\.skill`') -and ($t -match '`快速巡检-Linux\.skill`') } },
   @{ Label = '人设：手动视图只对当前会话有效'; Test = { param($t) $t -match '视图只对当前会话有效' } },
   @{ Label = '人设：系统盘清理技能进菜单（中英名 + 锚点）'; Test = { param($t) ($t -match '系统盘清理\.skill') -and ($t -match 'SysDiskClean\.skill') -and ($t -match 'ops-win-sysdisk-clean') } },
@@ -285,6 +285,7 @@ $menuNeedles = @(
   @{ Label = '人设：任务计划程序追源加载边界与只读护栏（T1–T5，不禁用/删除/修改）'; Test = { param($t) ($t -match '-Mode Task') -and ($t -match 'T1–T5') -and ($t -match '不禁用、不删除、不修改') -and ($t -match 'ops-change-safety') } },
   @{ Label = '人设：Linux 网络急救的加载边界与恢复口径'; Test = { param($t) ($t -match 'ops-linux-net-rescue') -and ($t -match 'Linux网络急救\.skill') -and ($t -match '带外控制台') -and ($t -match '延时回滚定时器') -and ($t -match 'VM 快照') -and ($t -match '8 个状态') } },
   @{ Label = '人设：Linux 服务管理的加载边界与恢复口径'; Test = { param($t) ($t -match 'ops-linux-service-manager') -and ($t -match 'Linux服务管理\.skill') -and ($t -match 'LinuxServiceManager\.skill') -and ($t -match '带外控制台') -and ($t -match '延时回滚定时器') -and ($t -match 'VM 快照') -and ($t -match '8 个状态') -and ($t -match '总预算 90 秒') } },
+  @{ Label = '人设：Linux 磁盘清理的加载边界与恢复口径'; Test = { param($t) ($t -match 'ops-linux-disk-clean') -and ($t -match 'Linux磁盘清理\.skill') -and ($t -match 'LinuxDiskClean\.skill') -and ($t -match '无界遍历') -and ($t -match 'C0–C3/X') -and ($t -match '8 个状态') -and ($t -match '总预算 90 秒') -and ($t -match '顶层探针 ≤60') } },
   @{ Label = '人设：另一平台技能不进菜单也不主动加载'; Test = { param($t) $t -match '不进菜单、也不主动加载' } }
 )
 foreach ($m in $menuNeedles) {
@@ -301,6 +302,7 @@ $menuMap = @(
   @{ Slug = 'ops-linux-quick-triage';  Zh = 'Linux快检.skill';   En = 'LinuxQuickTriage.skill' },
   @{ Slug = 'ops-linux-net-rescue';    Zh = 'Linux网络急救.skill'; En = 'LinuxNetRescue.skill' },
   @{ Slug = 'ops-linux-service-manager'; Zh = 'Linux服务管理.skill'; En = 'LinuxServiceManager.skill' },
+  @{ Slug = 'ops-linux-disk-clean';    Zh = 'Linux磁盘清理.skill'; En = 'LinuxDiskClean.skill' },
   @{ Slug = 'ops-win-sysdisk-clean';   Zh = '系统盘清理.skill';   En = 'SysDiskClean.skill' },
   @{ Slug = 'ops-win-fulldisk-clean';  Zh = '全盘清理.skill';     En = 'FullDiskClean.skill' },
   @{ Slug = 'ops-win-net-rescue';      Zh = '网络急救.skill';     En = 'NetRescue.skill' },
@@ -322,7 +324,7 @@ foreach ($m in $menuMap) {
     '中文名、英文名、括号锚点缺任何一处都会让菜单路由有歧义'
 }
 
-# ── 5. 二十份技能的完整性（common 4 / win 12 / linux 4） ──────────────────
+# ── 5. 二十一份技能的完整性（common 4 / win 12 / linux 5） ──────────────────
 $skillSpec = @(
   @{ Name = 'ops-change-safety'; Dir = 'common'; MinBytes = 9000; Needles = @(
       '先定级', '回滚模板集', '批量变更', 'pnputil', 'nft list ruleset', 'systemctl revert',
@@ -448,6 +450,18 @@ $skillSpec = @(
       'service_manager-<TAG>-<YYYY-MM-DD>.md', 'docs/linux-service-manager-test-matrix.md',
       '未检查(reason=budget<8s)', '不适用(reason=no_exec_reload)',
       'ops-change-safety', 'ops-linux-host-triage', 'ops-linux-net-rescue') }
+  @{ Name = 'ops-linux-disk-clean'; Dir = 'linux'; MinBytes = 40000; Needles = @(
+      'Linux 磁盘清理', 'G0–G8', 'G0', 'G8', '正常', '异常', '不确定', '未检查',
+      '无权限', '不适用', '工具缺失', '超时或部分完成', '90 秒', '60 条', '8 个统一状态',
+      'L0', 'L1', 'L2', 'L3', 'L4', '三道闸门', '核对校验', '危险操作确认', '人工最后授权',
+      '带外控制台', '延时回滚定时器', 'VM 快照', '回滚', '复验', '常见误判',
+      'Ubuntu 24.04.3 Server', 'df -B1 -T', 'df -i -T', 'findmnt', 'du -x', 'lsof +L1',
+      'journalctl --disk-usage', 'btrfs', 'lvs', 'quota', 'snap', 'podman',
+      'C0', 'C3', '禁用无界遍历', '-xdev', '-maxdepth 6', 'pre-disk-clean',
+      '/var/backups/ops-disk-clean/<UTC>-<ID>/', '27 条', '未检查(reason=budget<8s>)',
+      '不适用(reason=no_btrfs)', 'docs/linux-disk-clean-test-matrix.md',
+      'ops-change-safety', 'ops-linux-host-triage', 'ops-linux-net-rescue',
+      'ops-linux-service-manager') }
   @{ Name = 'ops-tool-selfcheck'; Dir = 'common'; MinBytes = 4000; Needles = @(
       '工具自检', 'ops_tool_snapshot', 'settings/tool-selfcheck.json', 'L0',
       'session-start', 'menu', 'after-compaction', 'task-gap', 'manual',
@@ -457,7 +471,7 @@ $skillSpec = @(
 )
 
 $skillsRoot = Join-Path $BundleRoot 'OPSskill'
-$platExpect = @{ common = 4; win = 12; linux = 4 }
+$platExpect = @{ common = 4; win = 12; linux = 5 }
 foreach ($plat in 'common','win','linux') {
   $platDir = Join-Path $skillsRoot $plat
   Check ("OPSskill/{0} 存在" -f $plat) (Test-Path $platDir) $platDir
@@ -468,7 +482,7 @@ foreach ($plat in 'common','win','linux') {
 }
 $strayDirs = @(Get-ChildItem $skillsRoot -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -notin 'common','win','linux' })
 Check 'OPSskill 根下没有遗留的扁平技能目录（只保留 common/win/linux）' ($strayDirs.Count -eq 0) (($strayDirs | ForEach-Object Name) -join ',')
-Check ("技能总数 = 20（当前 {0}）" -f (@($skillSpec).Count)) (@($skillSpec).Count -eq 20)
+Check ("技能总数 = 21（当前 {0}）" -f (@($skillSpec).Count)) (@($skillSpec).Count -eq 21)
 
 foreach ($s in $skillSpec) {
   $name = $s.Name
@@ -537,6 +551,31 @@ if (Test-Path $svcMgrSkillPath) {
   $svcMgrSection9 = [regex]::Match($svcMgrSkill, '(?ms)^## 9\..*?(?=^## 10\.)').Value
   $svcMgrMisjudgments = [regex]::Matches($svcMgrSection9, '(?m)^\d+\. ').Count
   Check 'Linux 服务管理常见误判恰为 25 条' ($svcMgrMisjudgments -eq 25) ("实际 {0} 条" -f $svcMgrMisjudgments)
+}
+
+# ── 5e. Linux 磁盘清理测试矩阵（Ubuntu 24.04.3 Server） ──────────────────
+$diskCleanDocPath = Join-Path $BundleRoot 'docs\linux-disk-clean-test-matrix.md'
+$diskCleanSkillPath = Join-Path $BundleRoot 'OPSskill\linux\ops-linux-disk-clean\SKILL.md'
+Check 'docs/linux-disk-clean-test-matrix.md 存在' (Test-Path $diskCleanDocPath) $diskCleanDocPath
+if (Test-Path $diskCleanDocPath) {
+  $diskCleanDoc = [IO.File]::ReadAllText($diskCleanDocPath, [Text.Encoding]::UTF8)
+  Check 'Linux 磁盘清理测试矩阵 ≥ 12000 B' ((Get-Item $diskCleanDocPath).Length -ge 12000) ("实际 {0} B" -f (Get-Item $diskCleanDocPath).Length)
+  foreach ($n in @(
+      'Ubuntu 24.04.3 Server', 'ubuntu-24.04.3-live-server-amd64.iso', 'G0–G8', 'T01–T12',
+      '8 个统一状态', 'L0–L4', 'C0–C3/X', 'T01', 'T12', 'loop', '专用挂载', 'pre-disk-clean',
+      'inode', '已删除', '句柄', '日志', '缓存', '容器', '卷', '非 root', '无权限', '不适用',
+      '工具缺失', '超时或部分完成', '未检查', '回滚', '复验', '快照', '27 条误判', '误判', '未执行',
+      '稀疏', '只读', '配额', 'btrfs', 'LVM', 'Docker/Podman', 'C0', 'C1', 'C2', 'C3', 'X'
+  )) {
+    Check ("Linux 磁盘清理测试矩阵含「{0}」" -f $n) ($diskCleanDoc.Contains($n))
+  }
+}
+if (Test-Path $diskCleanSkillPath) {
+  $diskCleanSkill = [IO.File]::ReadAllText($diskCleanSkillPath, [Text.Encoding]::UTF8)
+  Check 'Linux 磁盘清理 SKILL 引用独立测试矩阵' ($diskCleanSkill.Contains('docs/linux-disk-clean-test-matrix.md'))
+  $diskCleanSection9 = [regex]::Match($diskCleanSkill, '(?ms)^## 9\..*?(?=^## 10\.)').Value
+  $diskCleanMisjudgments = [regex]::Matches($diskCleanSection9, '(?m)^\d+\. ').Count
+  Check 'Linux 磁盘清理常见误判恰为 27 条' ($diskCleanMisjudgments -eq 27) ("实际 {0} 条" -f $diskCleanMisjudgments)
 }
 
 # ── 5b. 进程/服务溯源只读采集器 ────────────────────────────────────────────
@@ -609,7 +648,7 @@ Check '旧的 skills 目录已移除（技能只保留一处，避免重复发�
 foreach ($legacy in 'ops-host-triage','ops-quick-triage') {
   Check ("旧的扁平技能目录 OPSskill/{0} 已移除" -f $legacy) (-not (Test-Path (Join-Path $opsSkillRoot $legacy)))
 }
-Check '每个平台根下都有 SKILL.md（无一漏写）' (@(Get-ChildItem $opsSkillRoot -Recurse -Filter 'SKILL.md' -File -ErrorAction SilentlyContinue).Count -eq 20)
+Check '每个平台根下都有 SKILL.md（无一漏写）' (@(Get-ChildItem $opsSkillRoot -Recurse -Filter 'SKILL.md' -File -ErrorAction SilentlyContinue).Count -eq 21)
 # ── 7. 与破甲（dsh-purge）共存的文档口径 ─────────────────────────────────
 $readmePath = Join-Path $BundleRoot 'README.md'
 Check 'README.md 存在' (Test-Path $readmePath) $readmePath
