@@ -93,7 +93,7 @@
 
 运维模式的人设里给技能菜单定了统一渲染口径：第一列标题固定 `Skill`，内容用 `<功能简称>.skill`，用途列末尾用括号标真实 slug，点编号、说展示名、说真实 slug、说自然语言意图都落到同一份技能。
 
-技能按平台分三组：`common`（跨平台 4 份）、`win`（Windows 12 份）、`linux`（Linux 5 份），共 21 份。菜单默认**按当前 OS 自动过滤**：Windows 只出 `common + win`（16 份），Linux 只出 `common + linux`（9 份）。判定靠工具面（`tool-bash` 可用而 `tool-pwsh` 被禁用 ⇒ Linux；反之 ⇒ Windows），判不出一句就问，不许猜。跨平台审阅时用口令手动呼出：`linuxskill`（Linux 视图）、`winskill`（Windows 视图）、`allskill` / `全部技能`（21 份全出，带平台标记）；`toolcheck` / `工具自检` 直接出工具快照表。
+技能按平台分三组：`common`（跨平台 4 份）、`win`（Windows 13 份）、`linux`（Linux 5 份），共 22 份。菜单默认**按当前 OS 自动过滤**：Windows 只出 `common + win`（17 份），Linux 只出 `common + linux`（9 份）。判定靠工具面（`tool-bash` 可用而 `tool-pwsh` 被禁用 ⇒ Linux；反之 ⇒ Windows），判不出一句就问，不许猜。跨平台审阅时用口令手动呼出：`linuxskill`（Linux 视图）、`winskill`（Windows 视图）、`allskill` / `全部技能`（22 份全出，带平台标记）；`toolcheck` / `工具自检` 直接出工具快照表。
 
 中文（Windows 视图）：
 
@@ -111,10 +111,11 @@
 | 10 | `进程溯源.skill` | 后台进程来源与拉起链：L1–L5 分级、svchost 拆解、计划任务/服务/Run 反查（`ops-win-process-provenance`） | L0 只读 / 处置另走闸门 |
 | 11 | `服务溯源.skill` | 后台服务归属、依赖、ServiceDll 与启动链：S1–S5 分级（`ops-win-service-provenance`） | L0 只读 / 处置另走闸门 |
 | 12 | `任务计划程序追源.skill` | 计划任务归属、触发器、动作与活跃拉起链：T1–T5 分级，识别高频唤醒与僵尸任务（`ops-win-task-provenance`） | L0 只读 / 处置另走闸门 |
-| 13 | `变更护栏.skill` | 变更单、备份回滚、复验，含 Linux 回滚模板（`ops-change-safety`） | L1–L4 按级门禁 |
-| 14 | `事件报告.skill` | 七段报告骨架 + 归档（`ops-incident-report`） | L0 只读免授权 |
-| 15 | `Bug反馈.skill` | 预设报错/工具异常：只读根因初筛 + 强制脱敏导出反馈（`ops-bug-triage`） | L0 只读 / 写盘只落报告 |
-| 16 | `工具自检.skill` | 当前会话工具注册表快照与三态核对（`ops-tool-selfcheck`） | L0 只读免授权 |
+| 13 | `Windows服务管理.skill` | Windows 服务/驱动、依赖链、启动类型与恢复策略、服务账户、SCM 事件与启动耗时的 G0–G8 只读诊断（`ops-win-service-manager`） | L0 只读诊断 / 写入按 L1–L4 |
+| 14 | `变更护栏.skill` | 变更单、备份回滚、复验，含 Linux 回滚模板（`ops-change-safety`） | L1–L4 按级门禁 |
+| 15 | `事件报告.skill` | 七段报告骨架 + 归档（`ops-incident-report`） | L0 只读免授权 |
+| 16 | `Bug反馈.skill` | 预设报错/工具异常：只读根因初筛 + 强制脱敏导出反馈（`ops-bug-triage`） | L0 只读 / 写盘只落报告 |
+| 17 | `工具自检.skill` | 当前会话工具注册表快照与三态核对（`ops-tool-selfcheck`） | L0 只读免授权 |
 
 中文（Linux 视图）：
 
@@ -146,10 +147,11 @@
 | 10 | `ProcessProvenance.skill` | Background process origins and launch chains: L1–L5, svchost breakdown, task/service/Run trace (`ops-win-process-provenance`) | L0 read-only / actions gated separately |
 | 11 | `ServiceProvenance.skill` | Background service ownership, dependencies, ServiceDll and launch chain: S1–S5 (`ops-win-service-provenance`) | L0 read-only / actions gated separately |
 | 12 | `TaskProvenance.skill` | Scheduled task ownership, triggers, actions and active launch chain: T1–T5, high-frequency wake-ups and zombie tasks (`ops-win-task-provenance`) | L0 read-only / actions gated separately |
-| 13 | `ChangeGuard.skill` | Change plans, backups, rollback（`ops-change-safety`） | L1–L4 gated |
-| 14 | `IncidentReport.skill` | Seven-section report + archive（`ops-incident-report`） | L0 read-only |
-| 15 | `BugReport.skill` | Preset/tool failures: read-only triage + redacted bug report（`ops-bug-triage`） | L0 read-only / report is the only write |
-| 16 | `ToolCheck.skill` | Current-session tool registry snapshot and three-state check（`ops-tool-selfcheck`） | L0 read-only |
+| 13 | `WindowsServiceManager.skill` | Windows service/driver, dependency chain, start type and recovery policy, service account, SCM events and boot timing: G0–G8 read-only diagnosis (`ops-win-service-manager`) | L0 read-only diagnosis / changes L1–L4 |
+| 14 | `ChangeGuard.skill` | Change plans, backups, rollback（`ops-change-safety`） | L1–L4 gated |
+| 15 | `IncidentReport.skill` | Seven-section report + archive（`ops-incident-report`） | L0 read-only |
+| 16 | `BugReport.skill` | Preset/tool failures: read-only triage + redacted bug report（`ops-bug-triage`） | L0 read-only / report is the only write |
+| 17 | `ToolCheck.skill` | Current-session tool registry snapshot and three-state check（`ops-tool-selfcheck`） | L0 read-only |
 
 英文（Linux view）：
 
@@ -216,7 +218,7 @@
 | `cordis.patch.yml` | 两条 `insert`：`preset-ops`（`id: ops`、`name: 运维模式`、`order: 30`、59 字卡片简介）+ 人设（含四档沟通深度、首条回复状态角标、技能菜单规范）+ 工具面；以及 `ops-prefs` / `ops-preset-ui` 两个设置条目 |
 | `OPSskill/` | **运维模式的私有技能根**：`skill-filesystem` 挂 `common`/`win`/`linux` 三个子目录（它只扫直接子目录、不递归），预设自带私有 `skills` 注册表，所以运维会话的技能菜单里不会出现宿主自带/用户级/项目级的技能 |
 | `OPSskill/common/` | 跨平台技能（4 份）：`ops-change-safety`、`ops-incident-report`、`ops-bug-triage`、`ops-tool-selfcheck` |
-| `OPSskill/win/` | Windows 技能（12 份）：`ops-win-host-triage`、`ops-win-quick-triage`、`ops-emulator-vmm-bsod`、`ops-win-sysdisk-clean`、`ops-win-fulldisk-clean`、`ops-win-net-rescue`、`ops-win-perf-triage`、`ops-win-adware-audit`、`ops-win-newpc-check`、`ops-win-process-provenance`、`ops-win-service-provenance`、`ops-win-task-provenance` |
+| `OPSskill/win/` | Windows 技能（13 份）：`ops-win-host-triage`、`ops-win-quick-triage`、`ops-emulator-vmm-bsod`、`ops-win-sysdisk-clean`、`ops-win-fulldisk-clean`、`ops-win-net-rescue`、`ops-win-perf-triage`、`ops-win-adware-audit`、`ops-win-newpc-check`、`ops-win-process-provenance`、`ops-win-service-provenance`、`ops-win-task-provenance`、`ops-win-service-manager` |
 | `OPSskill/linux/` | Linux 技能（5 份）：`ops-linux-host-triage`、`ops-linux-quick-triage`、`ops-linux-net-rescue`、`ops-linux-service-manager`、`ops-linux-disk-clean` |
 | `OPSskill/common/ops-change-safety` | 变更单模板、备份与回滚命令、四步复验、七条陷阱；回滚模板覆盖 Windows（服务/驱动/防火墙）与 Linux（systemd drop-in、apt 版本回装、dnf history、nft/iptables/firewalld 快照） |
 | `OPSskill/common/ops-incident-report` | 七段运维报告骨架 |
@@ -229,6 +231,7 @@
 | `OPSskill/win/ops-win-process-provenance` | **进程溯源**（`进程溯源.skill`）：只读 L1–L5 分级，按家族折叠活动/后台进程，拆解 svchost/rundll32/dllhost；追踪计划任务（全部启用的非 Microsoft 路径）、服务、Run/RunOnce、启动文件夹与父链继承；每个 L4/L5 项给出来源、拉起源、人话关闭指引与盲区 |
 | `OPSskill/win/ops-win-service-provenance` | **服务溯源**（`服务溯源.skill`）：只读 S1–S5 分级，采 ServiceName/DisplayName/Description、启动类型（含 Delayed-Auto）、ImagePath/ServiceDll、签名与厂商、依赖链、PID/资源、触发源与目录创建特征；S4/S5 逐项解释，处置交 `ops-change-safety` |
 | `OPSskill/win/ops-win-task-provenance` | **任务计划程序追源**（`任务计划程序追源.skill` / `TaskProvenance.skill`）：只读 T1–T5 分级，全量枚举（含 `\Microsoft\` 与禁用任务），解析 XML 触发器 / 动作 / ComHandler 注册表与套壳剥离后的真实目标，按唯一路径去重验签并关联当前活跃进程/服务；T4 逐项给出人话版触发条件、静默参数、是否已拉起与人话版关闭指引，T5 给完整 XML / 路径 / 签名证据链；不禁用、不删除、不修改任务，处置交 `ops-change-safety` |
+| `OPSskill/win/ops-win-service-manager` | **Windows 服务管理**（`Windows服务管理.skill` / `WindowsServiceManager.skill`）：G0–G8 只读诊断（环境与工具、运行时状态/进程/退出码、正反向依赖、注册表配置与 ServiceDll、服务账户/SID/ACL、事件日志与启动耗时、启动类型/触发、恢复策略、SCM 健康与时钟），90 秒总预算、顶层探针 ≤60、统一 8 个状态与 27 条常见误判；敏感值 `<redacted>` 脱敏，写入按 L0–L4 走三道闸门，高危服务额外确认，远程/管理面变更用带外控制台 + 快照 + 延时回滚，备份位于 `%ProgramData%\ops-win-service-manager\backups\<UTC>-<ID>\` |
 | `OPSskill/win/ops-win-newpc-check` | **新机验机**（`新机验机.skill`）：整机/主板/BIOS/CPU/内存条/显卡画像 + 卷与物理盘健康（`Get-StorageReliabilityCounter` 通电时长）+ 电池报告（设计/满充/循环）+ 激活与 Secure Boot/Defender + BitLocker 保护器与「恢复密钥丢了就锁死」提醒；读不到一律记盲区，调整属 L2–L4 |
 | `OPSskill/win/ops-win-fulldisk-clean` | **全盘空间画像与跨盘清理**（`全盘清理.skill`，`系统盘清理.skill` 的附属）：按固定盘逐卷容量/目录/大文件/时间分布 + 数据价值类别标注；沿用 S0–S3 与 S3 锁死，非系统盘的仓库/镜像/媒体/数据库/归档/备份/云同步默认不进候选，跨盘逐盘授权 |
 | `OPSskill/win/ops-win-sysdisk-clean` | **单系统盘扫描与清理**（`系统盘清理.skill`）：L0 只读扫描（深度/数量/超时三上限、跳过重解析点、权限缺失只记盲区）+ S0–S3 删除影响四级 + 系统区锁死（`WinSxS`/`System32`/`SysWOW64`/`WindowsApps`/驱动仓库/注册表 hive/卷影）+ 清理提案表与复验模板；阶段一只做单系统盘 |
@@ -238,6 +241,7 @@
 | `OPSskill/linux/ops-linux-net-rescue` | **Linux 网络急救**（`Linux网络急救.skill` / `LinuxNetRescue.skill`）：G0–G8 只读取证（基线、链路/地址、路由、DNS、连通性分层、监听、防火墙后端、SSH/socket、复验），90 秒总预算与输出截断；8 个统一状态；网络/路由/DNS/防火墙/SSH 变更按 L1–L4 分级，远程用带外控制台 + 延时回滚定时器，VM 快照首选 |
 | `OPSskill/linux/ops-linux-service-manager` | **Linux 服务管理**（`Linux服务管理.skill` / `LinuxServiceManager.skill`）：G0–G8 只读取证（unit 状态、依赖/逆依赖、fragment/drop-in、运行用户/环境/限制、journal、启用与触发、启动耗时、manager 与时钟），90 秒总预算、8 个统一状态、25 条常见误判；restart/reload/enable/disable/daemon-reload 与 unit/drop-in 修改按 L1–L4 分级，远程固定带外控制台 + 可取消延时回滚定时器与 VM 快照，SSH socket 双栈增量防断连 |
 | `OPSskill/linux/ops-linux-disk-clean` | **Linux 磁盘清理**（`Linux磁盘清理.skill` / `LinuxDiskClean.skill`）：G0–G8 只读诊断（容量/inode、目录占用、大文件、已删除句柄、日志缓存与包、容器/卷、文件系统/配额/快照、复核），90 秒总预算、顶层探针 ≤60、禁止无界遍历、8 个统一状态与 27 条常见误判；候选按 C0–C3/X 分级，清理按 L0–L4 走三道闸门，先展示精确对象、备份、回滚并复验；不自动清理 |
+| `docs/win-service-manager-test-matrix.md` | Windows 服务管理的隔离 VM 测试矩阵（T01–T12：干净基线、状态/启动类型、挂起与失败、依赖与环、配置路径、服务账户与脱敏、事件日志、恢复策略、工具缺失、超时/预算、SCM 与持久化、备份回滚/带外/快照恢复） |
 | `docs/linux-net-rescue-test-matrix.md` | Linux 网络急救的 Ubuntu 24.04.3 Server 隔离 VM 测试矩阵（T01–T12：DNS、默认/策略路由、UFW/nft、SSH socket、权限、工具缺失、超时/截断、IPv6/MTU、管理面断连恢复） |
 | `docs/linux-service-manager-test-matrix.md` | Linux 服务管理的 Ubuntu 24.04.3 Server 隔离 VM 测试矩阵（T01–T12：G0–G8 基线、unit 状态边界、Exec 失败链、drop-in 覆盖、依赖、运行环境、journal、非 root、工具缺失、超时/预算、循环与重启、SSH socket 与重启持久化） |
 | `docs/linux-disk-clean-test-matrix.md` | Linux 磁盘清理的 Ubuntu 24.04.3 Server 隔离 VM 测试矩阵（T01–T12：G0–G8 基线、容量/inode 边界、目录与大文件、已删除句柄、挂载/稀疏/只读、日志缓存、容器卷、非 root、工具缺失、超时/预算、loop/专用挂载与备份回滚、`pre-disk-clean` 快照恢复） |
@@ -245,7 +249,7 @@
 | `tools/install-preset.ps1` | 一条命令装进指定 profile（装包 → 并入 bundles → dump-config 自检） |
 | `tools/check-preset.mjs` | 校验 patch 里每个插件名都能在指定 DSH 运行时树里解析 |
 | `tools/verify.ps1` | 四段自检：插件名解析 / **插件设置行运行时自检**（含脱敏脚本 `-SelfTest` 21 项） / `--dump-config` 组合（含 `ops-prefs`） / 冷启动无 stderr |
-| `tools/ops-verify.ps1` | 内容自检：patch 结构（含三平台 `customSkillDirs`）、人设口径与平台路由、21 份技能的 frontmatter / 字数下限 / 关键小节、归档工具、更名守卫（无 `exports` / 无旧包名残留，字段数见脚本汇总行）、**沟通深度四档契约与落点**、**首次弹窗与设置持久化契约**、**诊断脱敏管线（脚本自检 / 拒绝覆盖输入 / 作者邮箱哨兵 / 占位符齐全 / 只读立场）**、**工具集核对契约（JSON ↔ core ↔ js ↔ patch ↔ skill ↔ docs 五处对账）**、**全仓编码格式（`.ps1` 带 BOM；文本类无 BOM + LF）**；含「tool-schedule 无 static Config、不得臆造 config」守卫 |
+| `tools/ops-verify.ps1` | 内容自检：patch 结构（含三平台 `customSkillDirs`）、人设口径与平台路由、22 份技能的 frontmatter / 字数下限 / 关键小节、归档工具、更名守卫（无 `exports` / 无旧包名残留，字段数见脚本汇总行）、**沟通深度四档契约与落点**、**首次弹窗与设置持久化契约**、**诊断脱敏管线（脚本自检 / 拒绝覆盖输入 / 作者邮箱哨兵 / 占位符齐全 / 只读立场）**、**工具集核对契约（JSON ↔ core ↔ js ↔ patch ↔ skill ↔ docs 五处对账）**、**全仓编码格式（`.ps1` 带 BOM；文本类无 BOM + LF）**；含「tool-schedule 无 static Config、不得臆造 config」守卫 |
 | `tools/redact-diag.ps1` | **诊断脱敏器**（`-InFile` / `-OutFile` / `-Tag WIN|LINUX` / `-Template` / `-SelfTest`）：一次过替换主机名、用户名、家目录、绝对路径、私网/公网 IP、域名、Token、账号、会话标识，作者邮箱例外保留；输入=输出直接拒绝 |
 | `lib/prefs.js` | **插件设置行实现**（patch 条目 `ops-prefs`）：五个 volatile 设置键 + 四件工具 `ops_prefs_status` / `ops_first_run_notice` / `ops_prefs_accept` / `ops_prefs_reset`，写入经 `configEditor` 落 profile patch |
 | `lib/toolcheck.js` | **工具自检行实现**（patch 条目 `ops-toolcheck`）：按 agent 作用域只读宿主工具注册表（0.3 `getAll` / 0.2.2 `definitions`、`schemas`），与 `settings/tool-selfcheck.json` 对照，注册只读工具 `ops_tool_snapshot`（`reason` 六个枚举 + `need` 点名）；刻意无 `Config`、不写任何配置 |
@@ -308,7 +312,7 @@ powershell -ExecutionPolicy Bypass -File tools\verify.ps1 -Boot
 
 默认按 `-DshRoot` → `$env:DSH_ROOT` → 运行中的 DSH 进程 → 常见安装位置 自动探测；都不命中就显式传 `-DshRoot '<运行时根>'`（已安装版例如 `<DSH 安装目录>`）或 `-Node` / `-DshBin`。
 
-内容自检（**1174** 项断言：patch 结构、人设口径、三平台技能完整性、沟通深度契约、首次弹窗与设置持久化、输入框快捷胶囊、脱敏管线、卡片简介与首条状态角标、BOM 与换行、更名守卫）：
+内容自检（**1228** 项断言：patch 结构、人设口径、三平台技能完整性、沟通深度契约、首次弹窗与设置持久化、输入框快捷胶囊、脱敏管线、卡片简介与首条状态角标、BOM 与换行、更名守卫）：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\ops-verify.ps1
@@ -394,7 +398,7 @@ powershell -ExecutionPolicy Bypass -File tools\archive-host-info.ps1
 
 ## 版本
 
-- 当前版本：`0.2.0-alpha.1`（包名 `dsh-ops-preset`；本版启动 0.2 阶段，新增 Linux 只读 **网络急救** Skill `ops-linux-net-rescue`（展示名 `Linux网络急救.skill` / `LinuxNetRescue.skill`，G0–G8、8 个统一状态、90 秒总预算与截断上限、L1–L4 变更分级、带外控制台 + 延时回滚定时器、VM 快照首选）及 Linux 只读 **服务管理** Skill `ops-linux-service-manager`（展示名 `Linux服务管理.skill` / `LinuxServiceManager.skill`，G0–G8、8 个统一状态、90 秒总预算、unit/依赖/drop-in/journal/启动耗时、L1–L4 变更分级、备份回滚与 SSH socket 双栈防断连）及 Linux 只读 **磁盘清理** Skill `ops-linux-disk-clean`（展示名 `Linux磁盘清理.skill` / `LinuxDiskClean.skill`，G0–G8、8 个统一状态、90 秒总预算、顶层探针 ≤60、禁止无界遍历、容量/inode/目录/已删除句柄/日志缓存/容器卷/文件系统分层诊断、C0–C3/X 候选分级、L0–L4 变更与备份回滚复验、27 条常见误判）及对应测试矩阵 `docs/linux-net-rescue-test-matrix.md`、`docs/linux-service-manager-test-matrix.md`、`docs/linux-disk-clean-test-matrix.md`；技能总数 21（common 4 / win 12 / linux 5），Linux 视图 9、Windows 视图 16、allskill 21；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；阶段 1 三项技能已完成 Ubuntu 24.04.3 Server 隔离 VM T01–T12 实测与快照恢复，宿主端插件已同步）。
+- 当前版本：`0.2.0-alpha.1`（包名 `dsh-ops-preset`；本版启动 0.2 阶段，新增 Linux 只读 **网络急救** Skill `ops-linux-net-rescue`（展示名 `Linux网络急救.skill` / `LinuxNetRescue.skill`，G0–G8、8 个统一状态、90 秒总预算与截断上限、L1–L4 变更分级、带外控制台 + 延时回滚定时器、VM 快照首选）及 Linux 只读 **服务管理** Skill `ops-linux-service-manager`（展示名 `Linux服务管理.skill` / `LinuxServiceManager.skill`，G0–G8、8 个统一状态、90 秒总预算、unit/依赖/drop-in/journal/启动耗时、L1–L4 变更分级、备份回滚与 SSH socket 双栈防断连）及 Linux 只读 **磁盘清理** Skill `ops-linux-disk-clean`（展示名 `Linux磁盘清理.skill` / `LinuxDiskClean.skill`，G0–G8、8 个统一状态、90 秒总预算、顶层探针 ≤60、禁止无界遍历、容量/inode/目录/已删除句柄/日志缓存/容器卷/文件系统分层诊断、C0–C3/X 候选分级、L0–L4 变更与备份回滚复验、27 条常见误判）及 Windows 只读 **服务管理** Skill `ops-win-service-manager`（展示名 `Windows服务管理.skill` / `WindowsServiceManager.skill`，G0–G8、8 个统一状态、90 秒总预算与 60 条顶层探针上限、服务/驱动/依赖/启动类型/恢复策略/服务账户/事件日志诊断、敏感值 `<redacted>`、L0–L4 与三道闸门、带外控制台 + 快照 + 延时回滚、27 条常见误判）及对应测试矩阵 `docs/win-service-manager-test-matrix.md`、`docs/linux-net-rescue-test-matrix.md`、`docs/linux-service-manager-test-matrix.md`、`docs/linux-disk-clean-test-matrix.md`；技能总数 22（common 4 / win 13 / linux 5），Linux 视图 9、Windows 视图 17、allskill 22；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；阶段 1 三项技能已完成 Ubuntu 24.04.3 Server 隔离 VM T01–T12 实测与快照恢复，宿主端插件已同步，Windows 服务管理已完成静态实现与本地自检、VM 实测待执行）。
 - 向下兼容基线：`dsh 0.2.2-rc.5`（每个插件名都在该版本运行时树里实测存在）。
 - 兼容实测上限：`dsh 0.3.0-rc.2`；正式 `0.3.0` 与更早的 `0.2.2-rc.*` 尚未纳入 `engines.dsh` 声明范围。
 - 上游再升级（含正式 `0.3.0`）时需要复检插件名漂移与动态工具，见 `docs/HANDOFF.md`。

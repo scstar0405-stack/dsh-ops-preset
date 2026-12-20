@@ -4,6 +4,10 @@
 
 **启动 0.2 阶段：新增 Linux 专属只读「网络急救」Skill（G0–G8），补齐 Ubuntu 24.04.3 Server 的网络分层取证、L0–L4 变更分级与带外 + 定时器 + 快照恢复方案；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0` 不变。**
 
+- 阶段 2 第 1 项新增 `OPSskill/win/ops-win-service-manager/SKILL.md`（展示名 `Windows服务管理.skill` / `WindowsServiceManager.skill`，slug `ops-win-service-manager`）—— Windows 服务/驱动/依赖/启动类型/恢复策略/服务账户/事件日志只读诊断，12 节结构，G0–G8 九组，90 秒总预算、顶层探针 ≤60、不足 8 秒停止新组，8 个统一状态，L0–L4 与三道闸门，高阶服务确认，敏感值 `<redacted>`，`%ProgramData%\ops-win-service-manager\backups\<UTC>-<ID>\` 备份/回滚/复验，27 条常见误判。
+- 新增 `docs/win-service-manager-test-matrix.md` —— Windows 隔离 VM 的 T01–T12 计划与预置快照、残留清理要求；本轮只完成静态实现与本地自检，VM 实测待执行。
+- `cordis.patch.yml` + `OPSskill/common/ops-bug-triage/SKILL.md` + `README.md` —— 技能总数 21 → 22（common 4 / win 13 / linux 5），Windows 视图 16 → 17、Linux 视图保持 9、allskill 21 → 22；补齐 `Windows服务管理.skill` / `WindowsServiceManager.skill` / `ops-win-service-manager` 的菜单行、中英文展示名、slug 锚点、加载边界与 Windows 服务故障分流。
+- `tools/ops-verify.ps1` + `docs/HANDOFF.md` + `docs/RECOVERY_CONTEXT.md` —— 同步 22 份技能与 win 13 份的菜单映射、规格、目录计数、技能/矩阵内容断言和接手文档；`tools/ops-verify.ps1` 1228 项全部通过，`tools/verify.ps1 -Boot` 全部通过。保持 `package.json` 版本 `0.2.0-alpha.1`、`engines.dsh`、`tools/verify.ps1`、`tools/win-provenance.ps1` 与现有技能正文不变（仅 `ops-bug-triage` 按本轮要求补 Windows 服务分流）；本轮不启动 VM、不执行 `git commit` / `git push`。
 - 新增 `OPSskill/linux/ops-linux-net-rescue/SKILL.md`（展示名 `Linux网络急救.skill` / `LinuxNetRescue.skill`，slug `ops-linux-net-rescue`）—— L0 只读诊断，12 节结构，G0–G8 九组探针（基线、链路与地址、路由、DNS、连通性分层、监听端口、防火墙后端、SSH/socket、复验），总预算 90 秒、60 条顶层探针及单命令/单组/报告截断上限；统一 8 个状态，避免把「没看到」写成「正常」。
 - 新增 `docs/linux-net-rescue-test-matrix.md` —— Ubuntu 24.04.3 Server 隔离 VM 的 T01–T12 故障注入测试矩阵，覆盖 DNS、默认路由、策略路由、UFW/nft、SSH socket、权限、工具缺失、超时截断、IPv6/MTU 与管理面断连恢复。
 - `cordis.patch.yml` + `README.md` + `OPSskill/common/ops-bug-triage/SKILL.md` —— 技能总数 18 → 19、Linux 技能 2 → 3（Linux 菜单 6 → 7，Windows 菜单仍 16，allskill 19）；补齐 `Linux网络急救.skill` / `LinuxNetRescue.skill` / `ops-linux-net-rescue` 的菜单行、中英文展示名、slug 锚点与加载边界；Bug 反馈分流表补入 Linux 断网路径。

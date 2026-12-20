@@ -45,6 +45,8 @@
 | 测试矩阵 | `docs/linux-service-manager-test-matrix.md` | Ubuntu 24.04.3 Server 隔离 VM，T01–T12 服务管理故障注入实测矩阵（已完成） |
 | 技能（linux） | `OPSskill/linux/ops-linux-disk-clean/SKILL.md` | Linux 磁盘清理，12 节 / G0–G8 / 8 状态 / L0–L4 / C0–C3/X / 27 条误判，0.2.0-alpha.1 |
 | 测试矩阵 | `docs/linux-disk-clean-test-matrix.md` | Ubuntu 24.04.3 Server 隔离 VM，T01–T12 磁盘清理故障注入实测矩阵（含 loop/专用挂载与快照恢复，已完成） |
+| 技能（win） | `OPSskill/win/ops-win-service-manager/SKILL.md` | Windows 服务管理，12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 27 条误判，0.2.0-alpha.1 |
+| 测试矩阵 | `docs/win-service-manager-test-matrix.md` | Windows 隔离 VM 服务管理故障注入测试矩阵（T01–T12，预置快照与残留清理，静态完成、VM 待执行） |
 | 安装器 | `tools/install-preset.ps1` | 装包 + 并入 `dsh.profile.bundles` + dump-config 自检 |
 | 名字解析检查 | `tools/check-preset.mjs` | 逐个 `resolve(<name>/package.json)` |
 | 三段自检 | `tools/verify.ps1` | 名字解析 / 组合层 / 冷启动（`-Boot`） |
@@ -102,7 +104,7 @@ plugin-selftest: 49 项全部通过
 全部通过。
 ```
 
-内容自检（`tools/ops-verify.ps1`，当前断言数 **1174**）：`== 全部通过：1174 项检查`。
+内容自检（`tools/ops-verify.ps1`，当前断言数 **1228**）：`== 全部通过：1228 项检查`。
 
 安装器端到端（从零，profile 不存在；`-DshHome` 指向一次性目录以免污染真实 profile）：
 
@@ -361,7 +363,26 @@ powershell -ExecutionPolicy Bypass -File <repo>\tools\install-preset.ps1 `
 | `ops-linux-disk-clean` | 静态基线 `404a428` | T01–T12 VM 实测；八状态、C0–C3/X、27 条误判与 T12 备份回滚通过；收口自检 1174 项 | `pre-disk-clean-20261220T003125Z` |
 
 - 共同口径：每项保留独立测试矩阵；测试 harness、证据与测试凭据只存本地工作区，不纳入 Git 仓库；测试均使用隔离 VM、带外控制台与快照恢复，未触碰 10 个受保护目录。
-- 当前规模：21 份技能（common 4 / win 12 / linux 5）；Windows 视图 16、Linux 视图 9、allskill 21；`package.json` = `0.2.0-alpha.1`，`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`。
-- 宿主端：profile 的 `dsh-ops-preset` 已同步到 `0.2.0-alpha.1`（21 份技能），安装副本的 `OPSskill` / `tools` / `ui` / `cordis.patch.yml` 与源仓库哈希一致；profile 中无测试脚本、证据或测试密钥残留。
+- 阶段 1 收口时规模：21 份技能（common 4 / win 12 / linux 5）；Windows 视图 16、Linux 视图 9、allskill 21；`package.json` = `0.2.0-alpha.1`，`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`。
+- 阶段 1 收口时宿主端：profile 的 `dsh-ops-preset` 已同步到 `0.2.0-alpha.1`（21 份技能），安装副本的 `OPSskill` / `tools` / `ui` / `cordis.patch.yml` 与源仓库哈希一致；profile 中无测试脚本、证据或测试密钥残留。
 - 收口自检：`tools/ops-verify.ps1` → `== 全部通过：1174 项检查`；`tools/verify.ps1 -Boot` → 全部通过。
 - 本收口仅整理阶段状态、测试矩阵状态、技能第 12 节状态、README / CHANGELOG / HANDOFF / RECOVERY_CONTEXT 与宿主安装副本，不改变技能判定口径。
+
+## Windows 服务管理（0.2.0-alpha.1，阶段 2 第 1 项）
+
+2026-12-20 在阶段 1 收口后启动。目标测试基线为 Windows 10/11 或 Windows Server 2022/2025 隔离 VM（PowerShell 5.1）；本项已完成静态实现与本地自检，VM 实测待执行。
+
+- **展示名**：`Windows服务管理.skill` / `WindowsServiceManager.skill`；slug `ops-win-service-manager`。
+- **技能结构**（`OPSskill/win/ops-win-service-manager/SKILL.md`）：12 节；G0 环境与工具、G1 服务/驱动状态与进程、G2 依赖与逆依赖、G3 注册表配置与 ServiceDll、G4 服务账户/SID/权限、G5 事件日志与启动耗时、G6 启动类型与触发、G7 恢复策略与失败动作、G8 SCM、时钟与自动启动线索。
+- **预算与截断**：整轮 90 秒、顶层探针 ≤60 条、不足 8 秒停止新组；单命令与报告/原始输出截断上限见技能第 2 节。
+- **统一状态（8 个）**：正常 / 异常 / 不确定 / 未检查 / 无权限 / 不适用 / 工具缺失 / 超时或部分完成；组级汇总不依赖单一退出码。
+- **脱敏**：凭据、Token、口令、私钥、服务账户敏感值、连接串与失败命令参数统一以 `<redacted>` 输出；原始证据受控保存，报告只留最小必要证据。
+- **变更分级**：Start/Stop/Restart-Service、sc config/failure/sidtype/privs、启动类型、恢复策略、依赖/触发、服务账户、ImagePath/ServiceDll、驱动安装/卸载与删除按第 5 节 L0–L4 定级，所有 >L0 动作走 `ops-change-safety` 三道闸门；关键系统、数据库、网络、存储和依赖链服务须额外确认。
+- **备份与回滚**：变更前按 `%ProgramData%\ops-win-service-manager\backups\<UTC>-<ID>\` 备份当前服务配置、启动类型、账户、依赖、恢复动作和二进制信息，并生成 manifest；回滚按“停止新增对象 → 还原配置/二进制 → 按原启动类型恢复 → 复验依赖、账户、事件与独立管理会话”执行。
+- **远程/管理面保护**：固定带外控制台 + 可验证 VM 快照 + 可取消延时回滚任务；不重启当前管理会话依赖的 SCM/RPC/网络/远程服务，保留旧入口，先增量后清理。
+- **常见误判**：技能第 9 节共 27 条，覆盖 `Get-Service` Running 不等于服务健康、Stopped 不等于故障、驱动被默认查询漏掉、显示名与内部名混用、CIM 与 `sc queryex` 字段语义差异、Auto/延迟标志、Manual 可被触发、PID 0 与共享 svchost 归因、退出码 0 不等于启动成功、7036 成对事件和 7031/7034/7000/7009 失败链、恢复策略与失败动作、服务 SID/权限和受限会话盲区等。
+- **测试矩阵**：`docs/win-service-manager-test-matrix.md`，T01–T12，覆盖干净基线、服务状态与启动类型、挂起/启动失败、依赖与环、配置路径、服务账户与脱敏、事件日志、恢复策略、工具缺失、超时/预算、SCM 与持久化、备份回滚和带外/快照恢复。
+- **版本与计数**：`package.json` = `0.2.0-alpha.1`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；技能 22 份（common 4 / win 13 / linux 5），Windows 菜单 17、Linux 菜单 9、allskill 22。
+- **静态自检**：`tools/ops-verify.ps1` → `== 全部通过：1228 项检查`；`tools/verify.ps1 -Boot` → 全部通过（静态阶段；VM 实测待执行）。
+- **范围约束**：未修改 `package.json`、`engines.dsh`、`tools/verify.ps1`、`tools/win-provenance.ps1` 与现有技能正文（仅 `ops-bug-triage` 按本轮要求补 Windows 服务分流）。
+- **阶段状态**：静态实现完成，VM 实测与宿主端插件同步待执行；本轮未执行 git commit / git push。
