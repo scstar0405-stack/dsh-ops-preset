@@ -17,6 +17,8 @@
 - `cordis.patch.yml` + `OPSskill/common/ops-bug-triage/SKILL.md` + `README.md` —— 技能总数 20 → 21、Linux 技能 4 → 5（Linux 视图 8 → 9，Windows 视图仍 16，allskill 21）；补齐 `Linux磁盘清理.skill` / `LinuxDiskClean.skill` / `ops-linux-disk-clean` 的菜单行、中英文展示名、slug 锚点、加载边界与 Bug 反馈 Linux 磁盘分流。
 - `tools/ops-verify.ps1` + `docs/HANDOFF.md` + `docs/RECOVERY_CONTEXT.md` —— 同步 21 份技能与 linux 5 份的菜单映射、规格、目录计数、新技能/矩阵断言和接手文档；本轮保持 `package.json` 版本 `0.2.0-alpha.1` 与 `engines.dsh`（`>=0.2.2-rc.5 <0.3.0`）不变，不启动 VM、不改现有 Linux 技能与 common 安全/报告/自检技能正文，不执行 `git commit` / `git push`。
 
+- **阶段 1 收口（2026-12-20）**：`ops-linux-net-rescue`、`ops-linux-service-manager`、`ops-linux-disk-clean` 均已完成静态实现、Ubuntu 24.04.3 Server 隔离 VM 的 T01–T12 实测、定向复测与干净快照恢复；收口时 `tools/ops-verify.ps1` **1174 项全部通过**，`tools/verify.ps1 -Boot` 全部通过。宿主端 profile 的 `dsh-ops-preset` 安装副本同步到 21 份技能；测试脚本、证据与测试凭据未进入仓库。本轮收口同步阶段状态与文档，不改变技能判定口径。
+
 ## 0.1.1-alpha.21 — 2026-12-17
 
 **新增 Windows 专属只读「任务计划程序追源」Skill（T1–T5），并把 `win-provenance.ps1` 扩展到 `-Mode Task`：全量枚举（含 `\Microsoft\` 与禁用任务）、XML 触发器/动作还原、ComHandler 注册表解析、套壳剥离、目标去重验签与当前活跃进程/服务关联；只解释，不禁用、不删除、不修改任何计划任务。**

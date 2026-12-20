@@ -40,11 +40,11 @@
 | 技能（linux） | `OPSskill/linux/ops-linux-host-triage/SKILL.md` | 18.0 KB |
 | 技能（linux） | `OPSskill/linux/ops-linux-quick-triage/SKILL.md` | 6.2 KB |
 | 技能（linux） | `OPSskill/linux/ops-linux-net-rescue/SKILL.md` | 41.1 KB（Linux 网络急救，G0–G8 / 8 状态 / L0–L4，0.2.0-alpha.1） |
-| 测试矩阵 | `docs/linux-net-rescue-test-matrix.md` | 14.5 KB（Ubuntu 24.04.3 Server 隔离 VM，T01–T12） |
+| 测试矩阵 | `docs/linux-net-rescue-test-matrix.md` | 14.5 KB（Ubuntu 24.04.3 Server 隔离 VM，T01–T12，已完成实测与定向复测） |
 | 技能（linux） | `OPSskill/linux/ops-linux-service-manager/SKILL.md` | Linux 服务管理，12 节 / G0–G8 / 8 状态 / L0–L4 / 25 条误判，0.2.0-alpha.1 |
-| 测试矩阵 | `docs/linux-service-manager-test-matrix.md` | Ubuntu 24.04.3 Server 隔离 VM，T01–T12 服务管理故障注入计划 |
+| 测试矩阵 | `docs/linux-service-manager-test-matrix.md` | Ubuntu 24.04.3 Server 隔离 VM，T01–T12 服务管理故障注入实测矩阵（已完成） |
 | 技能（linux） | `OPSskill/linux/ops-linux-disk-clean/SKILL.md` | Linux 磁盘清理，12 节 / G0–G8 / 8 状态 / L0–L4 / C0–C3/X / 27 条误判，0.2.0-alpha.1 |
-| 测试矩阵 | `docs/linux-disk-clean-test-matrix.md` | Ubuntu 24.04.3 Server 隔离 VM，T01–T12 磁盘清理故障注入计划（含 loop/专用挂载与快照恢复） |
+| 测试矩阵 | `docs/linux-disk-clean-test-matrix.md` | Ubuntu 24.04.3 Server 隔离 VM，T01–T12 磁盘清理故障注入实测矩阵（含 loop/专用挂载与快照恢复，已完成） |
 | 安装器 | `tools/install-preset.ps1` | 装包 + 并入 `dsh.profile.bundles` + dump-config 自检 |
 | 名字解析检查 | `tools/check-preset.mjs` | 逐个 `resolve(<name>/package.json)` |
 | 三段自检 | `tools/verify.ps1` | 名字解析 / 组合层 / 冷启动（`-Boot`） |
@@ -261,7 +261,7 @@ powershell -ExecutionPolicy Bypass -File <repo>\tools\install-preset.ps1 `
 
 ## Linux 网络急救（0.2.0-alpha.1，阶段 0/1 首项）
 
-2026-12-20 启动 0.2 阶段。目标测试基线：`Ubuntu 24.04.3 Server`（`ubuntu-24.04.3-live-server-amd64.iso`），当前已完成静态设计与仓库内实现，**尚未启动 VM、未执行故障注入**。
+2026-12-20 启动 0.2 阶段。目标测试基线：`Ubuntu 24.04.3 Server`（`ubuntu-24.04.3-live-server-amd64.iso`）。本项已完成静态实现、首轮 T01–T12 VM 实测、7 项定向修正复测与恢复收口（见下）。
 
 - **展示名**：`Linux网络急救.skill` / `LinuxNetRescue.skill`；slug `ops-linux-net-rescue`。
 - **技能结构**（`OPSskill/linux/ops-linux-net-rescue/SKILL.md`）：12 节；G0 基线、G1 链路与地址、G2 路由/邻居/策略、G3 DNS 与配置源、G4 有界连通性、G5 监听与连接、G6 防火墙后端、G7 SSH/service+socket、G8 时间与日志复验。
@@ -271,13 +271,13 @@ powershell -ExecutionPolicy Bypass -File <repo>\tools\install-preset.ps1 `
 - **远程防断连（固定口径）**：带外控制台 + 可取消的延时回滚定时器 + 首选 VM 快照；先备份、后变更、独立客户端/新 SSH 复验，失败或断连即回滚。
 - **测试矩阵**：`docs/linux-net-rescue-test-matrix.md`，T01–T12，覆盖 DNS、默认/策略路由、UFW/nft、SSH socket、非 root、工具缺失、超时截断、IPv6/MTU、管理面断连与重启持久化。执行前需快照、带外控制台、独立客户端。
 - **版本与计数**：`package.json` = `0.2.0-alpha.1`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；技能 19 份（common 4 / win 12 / linux 3），Windows 菜单 16、Linux 菜单 7、allskill 19。
-- **静态自检**：`tools/ops-verify.ps1` → `== 全部通过：939 项检查`。仓库通用自检 `tools/verify.ps1 -Boot` 结果见本轮开发日志；VM 动态验收尚未执行。
+- **静态自检**：`tools/ops-verify.ps1` → `== 全部通过：939 项检查`。仓库通用自检 `tools/verify.ps1 -Boot` 全部通过；VM 动态验收已完成，收口时内容自检为 966 项。
 - **开发日志**：追加到 `H:\DSH\开发日志\`（本机运行期记录，不入仓库）。
 - **后续收口补记（2026-12-20）**：本项已完成首轮 VM 实测、7 个误判/判读问题的定向修正与复测，VM 已恢复干净基线；收口时内容自检为 966 项。随后服务管理完成静态实现（20 份 / 1065 项自检），磁盘清理完成后当前仓库进入 21 份技能 / 1174 项自检，详见阶段开发日志。
 
 ## Linux 服务管理（0.2.0-alpha.1，阶段 1 第 2 项）
 
-2026-12-20 在阶段 1 第 1 项网络急救完成后启动。目标测试基线仍为 `Ubuntu 24.04.3 Server`（`ubuntu-24.04.3-live-server-amd64.iso`）；本轮仅完成静态实现与本地自检，**尚未启动 VM、未执行故障注入**。
+2026-12-20 在阶段 1 第 1 项网络急救完成后启动。目标测试基线仍为 `Ubuntu 24.04.3 Server`（`ubuntu-24.04.3-live-server-amd64.iso`）；本项已完成静态实现与本地自检，并完成 T01–T12 VM 实测与两条关键观察回填（见本节收口补记）。
 
 - **展示名**：`Linux服务管理.skill` / `LinuxServiceManager.skill`；slug `ops-linux-service-manager`。
 - **技能结构**（`OPSskill/linux/ops-linux-service-manager/SKILL.md`）：12 节；G0 环境与工具、G1 unit 运行时状态、G2 依赖/逆依赖/排序/任务、G3 fragment/drop-in/加载路径/静态校验、G4 运行用户/环境/资源限制、G5 journal 与轮转、G6 启用/触发与开机链接、G7 启动耗时与关键链、G8 manager/失败列表/任务/时钟与复核。
@@ -289,14 +289,14 @@ powershell -ExecutionPolicy Bypass -File <repo>\tools\install-preset.ps1 `
 - **常见误判**：技能第 9 节列 25 条，覆盖 `is-active` 假阴性/假阳性、ExecStartPre/Post 失败、依赖循环/超时、drop-in 覆盖顺序、空赋值、模板实例、journal 缓冲/轮转盲区、非 root 限制与 `sshd -T`/socket 差异。
 - **测试矩阵**：`docs/linux-service-manager-test-matrix.md`，T01–T12，覆盖干净基线、unit 状态边界、Exec 失败链、drop-in、依赖、运行环境、journal、非 root、工具缺失、超时/预算、循环与重启、SSH socket 双栈与重启持久化。
 - **版本与计数**：`package.json` = `0.2.0-alpha.1`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；技能 20 份（common 4 / win 12 / linux 4），Windows 菜单 16、Linux 菜单 8、allskill 20。
-- **静态自检**：`tools/ops-verify.ps1` → `== 全部通过：1065 项检查`；`tools/verify.ps1 -Boot` → 全部通过（4/4 冷启动、33 个插件名解析、55 项设置自检、21 项脱敏自检、63 项工具自检）。静态阶段 VM 动态验收尚未执行（后续收口见本节补记）。
+- **静态自检**：`tools/ops-verify.ps1` → `== 全部通过：1065 项检查`；`tools/verify.ps1 -Boot` → 全部通过（4/4 冷启动、33 个插件名解析、55 项设置自检、21 项脱敏自检、63 项工具自检）。VM 动态验收已完成（内容见本节收口补记）。
 - **范围约束**：未修改 `OPSskill/linux/ops-linux-net-rescue/SKILL.md`、`OPSskill/linux/ops-linux-host-triage/SKILL.md`、`OPSskill/common/ops-tool-selfcheck/` 与 `tools/verify.ps1`。
 - **开发日志**：追加到 `H:\DSH\开发日志\`（本机运行期记录，不入仓库）。
 - **后续收口补记（2026-12-20）**：`ops-linux-service-manager` 已完成 Ubuntu 24.04.3 Server VM 的 T01–T12 实测；G3 原始证据/Environment 密钥脱敏与 ordering cycle 联合判读两条观察已回填技能；静态基线提交为 `45dd003`，收口修正提交为 `139a2d3`，VM 已恢复 `pre-service-20261219T232812Z` 快照，未执行 `git push`。
 
 ## Linux 磁盘清理（0.2.0-alpha.1，阶段 1 第 3 项）
 
-2026-12-20 在阶段 1 第 2 项服务管理收口后启动。目标测试基线仍为 `Ubuntu 24.04.3 Server`（`ubuntu-24.04.3-live-server-amd64.iso`）；本轮仅完成静态实现与本地自检，**尚未启动 VM、未执行故障注入**。
+2026-12-20 在阶段 1 第 2 项服务管理收口后启动。目标测试基线仍为 `Ubuntu 24.04.3 Server`（`ubuntu-24.04.3-live-server-amd64.iso`）；本项已完成静态实现、本地自检与 T01–T12 VM 实测，并已恢复测试前快照。
 
 - **展示名**：`Linux磁盘清理.skill` / `LinuxDiskClean.skill`；slug `ops-linux-disk-clean`。
 - **技能结构**（`OPSskill/linux/ops-linux-disk-clean/SKILL.md`）：12 节；G0 环境与工具、G1 容量/inode/挂载、G2 目录占用、G3 大文件与活跃度、G4 已删除仍被占用、G5 日志缓存与包、G6 容器/镜像/卷、G7 inode/文件系统/卷/配额、G8 交叉复核。
@@ -307,7 +307,7 @@ powershell -ExecutionPolicy Bypass -File <repo>\tools\install-preset.ps1 `
 - **常见误判**：技能第 9 节共 27 条，覆盖容量与 inode 混淆、`df`–`du` 差异、已删除句柄、非 root 盲区、挂载/绑定/cross-mount、sparse/硬链接、日志缓存、容器卷、btrfs/LVM/配额、只读/I/O、备份与删后延迟回收、通配符风险等。
 - **测试矩阵**：`docs/linux-disk-clean-test-matrix.md`，T01–T12，覆盖干净基线、loop ext4 数据块/inode 耗尽、已删除句柄、挂载/稀疏/只读、日志缓存、容器卷、非 root、工具缺失、超时/预算、文件系统异常、备份回滚与 `pre-disk-clean` 快照恢复。
 - **版本与计数**：`package.json` = `0.2.0-alpha.1`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；技能 21 份（common 4 / win 12 / linux 5），Windows 菜单 16、Linux 菜单 9、allskill 21。
-- **静态自检**：`tools/ops-verify.ps1` → `== 全部通过：1174 项检查`；`tools/verify.ps1 -Boot` → 见本轮开发日志。
+- **静态自检**：`tools/ops-verify.ps1` → `== 全部通过：1174 项检查`；`tools/verify.ps1 -Boot` → 全部通过。VM 动态验收已完成，见下文阶段 1 收口记录。
 - **范围约束**：未修改 `package.json`、`engines.dsh`、`tools/verify.ps1`、现有四份 Linux 技能正文与 `ops-change-safety` / `ops-incident-report` / `ops-tool-selfcheck` 正文。
 - **开发日志**：追加到 `H:\DSH\开发日志\`（本机运行期记录，不入仓库）。
 
@@ -349,3 +349,19 @@ powershell -ExecutionPolicy Bypass -File <repo>\tools\install-preset.ps1 `
 5. 自检：`ops-verify.ps1` **536/536 PASS**（+4 更名守卫）；`verify.ps1 -Boot` 全绿；`install-preset.ps1` 退出码 0（dump-config 走假阴性分支）。
 
 > 判定顺序提醒（沿用 alpha.7 结论）：技能目录解析只在 bundle 真正装进 profile 时才会求值，`--patch` 覆盖层跑 `dump-config` 不触发 `createRequire` 表达式。
+
+## 阶段 1 收口记录（2026-12-20）
+
+阶段 1 的三项 Linux 技能均已在 `0.2.0-alpha.1` 下完成静态实现、Ubuntu 24.04.3 Server（`ubuntu-24.04.3-live-server-amd64.iso`）隔离 VM 的 T01–T12 实测、定向修正与快照恢复：
+
+| 技能 | 静态基线 / 收口修正 | 实测与恢复 | 恢复快照 |
+|---|---|---|---|
+| `ops-linux-net-rescue` | 静态基线 `d0ebdde`；定向修正 `4e382e6` | 首轮 T01–T12 + 7 项定向修正复测；收口内容自检 966 项 | `retest-clean-20261220` |
+| `ops-linux-service-manager` | 静态基线 `45dd003`；收口修正 `139a2d3` | T01–T12 VM 实测；G3 原始证据脱敏与 ordering cycle 联合判读已回填；收口自检 1065 项 | `pre-service-20261219T232812Z` |
+| `ops-linux-disk-clean` | 静态基线 `404a428` | T01–T12 VM 实测；八状态、C0–C3/X、27 条误判与 T12 备份回滚通过；收口自检 1174 项 | `pre-disk-clean-20261220T003125Z` |
+
+- 共同口径：每项保留独立测试矩阵；测试 harness、证据与测试凭据只存本地工作区，不纳入 Git 仓库；测试均使用隔离 VM、带外控制台与快照恢复，未触碰 10 个受保护目录。
+- 当前规模：21 份技能（common 4 / win 12 / linux 5）；Windows 视图 16、Linux 视图 9、allskill 21；`package.json` = `0.2.0-alpha.1`，`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`。
+- 宿主端：profile 的 `dsh-ops-preset` 已同步到 `0.2.0-alpha.1`（21 份技能），安装副本的 `OPSskill` / `tools` / `ui` / `cordis.patch.yml` 与源仓库哈希一致；profile 中无测试脚本、证据或测试密钥残留。
+- 收口自检：`tools/ops-verify.ps1` → `== 全部通过：1174 项检查`；`tools/verify.ps1 -Boot` → 全部通过。
+- 本收口仅整理阶段状态、测试矩阵状态、技能第 12 节状态、README / CHANGELOG / HANDOFF / RECOVERY_CONTEXT 与宿主安装副本，不改变技能判定口径。

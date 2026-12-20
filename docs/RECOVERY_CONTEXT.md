@@ -169,7 +169,7 @@ OPSskill/
 | Linux 磁盘清理 | G0–G8 / 90 秒与 60 探针上限 / 8 状态 / L0–L4 / C0–C3/X / 27 条误判 + 独立测试矩阵 | 0.2.0-alpha.1 | **1174** |
 
 > 断言数只增不减；每次提交前必须 `verify.ps1 -Boot` 与 `ops-verify.ps1` 双绿。
-> 2026-12-20 `0.2.0-alpha.1`：`ops-linux-net-rescue` 已完成静态实现与 Ubuntu 24.04.3 Server 定向复测并恢复干净基线（收口时 966 项断言）；`ops-linux-service-manager` 已完成静态实现与 T01–T12 VM 实测，收口修正提交 `139a2d3`，VM 已恢复 `pre-service-20261219T232812Z`；随后 `ops-linux-disk-clean` 完成静态实现（21 份技能、当前 `ops-verify.ps1` **1174/1174 PASS**），磁盘清理 VM 故障注入尚未执行。
+> 2026-12-20 `0.2.0-alpha.1`：阶段 1 三项 Linux 技能已完成静态实现、Ubuntu 24.04.3 Server 隔离 VM 的 T01–T12 实测与收口，并恢复各自干净快照：`ops-linux-net-rescue`（首轮与 7 项定向复测，收口自检 966）、`ops-linux-service-manager`（收口修正 `139a2d3`，自检 1065，快照 `pre-service-20261219T232812Z`）、`ops-linux-disk-clean`（静态基线 `404a428`，当前 `ops-verify.ps1` **1174/1174 PASS**，快照 `pre-disk-clean-20261220T003125Z`）；当前共 21 份技能。
 
 ---
 
@@ -230,10 +230,9 @@ $env:DSH_HOME="$env:TEMP\dsh-probe"; node <bin.js> --profile desktop-probe --dum
 - [x] `tools/ops-verify.ps1` 通过：**1065 项检查全部通过**；仓库通用自检结果见当轮开发日志
 - [x] `ops-linux-net-rescue` 完成首轮 T01–T12 与定向复测收口（收口时 966 项通过，VM 已恢复干净基线；证据见当轮开发日志）
 - [x] `ops-linux-service-manager` 完成 Ubuntu 24.04.3 Server 的 T01–T12 VM 实测、关键观察回填与收口（静态基线 `45dd003`、收口修正 `139a2d3`；VM 已恢复 `pre-service-20261219T232812Z` 快照）
-- [x] 完成 `ops-linux-disk-clean` 静态实现（SKILL + 独立 T01–T12 测试矩阵），菜单/路由计数同步为 21 份（common 4 / win 12 / linux 5；Windows 16、Linux 9、allskill 21）；`tools/ops-verify.ps1` 通过 **1174 项检查**；本轮未启动 VM、未执行动态故障注入
-- [ ] 审阅通过后启动 Ubuntu 24.04.3 Server（`ubuntu-24.04.3-live-server-amd64.iso`）隔离虚拟机，执行 `docs/linux-disk-clean-test-matrix.md` 的 T01–T12；当前状态为“已编码、待 VM 实测”
-- [ ] 按磁盘清理 VM 实测结果回填证据、修正技能并记录恢复时间；未实测前不宣称动态验收通过
-- [ ] 待确认是否将本轮磁盘清理静态改动形成提交；本轮未执行 `git push`
+- [x] 完成 `ops-linux-disk-clean` 静态实现（SKILL + 独立 T01–T12 测试矩阵）并提交静态基线 `404a428`，菜单/路由计数同步为 21 份（common 4 / win 12 / linux 5；Windows 16、Linux 9、allskill 21）
+- [x] `ops-linux-disk-clean` 完成 Ubuntu 24.04.3 Server 的 T01–T12 VM 实测、证据收集与收口，恢复 `pre-disk-clean-20261220T003125Z` 干净快照；测试 harness、证据与测试凭据只保存在本地工作区，未纳入仓库
+- [x] 阶段 1 整体收口：宿主端 `dsh-ops-preset` 同步至 `0.2.0-alpha.1`（21 份技能），`tools/ops-verify.ps1` 1174 项与 `tools/verify.ps1 -Boot` 全部通过；本地提交哈希、阶段小结与推送结果见 `H:\DSH\开发日志\`
 - [ ] 历史待办（2026-12-10 快照，按需复核）：回填外部插件自定义补丁、侧边栏只读单次秒查、会话库自动备份
 
 历史下一步（2026-12-10）：重挂 `dsh-ops-preset` 并核对 `winskill/linuxskill/allskill` 三口令、恢复 `<DSH_HOME>\skills` 原生技能。
