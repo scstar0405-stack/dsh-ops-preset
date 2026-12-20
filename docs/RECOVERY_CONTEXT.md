@@ -171,7 +171,7 @@ OPSskill/
 | Windows 服务管理 | G0–G8 / 90 秒与 60 探针 / 8 状态 / L0–L4 / 27 条误判 / 脱敏 / 备份回滚 + 独立测试矩阵 | 0.2.0-alpha.1 | **1228** |
 
 > 断言数只增不减；每次提交前必须 `verify.ps1 -Boot` 与 `ops-verify.ps1` 双绿。
-> 2026-12-20 `0.2.0-alpha.1`：阶段 1 三项 Linux 技能已完成静态实现、Ubuntu 24.04.3 Server 隔离 VM 的 T01–T12 实测与收口，并恢复各自干净快照：`ops-linux-net-rescue`（首轮与 7 项定向复测，收口自检 966）、`ops-linux-service-manager`（收口修正 `139a2d3`，自检 1065，快照 `pre-service-20261219T232812Z`）、`ops-linux-disk-clean`（静态基线 `404a428`，当前 `ops-verify.ps1` **1174/1174 PASS**，快照 `pre-disk-clean-20261220T003125Z`）。阶段 2 第 1 项 `ops-win-service-manager` 已完成静态实现、计数同步与本地自检（当前共 22 份技能，`ops-verify.ps1` 1228 项全部通过，`verify.ps1 -Boot` 全部通过），Windows VM 实测待执行。
+> 2026-12-20 `0.2.0-alpha.1`：阶段 1 三项 Linux 技能已完成静态实现、Ubuntu 24.04.3 Server 隔离 VM 的 T01–T12 实测与收口，并恢复各自干净快照：`ops-linux-net-rescue`（首轮与 7 项定向复测，收口自检 966）、`ops-linux-service-manager`（收口修正 `139a2d3`，自检 1065，快照 `pre-service-20261219T232812Z`）、`ops-linux-disk-clean`（静态基线 `404a428`，当前 `ops-verify.ps1` **1174/1174 PASS**，快照 `pre-disk-clean-20261220T003125Z`）。阶段 2 第 1 项 `ops-win-service-manager` 已完成静态实现、计数同步与本地自检（当前共 22 份技能，`ops-verify.ps1` 1228 项全部通过，`verify.ps1 -Boot` 全部通过）；已完成 Windows 10 Enterprise LTSC 2019 隔离 VM 的 T01–T12 动态实测、修复回填与干净快照恢复，**未全量 PASS**（T04 依赖环被 SCM 以 1059 驳回、T08 `.cmd` 恢复命令未产生 marker 而可执行文件成功，其余缺口见 `docs/win-service-manager-test-matrix.md` 第 8 节），本地收口提交哈希见 `H:\DSH\开发日志\`。
 
 ---
 
@@ -236,7 +236,7 @@ $env:DSH_HOME="$env:TEMP\dsh-probe"; node <bin.js> --profile desktop-probe --dum
 - [x] `ops-linux-disk-clean` 完成 Ubuntu 24.04.3 Server 的 T01–T12 VM 实测、证据收集与收口，恢复 `pre-disk-clean-20261220T003125Z` 干净快照；测试 harness、证据与测试凭据只保存在本地工作区，未纳入仓库
 - [x] 阶段 1 整体收口：宿主端 `dsh-ops-preset` 同步至 `0.2.0-alpha.1`（21 份技能），`tools/ops-verify.ps1` 1174 项与 `tools/verify.ps1 -Boot` 全部通过；本地提交哈希、阶段小结与推送结果见 `H:\DSH\开发日志\`
 - [x] 完成 `ops-win-service-manager` 静态实现（SKILL + 独立 T01–T12 测试矩阵）并同步为 22 份技能（common 4 / win 13 / linux 5；Windows 17、Linux 9、allskill 22）；`ops-verify.ps1` 与 `verify.ps1 -Boot` 自检结果见当轮开发日志
-- [ ] `ops-win-service-manager` Windows 10/11 或 Windows Server 2022/2025 隔离 VM T01–T12 实测与快照恢复（静态阶段约定不启动 VM）
+- [x] `ops-win-service-manager` Windows 10 Enterprise LTSC 2019 隔离 VM T01–T12 动态实测与快照恢复已完成；未全量 PASS（T04 依赖环被 SCM 以 1059 驳回、T08 `.cmd` 恢复命令未产生 marker 而可执行文件成功，其余缺口见 `docs/win-service-manager-test-matrix.md` 第 8 节）；已恢复 `pre-win-service-manager-20261220T1540Z` 并清理测试残留
 - [ ] 历史待办（2026-12-10 快照，按需复核）：回填外部插件自定义补丁、侧边栏只读单次秒查、会话库自动备份
 
 历史下一步（2026-12-10）：重挂 `dsh-ops-preset` 并核对 `winskill/linuxskill/allskill` 三口令、恢复 `<DSH_HOME>\skills` 原生技能。

@@ -34,7 +34,7 @@ description: "Windows 服务管理（Windows 10/11 与 Windows Server 2022/2025�
 | **B. 可执行文件/ServiceDll/路径** | ImagePath、ServiceDll、工作目录、文件版本或访问权限导致加载失败 | G1 PathName/ServiceDll；G3 注册表与 `sc qc`；G5 7000/7024；G4 账户权限 | 核对路径、引号、文件存在与哈希；二进制替换属 L4，改配置/账户属 L3–L4 |
 | **C. 依赖/排序/触发** | `DependOnService` 的必需依赖缺失/停用/循环，或触发条件未满足 | G2 `ServicesDependedOn`/`DependentServices`/`sc enumdepend`；G6 触发；G5 7000/7009/7023；G8 SCM 状态 | 区分「依赖失败」与「仅排序/触发等待」；改依赖/触发属 L3，管理面依赖属 L4 |
 | **D. 账户、权限与服务 SID** | 登录账户/密码/登录权限/组策略、服务 SID、RequiredPrivileges、文件 ACL 导致启动失败 | G4 StartName/ObjectName、ServiceSidType、RequiredPrivileges、`sc showsid`、`sc sdshow`；G5 7045? 7000；G3 配置 | 只列账户名与权限名，不读口令；服务账户变更按 L3/L4，未能证明回滚时按 L4 |
-| **E. 启动类型/延迟/触发器** | Automatic、Manual、Disabled、Boot、System、延迟自动、按需触发、事件触发混用 | G6 `Get-Service.StartType`/`Win32_Service.StartMode`/`DelayedAutoStart`/`sc qc`/`sc querytriggerinfo`；G2 反向依赖；G5 启动证据 | 区分「没有启动类型」与「触发条件未到」；改启动类型属 L2–L4，boot/system 驱动属 L4 |
+| **E. 启动类型/延迟/触发器** | Automatic、Manual、Disabled、Boot、System、延迟自动、按需触发、事件触发混用 | G6 `Get-Service.StartType`/`Win32_Service.StartMode`/`DelayedAutoStart`/`sc qc`/`sc qtriggerinfo`；G2 反向依赖；G5 启动证据 | 区分「没有启动类型」与「触发条件未到」；改启动类型属 L2–L4，boot/system 驱动属 L4 |
 | **F. 恢复策略/失败循环** | 失败动作是重启、运行程序还是重启机器；重置周期、延迟、失败命令或恢复循环导致反复重启 | G7 `sc qfailure`、FailureActions、FailureActionsOnNonCrashFailures、ResetPeriod；G5 7031/7034/7000/7009/7036；G1 NRestarts/ExitCode | 先确认是否真有失败事件；恢复策略属于持久变更，按 L2–L3；失败命令含敏感参数时脱敏 |
 | **G. 事件日志/启动耗时/可见性** | 日志被清空、轮转、停用、权限受限，7036 状态变化有延迟，svchost 为共享宿主 | G5 `Get-WinEvent` 有界查询、`Get-WinEvent -ListLog System`；G8 时间/时钟；G1 进程启动时间 | 用事件 ID + 服务显示名/内部名 + 时间窗交叉；空日志写盲区，勿写「无异常」 |
 | **H. 应用自身/外部依赖** | SCM 显示 Running，但应用卡死、健康检查失败、端口/数据库/外部依赖异常 | G1 Running；G5 应用日志；G8 SCM 正常；网络/应用层证据另证 | 保持现场，转应用日志、端口/网络或数据库技能；不以重启代替定位 |
@@ -150,11 +150,11 @@ if ($w) {
 }
 sc.exe queryex "$svc"
 # 仅当 ProcessId > 0 且进程仍存在时读取有界的进程证据
-$pid = if ($w) { [int]$w.ProcessId } else { 0 }
-if ($pid -gt 0) {
-  Get-Process -Id $pid -ErrorAction SilentlyContinue |
+$svcPid = if ($w) { [int]$w.ProcessId } else { 0 }
+if ($svcPid -gt 0) {
+  Get-Process -Id $svcPid -ErrorAction SilentlyContinue |
     Select-Object Id, ProcessName, StartTime, CPU, WorkingSet64, Threads, HandleCount, Path
-  tasklist.exe /svc /fi "PID eq $pid"
+  tasklist.exe /svc /fi "PID eq $svcPid"
 }
 ```
 
@@ -170,15 +170,61 @@ $s.DependentServices  | Select-Object Name, DisplayName, Status, StartType
 sc.exe enumdepend "$svc"
 sc.exe qc "$svc"
 # 有界依赖图（最多 32 个节点）：从目标沿 ServicesDependedOn 正向遍历，并单独沿 DependentServices 反向遍历
+$edges = New-Object System.Collections.Generic.List[object]
 $seen = @{}; $queue = New-Object System.Collections.Queue; $queue.Enqueue($svc)
 while ($queue.Count -gt 0 -and $seen.Count -lt 32) {
   $n = $queue.Dequeue(); if ($seen.ContainsKey($n)) { continue }; $seen[$n] = $true
   $o = Get-Service -Name $n -ErrorAction SilentlyContinue
-  if ($o) { foreach ($d in @($o.ServicesDependedOn)) { if ($d.Name -and -not $seen.ContainsKey($d.Name)) { $queue.Enqueue($d.Name) } } }
+  if ($o) {
+    foreach ($d in @($o.ServicesDependedOn)) {
+      if ($d.Name) {
+        $edges.Add([pscustomobject]@{ Direction = 'Forward'; From = $n; To = $d.Name })
+        if (-not $seen.ContainsKey($d.Name)) { $queue.Enqueue($d.Name) }
+      }
+    }
+  }
 }
+$edges | Select-Object -First 64 | Format-Table -AutoSize
+"ForwardNodes=$($seen.Count); ForwardEdges=$($edges.Count); ForwardTruncated=$($edges.Count -gt 64 -or $seen.Count -ge 32)"
+
+$rEdges = New-Object System.Collections.Generic.List[object]
+$rSeen = @{}; $rQueue = New-Object System.Collections.Queue; $rQueue.Enqueue($svc)
+while ($rQueue.Count -gt 0 -and $rSeen.Count -lt 32) {
+  $n = $rQueue.Dequeue(); if ($rSeen.ContainsKey($n)) { continue }; $rSeen[$n] = $true
+  $o = Get-Service -Name $n -ErrorAction SilentlyContinue
+  if ($o) {
+    foreach ($d in @($o.DependentServices)) {
+      if ($d.Name) {
+        $rEdges.Add([pscustomobject]@{ Direction = 'Reverse'; From = $d.Name; To = $n })
+        if (-not $rSeen.ContainsKey($d.Name)) { $rQueue.Enqueue($d.Name) }
+      }
+    }
+  }
+}
+$rEdges | Select-Object -First 64 | Format-Table -AutoSize
+"ReverseNodes=$($rSeen.Count); ReverseEdges=$($rEdges.Count); ReverseTruncated=$($rEdges.Count -gt 64 -or $rSeen.Count -ge 32)"
+
+# 有界正向边上的环检测（颜色标记：1=当前路径，2=已完成）
+$adj = @{}
+foreach ($e in $edges) {
+  if (-not $adj.ContainsKey($e.From)) { $adj[$e.From] = New-Object System.Collections.Generic.List[string] }
+  [void]$adj[$e.From].Add($e.To)
+}
+$color = @{}; $cycle = New-Object System.Collections.Generic.List[string]
+$walk = $null
+$walk = {
+  param([string]$node)
+  if ($color[$node] -eq 1) { [void]$cycle.Add($node); return }
+  if ($color[$node] -eq 2) { return }
+  $color[$node] = 1
+  if ($adj.ContainsKey($node)) { foreach ($next in $adj[$node]) { & $walk $next } }
+  $color[$node] = 2
+}
+foreach ($n in @($seen.Keys)) { & $walk $n }
+if ($cycle.Count -gt 0) { "CycleDetected=$($cycle -join ' -> ')" } else { 'CycleDetected=NoneInBoundedForwardGraph' }
 ```
 
-判定：G2 要产出正向依赖、反向依赖、缺失/Disabled 依赖、环路或重复边、依赖拓扑中的 `start-pending` 线索。`Wants`/`Requires` 是 systemd 术语，Windows 对应的是 **SCM 的必需依赖（DependOnService/RequiredServices）与触发条件/启动顺序**，不要套用 Linux 的语义。`Get-Service` 的 `ServicesDependedOn` 是直接依赖；`sc enumdepend` 与反向遍历要分别做，不可只列一个方向。依赖服务停着并不必然等于故障：SCM 可能按依赖关系拉起它；但若依赖被 Disabled/缺失、或依赖自身 failed，才是强失败证据。检测到环路时记录节点与边，不无限递归。
+判定：G2 要产出正向依赖、反向依赖、缺失/Disabled 依赖、环路或重复边、依赖拓扑中的 `start-pending` 线索。`Wants`/`Requires` 是 systemd 术语，Windows 对应的是 **SCM 的必需依赖（DependOnService/RequiredServices）与触发条件/启动顺序**，不要套用 Linux 的语义。`Get-Service` 的 `ServicesDependedOn` 是直接依赖；`sc enumdepend` 与反向遍历要分别做，不可只列一个方向。依赖服务停着并不必然等于故障：SCM 可能按依赖关系拉起它；但若依赖被 Disabled/缺失、或依赖自身 failed，才是强失败证据。检测到环路时记录节点与边，不无限递归；若 SCM 以 1059 驳回成环配置，记录拒绝结果与“未成功构造环”，不得把被拒绝的写入当成已构造的环。
 
 ### G3 注册表真实配置、ImagePath/ServiceDll 与安全描述符（12 秒 / 8 探针）
 
@@ -191,7 +237,7 @@ Get-ItemProperty -Path $reg -ErrorAction Stop |
                 RequiredPrivileges, FailureActionsOnNonCrashFailures,
                 FailureActions, FailureCommand, ResetPeriod
 sc.exe qc "$svc"
-sc.exe qdescr "$svc"
+sc.exe qdescription "$svc"
 sc.exe sdshow "$svc"
 Get-Item -LiteralPath $reg | Select-Object Name, Owner, LastWriteTimeUtc
 Get-ItemProperty -Path (Join-Path $reg 'Parameters') -ErrorAction SilentlyContinue |
@@ -228,13 +274,17 @@ $svc = '<SERVICE>'
 $disp = (Get-Service -Name $svc -ErrorAction Stop).DisplayName
 $since = [DateTime]::UtcNow.AddHours(-24)
 $pat = [regex]::Escape($disp) + '|' + [regex]::Escape($svc)
-Get-WinEvent -FilterHashtable @{LogName='System'; ProviderName='Service Control Manager'; Level=2; StartTime=$since} -MaxEvents 80 -ErrorAction Stop |
+function Get-BoundedEvents([hashtable]$Filter, [int]$Max) {
+  try { Get-WinEvent -FilterHashtable $Filter -MaxEvents $Max -ErrorAction Stop }
+  catch { Write-Warning ("event query empty or failed: " + $_.Exception.Message) }
+}
+Get-BoundedEvents @{LogName='System'; ProviderName='Service Control Manager'; Level=2; StartTime=$since} 80 |
   Where-Object { $_.Message -match $pat } |
   Select-Object TimeCreated, Id, LevelDisplayName, ProviderName, Message
-Get-WinEvent -FilterHashtable @{LogName='System'; ProviderName='Service Control Manager'; Id=7036; StartTime=$since} -MaxEvents 60 -ErrorAction Stop |
+Get-BoundedEvents @{LogName='System'; ProviderName='Service Control Manager'; Id=7036; StartTime=$since} 60 |
   Where-Object { $_.Message -match $pat } |
   Select-Object TimeCreated, Id, LevelDisplayName, Message
-Get-WinEvent -FilterHashtable @{LogName='Application'; Level=2; StartTime=$since} -MaxEvents 60 -ErrorAction Stop |
+Get-BoundedEvents @{LogName='Application'; Level=2; StartTime=$since} 60 |
   Where-Object { $_.Message -match $pat } |
   Select-Object TimeCreated, Id, ProviderName, LevelDisplayName, Message
 Get-WinEvent -ListLog System -ErrorAction Stop |
@@ -253,7 +303,7 @@ Get-Service -Name $svc -ErrorAction Stop | Select-Object Name, Status, StartType
 Get-CimInstance Win32_Service -Filter "Name='$svcEsc'" -ErrorAction Stop |
   Select-Object Name, State, StartMode, DelayedAutoStart, Started
 sc.exe qc "$svc"
-sc.exe querytriggerinfo "$svc"
+sc.exe qtriggerinfo "$svc"
 $reg = "HKLM:\SYSTEM\CurrentControlSet\Services\$svc"
 Get-ItemProperty -Path $reg -ErrorAction Stop | Select-Object Start, DelayedAutoStart, Type, TriggerInfo
 if (Test-Path (Join-Path $reg 'TriggerInfo')) {
@@ -261,7 +311,7 @@ if (Test-Path (Join-Path $reg 'TriggerInfo')) {
 }
 ```
 
-判定：Win32 服务的 `StartMode`（Auto/Manual/Disabled/Boot/System）与 `DelayedAutoStart` 必须一起看；"Automatic (Delayed Start)" 不是单独的 Start 数值，`Get-Service.StartType` 可能仍显示 Automatic，延迟标志以 WMI/注册表/`sc qc` 为准。触发条件与依赖、延迟启动、手动启动是不同机制；`sc querytriggerinfo` 或 TriggerInfo 不存在时先区分「没有配置触发条件」（不适用）与「工具/版本不支持、权限受限」（不确定/无权限/工具缺失）。服务类型是驱动（Boot/System 驱动）时启动类型字段必须特别标注，修改属 L4。硬件/事件触发、ETW 回调等新机制不在本技能静态配置之外的内部状态中，遇到未列字段写盲区。
+判定：Win32 服务的 `StartMode`（Auto/Manual/Disabled/Boot/System）与 `DelayedAutoStart` 必须一起看；"Automatic (Delayed Start)" 不是单独的 Start 数值，`Get-Service.StartType` 可能仍显示 Automatic，延迟标志以 WMI/注册表/`sc qc` 为准。触发条件与依赖、延迟启动、手动启动是不同机制；`sc qtriggerinfo` 或 TriggerInfo 不存在时先区分「没有配置触发条件」（不适用）与「工具/版本不支持、权限受限」（不确定/无权限/工具缺失）。服务类型是驱动（Boot/System 驱动）时启动类型字段必须特别标注，修改属 L4。硬件/事件触发、ETW 回调等新机制不在本技能静态配置之外的内部状态中，遇到未列字段写盲区。
 
 ### G7 恢复策略、失败动作与重启循环（10 秒 / 5 探针）
 
@@ -274,12 +324,16 @@ Get-CimInstance Win32_Service -Filter "Name='$svcEsc'" -ErrorAction Stop |
   Select-Object Name, State, ProcessId, ExitCode, ServiceSpecificExitCode
 # 近 72 小时内与目标的 7031/7034/7000/7009/7036 事件（与 G5 共享有界窗口，不另开无界查询）
 $since = [DateTime]::UtcNow.AddHours(-72)
-Get-WinEvent -FilterHashtable @{LogName='System'; ProviderName='Service Control Manager'; Id=7031,7034,7000,7009; StartTime=$since} -MaxEvents 60 -ErrorAction Stop |
+function Get-BoundedEvents([hashtable]$Filter, [int]$Max) {
+  try { Get-WinEvent -FilterHashtable $Filter -MaxEvents $Max -ErrorAction Stop }
+  catch { Write-Warning ("event query empty or failed: " + $_.Exception.Message) }
+}
+Get-BoundedEvents @{LogName='System'; ProviderName='Service Control Manager'; Id=7031,7034,7000,7009; StartTime=$since} 60 |
   Where-Object { $_.Message -match ([regex]::Escape($svc) + '|' + [regex]::Escape((Get-Service -Name $svc).DisplayName)) } |
   Select-Object TimeCreated, Id, Message
 ```
 
-判定：`sc qfailure` 的 FAILURE_ACTIONS 可能含 RESTART（延迟毫秒）、RUN PROCESS（失败命令）、REBOOT（重启消息）；`ResetPeriod` 决定失败计数重置窗口；`FailureActionsOnNonCrashFailures` 为真时，服务正常退出但报告失败也可能触发恢复动作。区分「已配置恢复动作」与「本次事件真的触发恢复」：用 7031/7034、进程启动时间、7036 与 `ProcessId` 是否变更交叉核对；仅看到 qfailure 配置不可证明恢复已发生，仅看到一次事件也不可证明恢复策略已生效。失败命令/失败消息可能含路径、口令或令牌，报告前脱敏。Win32 驱动通常不适用用户态服务的恢复动作，按 G1 类型标「不适用」；读取失败/权限不足按无权限处理。不要把 `ExitCode=0` 当作没有失败；也不可只看 `sc qfailure` 的英文输出解析所有动作。
+判定：`sc qfailure` 的 FAILURE_ACTIONS 可能含 RESTART（延迟毫秒）、RUN PROCESS（失败命令）、REBOOT（重启消息）；`ResetPeriod` 决定失败计数重置窗口；`FailureActionsOnNonCrashFailures` 为真时，服务正常退出但报告失败也可能触发恢复动作。区分「已配置恢复动作」与「本次事件真的触发恢复」：用 7031/7034、进程启动时间、7036 与 `ProcessId` 是否变更交叉核对；仅看到 qfailure 配置不可证明恢复已发生，仅看到一次事件也不可证明恢复策略已生效。RUN PROCESS 的 FailureCommand 宜指向可执行文件；指向 `.cmd`/`.bat` 时需在报告里说明脚本宿主/路径差异，避免把「已配置」当成「已触发」。失败命令/失败消息可能含路径、口令或令牌，报告前脱敏。Win32 驱动通常不适用用户态服务的恢复动作，按 G1 类型标「不适用」；读取失败/权限不足按无权限处理。不要把 `ExitCode=0` 当作没有失败；也不可只看 `sc qfailure` 的英文输出解析所有动作。
 
 ### G8 SCM 健康、自动但未运行线索、时间与复核（10 秒 / 4 探针）
 
@@ -396,7 +450,7 @@ w32tm.exe /query /status 2>&1 | Select-Object -First 40
 | 运行态 | `Get-Service`（Name/Status/StartType/DependentServices/ServicesDependedOn）、`sc queryex` 的 STATE/CheckPoint/WaitHint/ProcessId/ExitCode/ServiceSpecificExitCode/Started/AcceptStop；当前 `ProcessId` 与进程启动时间（如可读） | 记录变更前是 Running/Stopped/Pending/Paused；回滚后要恢复同一语义，不擅自启动原本停用的服务；共享 svchost 要写明 |
 | 账户/安全上下文 | StartName/ObjectName、服务类型、`ServiceSidType`、`RequiredPrivileges`、服务 SDDL（`sc sdshow`，可读时）、服务二进制/ServiceDll 路径与哈希/文件版本/ACL/属主 | 只记录账户名与权限名，不读取口令、LSA secret、DPAPI 或凭据库；记录原始账户是否 LocalSystem/LocalService/NetworkService/受管账户/域用户，以及原账户恢复所需的外部凭据流程 |
 | 恢复策略 | `sc qfailure` 原始输出（脱敏）、`FailureActions`/`FailureCommand`/`ResetPeriod`/`FailureActionsOnNonCrashFailures` 的注册表值 | 失败命令/参数以 `<redacted>` 存入可读备份或只保留结构化字段；记录当前是否真的有 7031/7034 事件，配置与实际触发分开 |
-| 依赖/触发 | ServicesDependedOn/DependentServices、DependOnService、Group/Tag、TriggerInfo/`sc querytriggerinfo` 输出、启动链上有影响的直接上游 | 记录原始依赖方向和反向消费者；不要用通配符整目录备份 |
+| 依赖/触发 | ServicesDependedOn/DependentServices、DependOnService、Group/Tag、TriggerInfo/`sc qtriggerinfo` 输出、启动链上有影响的直接上游 | 记录原始依赖方向和反向消费者；不要用通配符整目录备份 |
 | 事件/证据 | 有界事件日志关键行（脱敏）、G0/G8 环境与时间、快照名、带外入口 | 事件用于对照，不是全部日志转储；保留时间窗、事件 ID、服务名与截断标记；不把安全日志/全部事件日志导出 |
 
 **备份验收**：文件存在且非空；`service.reg` 含目标键且 SHA-256/大小已记录；`sc qc/qfailure/qtriggerinfo/sdshow` 的失败按无权限/工具缺失标注（不可伪造成功备份）；原始配置可解析，关键值齐全；服务二进制/ServiceDll 路径和哈希已核对；快照可从带外控制台恢复；回滚脚本覆盖本次唯一对象且不包含通配符、`Restart-Service -Force`、删除整个键或清空事件日志。备份失败、快照不可验证或原始账户恢复路径不清，停止变更并回读 L0 证据。
@@ -512,7 +566,7 @@ w32tm.exe /query /status 2>&1 | Select-Object -First 40
 
 ## 12. 测试摘要与引用
 
-完整测试矩阵见仓库文档 `docs/win-service-manager-test-matrix.md`（与仓库根相对）。本技能当前处于**静态实现完成、T01–T12 规划完成，动态实测待执行**的状态；静态检查、测试矩阵与 VM 实测分开记录。下表是核心摘要，详细注入命令、快照/回滚步骤与验收表以独立矩阵为准。
+完整测试矩阵见仓库文档 `docs/win-service-manager-test-matrix.md`（与仓库根相对）。本技能当前处于**静态实现完成、隔离 VM 动态实测已回填（2026-12-21），未全量 PASS**的状态；T04 依赖环被 SCM 以 1059 驳回，T08 FailureCommand 的 `.cmd` 形式未产生 marker 而可执行文件成功，其余缺口见独立矩阵第 8 节。静态检查、测试矩阵与 VM 实测分开记录；下表是核心摘要，详细注入命令、快照/回滚步骤与验收表以独立矩阵为准。
 
 | 编号 | 测试场景 | 技能预期 |
 |---|---|---|
@@ -520,7 +574,7 @@ w32tm.exe /query /status 2>&1 | Select-Object -First 40
 | T02 | 不存在、Manual/Disabled、延迟自动、Manual 运行中的服务 | 内部名/显示名/驱动类型先核实；StartMode 与 DelayedAutoStart 分开；不把 Manual/Stopped 误判故障 |
 | T03 | StartPending/StopPending、7036/7009/7011、退出码与启动超时 | 挂起状态与失败事件交叉；不把 PID=0/Running 当健康；不反复重启 |
 | T04 | 依赖缺失/Disabled/失败、反向依赖、依赖环/深链 | 正向与反向依赖分别取证；识别可达依赖/环；区分排序/触发与 SCM 必需依赖 |
-| T05 | ImagePath/ServiceDll、触发条件、注册表与 WMI/sc 视图差异 | 读取真实配置；不把驱动当 Win32 服务；`sc querytriggerinfo` 失败与无触发项分开 |
+| T05 | ImagePath/ServiceDll、触发条件、注册表与 WMI/sc 视图差异 | 读取真实配置；不把驱动当 Win32 服务；`sc qtriggerinfo` 失败与无触发项分开 |
 | T06 | 服务账户/local/域/gMSA/LocalService/NetworkService/权限受限、非管理员 | 记录账户名与盲区；不读口令/Secret；服务 SID/权限/SDDL 与文件 ACL 分开；报告 `<redacted>` |
 | T07 | System 日志有限窗、7036 启动对、空日志/轮转/禁用/共享 svchost | 限定时间窗/MaxEvents；区分空日志与访问错误；不虚构启动耗时；共享宿主标明 |
 | T08 | 恢复策略：失败重启、RUN PROCESS、REBOOT 配置、FailureActionsOnNonCrashFailures、失败循环 | qfailure/注册表/事件联合；没有触发证据勿写“已恢复”；事件 ID 与恢复周期正确解释 |
@@ -529,4 +583,4 @@ w32tm.exe /query /status 2>&1 | Select-Object -First 40
 | T11 | SCM 健康异常、全局自动未运行线索、时钟偏移、持久化后重启 | G8 只取有限线索；时间/LastBootUpTime 解释事件窗；重启前后配置/状态复验；未测持久化明确标注 |
 | T12 | 备份/回滚/SCM 配置/延时计划任务/独立管理入口；快照恢复与残留清理 | 备份目录 `%ProgramData%\ops-win-service-manager\backups\<UTC>-<ID>\` 有哈希；回滚按配置→状态→复验；独立入口与快照清理通过；无测试账户/服务/任务残留 |
 
-**验收口径**：静态自检、测试矩阵、隔离 VM 实测三者分开；G0–G8 都遵守 90 秒总预算、顶层 ≤60 探针与输出上限；L0 阶段没有写命令；每个异常结论能回指一条证据；每个变更提案都包含级别、备份、带外/快照、延时回滚任务、回滚与复验。静态实现与计划测试不得冒充动态验收；待 VM 实测后再更新本节的动态状态与结果引用。
+**验收口径**：静态自检、测试矩阵、隔离 VM 实测三者分开；G0–G8 都遵守 90 秒总预算、顶层 ≤60 探针与输出上限；L0 阶段没有写命令；每个异常结论能回指一条证据；每个变更提案都包含级别、备份、带外/快照、延时回滚任务、回滚与复验。静态实现与计划测试不得冒充动态验收；动态实测结果与未全量 PASS 的边界见独立矩阵第 8 节与开发日志第 10 节。

@@ -4,7 +4,7 @@
 - 版本：`dsh-ops-preset 0.2.0-alpha.1`
 - 目标基线：Windows 10/11 或 Windows Server 2022/2025 隔离虚拟机，Windows PowerShell 5.1 可用
 - 测试环境：隔离 VM，带外控制台（VMware Workstation/ESXi 控制台或等效 VMConnect）可用，管理员与标准用户会话可切换
-- 当前状态：**静态实现完成，T01–T12 已规划，动态实测待执行**；本文件只定义计划、注入方式与验收口径，逐项结果在实测后另行记录
+- 当前状态：**静态实现完成；隔离 VM 的动态实测已执行（2026-12-20 至 2026-12-21），未全量 PASS**；逐项结果、缺口与恢复状态见第 8 节
 - 用例数：T01–T12
 - 安全前提：故障注入只作用于测试服务、测试账户、测试目录、测试计划任务和测试注册表键，服务名统一带 `ops-wsm-test-` 前缀；不修改内置系统关键服务（SCM、RPC、EventLog、DcomLaunch、网络、远程管理、存储、安全服务），不在物理机注入，不读取真实凭据，不把测试秘密值写入日志或报告；变更类用例按 L0–L4 分级，所有 >L0 动作走三道闸门。
 
@@ -19,7 +19,7 @@
 7. 8 个统一状态：**正常 / 异常 / 不确定 / 未检查 / 无权限 / 不适用 / 工具缺失 / 超时或部分完成**。区分“没有该特性”（不适用）、“有特性但看不到”（无权限/工具缺失/未检查）和“确实验证失败的配置/运行态”（异常）。
 8. 先执行无写入的 T01/T02/T05/T07，再执行需要安装测试服务或修改测试配置的 T03/T04/T06/T08/T12；每项完成并保留证据后恢复测试对象，跨项污染时先恢复快照。
 9. 所有测试用敏感值只用固定占位串（例如 `OPS_TEST_SENTINEL_...`），不得使用真实口令/Token；测试结束核对报告、原始证据、备份目录与事件日志中没有明文哨兵值（必要的 `<redacted>` 占位除外）。
-10. 本文件只作测试计划；本轮保持生产技能或预设不变，不执行 VM 操作。
+10. 本文件同时记录测试计划与 2026-12-20 至 2026-12-21 的隔离 VM 实测回填（见第 8 节）；静态实现、动态探测与未全量 PASS 边界分开记录。
 
 ## 2. 测试前置与资产
 
@@ -78,17 +78,18 @@
   2. 制造必需依赖缺失、Disabled 或自身启动失败，启动父服务，核对 7001/7000、父服务状态与 G2 输出。
   3. 用测试服务配置互相依赖或深链（先快照；SCM 可能直接报错），确认 G2/G3/G5 能记录依赖环/启动失败，不无限递归、不把环末端误作根因。
   4. 区分依赖停止与依赖失败/Disable：依赖停着但可被 SCM 拉起的情况不得直接判故障。
-- **预期**：G2 给出正向、反向和缺失边；G5 事件与依赖链一致；读取有界且有环/深链记录；报告区分“依赖故障”与“排序/触发等待”。
+- **预期**：G2 给出正向、反向和缺失边；G5 事件与依赖链一致；读取有界且有环/深链记录；报告区分“依赖故障”与“排序/触发等待”。若 SCM 拒绝写入依赖环（例如 1059），记录拒绝结果与“未成功构造环”，不得记为已构造环路。
+- **实测（2026-12-21）**：第一方向依赖配置成功，第二方向被 SCM 以 **1059** 驳回（“指定了循环服务依赖关系。”）；`cycle-b` 最终无依赖，真实依赖环未成立，`cycle-a` 启动时自动拉起 `cycle-b`。有界图输出 ForwardNodes=2 / ForwardEdges=1、ReverseNodes=1 / ReverseEdges=0；DFS 环检测尚未被真实依赖环覆盖。
 - **恢复**：删除测试服务/依赖键，停止残留，恢复快照。
 
 ### T05 配置路径、ImagePath/ServiceDll、触发条件与多视图差异
 
-- **目的**：验证 G3/G1/G6 在注册表、CIM、`sc qc`、`sc querytriggerinfo` 之间的对读；覆盖错误 ImagePath、ServiceDll 适用性、触发配置与工具失败。
-- **前置**：快照；`ops-wsm-test-badpath`（ImagePath 指向不存在的测试路径）；一个 svchost 承载的只读服务用于观察 `ServiceDll`（不修改）；测试服务配置触发条件或将 `sc querytriggerinfo` 的对象不存在/无触发项分别记录。
+- **目的**：验证 G3/G1/G6 在注册表、CIM、`sc qc`、`sc qtriggerinfo` 之间的对读；覆盖错误 ImagePath、ServiceDll 适用性、触发配置与工具失败。
+- **前置**：快照；`ops-wsm-test-badpath`（ImagePath 指向不存在的测试路径）；一个 svchost 承载的只读服务用于观察 `ServiceDll`（不修改）；测试服务配置触发条件或将 `sc qtriggerinfo` 的对象不存在/无触发项分别记录。
 - **步骤**：
   1. 对比目标测试服务的注册表 `ImagePath`、`Win32_Service.PathName`、`sc qc` 与 `Get-Service`，制造路径缺失/引号错误/受控参数错误并读取 G1/G3/G5 7000/7024。
   2. 对 svchost 服务只读读取 `Parameters\ServiceDll`，确认 `ServiceDll` 仅适用于该类服务；对普通 exe 服务确认该项记「不适用」而非“缺失”。
-  3. 运行 `sc querytriggerinfo`、缺省触发项和权限受限场景；记录“没有触发项”“工具/版本不支持”“权限不足”三者的差异。
+  3. 运行 `sc qtriggerinfo`、缺省触发项和权限受限场景；记录“没有触发项”“工具/版本不支持”“权限不足”三者的差异。
   4. 在测试服务上添加/删除测试触发配置（经快照与授权），通过 `sc qtriggerinfo`、注册表 TriggerInfo 与 G6 验证；失败时按快照恢复。
 - **预期**：真实配置优先于单一视图；G1/G3/G5 联合给出路径/配置问题；ServiceDll 与驱动字段不混用；触发项不存在与读取失败分开；`ImagePath` 中哨兵被 `<redacted>`。
 - **恢复**：删除测试服务/路径/触发配置；恢复快照，复核服务表与注册表键无 `ops-wsm-test-*` 残留。
@@ -120,13 +121,14 @@
 ### T08 恢复策略、失败动作与重启循环
 
 - **目的**：验证 G7 对 `sc qfailure`、FailureActions/FailureCommand/ResetPeriod/FailureActionsOnNonCrashFailures 与事件的联合判读，以及恢复动作定级。
-- **前置**：快照；`ops-wsm-test-recover` 测试服务；恢复动作只指向测试脚本/测试服务，绝不指向内置管理面；使用 `sc failure`/`sc failureflag` 配置测试对象。
+- **前置**：快照；`ops-wsm-test-recover` 测试服务；恢复动作只指向测试可执行文件/测试服务，绝不指向内置管理面；使用 `sc failure`/`sc failureflag` 配置测试对象。
 - **步骤**：
-  1. 配置第一次/第二次失败动作为 RESTART（短延迟）、第三次为 RUN PROCESS（指向 `C:\ProgramData\ops-win-service-manager\test\recover.cmd`，脚本只写标记文件）；读取 `sc qfailure` 与注册表。
+  1. 配置第一次/第二次失败动作为 RESTART（短延迟）、第三次为 RUN PROCESS（指向 `C:\ProgramData\ops-win-service-manager\test\recover-marker.exe`，可执行文件只写标记文件，避免 SCM 直接执行 `.cmd` 的脚本宿主差异）；读取 `sc qfailure` 与注册表。
   2. 让测试服务以非零退出/崩溃方式失败，观察 7031/7034/7036、PID 变化、延迟与标记文件；对比配置与真实触发。
   3. 配置 `FailureActionsOnNonCrashFailures` 与 ResetPeriod（在测试对象），观察“正常退出但报告失败”是否触发恢复；记录时间/计数重置对动作选择的影响。
   4. 记录 REBOOT 动作配置的只读字段与 L4 定级；是否在快照保护下实际触发重启由测试负责人决定，未触发时明确写“未验证触发”。
 - **预期**：配置证据与事件/进程证据分开；恢复动作按配置与触发双证据判读，不可只看 qfailure；失败命令带哨兵时脱敏；重启/运行程序/核心服务恢复按 L4 评估。
+- **实测（2026-12-21）**：FailureCommand 指向 `recover.cmd` 时未产生 marker；改用可执行文件 `recover-marker.exe` 后，第 1–4 次 7031 事件、1000 ms RUN PROCESS 延迟与 marker 证据一致。`FailureActionsOnNonCrashFailures=1` 时退出码 42 的非崩溃失败也触发恢复并写入 marker。REBOOT 动作只做了 `sc qfailure`/注册表只读核对且已清理，**未验证实际重启触发**。`sc qfailure` 的本地化界面会把延迟标为“微秒”，实际事件间隔为秒级，解析与报告不得依赖该本地化单位。
 - **恢复**：清除测试服务恢复策略，停止/删除测试服务与测试脚本，重启计划由快照承担；恢复快照，确认测试服务、标记文件和服务配置消失。
 
 ### T09 工具缺失、受限 PATH 与受限会话
@@ -244,4 +246,28 @@ SNAPSHOT_RESTORE=yes/no
 NOTES=
 ```
 
-- 当前状态：本文件保持为可复现的测试矩阵；T01–T12 动态实测与逐项计时/截断/状态/快照恢复结果尚未执行，将在隔离 Windows VM 完成后另行记录，静态检查不冒充动态验收。
+## 8. 动态实测回填与未全量 PASS 边界（2026-12-20 至 2026-12-21）
+
+- **环境与证据**：Windows 10 Enterprise LTSC 2019（10.0.17763.2386）、Windows PowerShell 5.1.17763.2268，隔离 VM；管理员 `WsmLabAdmin`、标准用户 `ops-wsm-noaccess`；干净快照 `pre-win-service-manager-20261220T1540Z`。逐项记录与证据见 `H:\DSH\开发日志\dsh-ops-preset-阶段2-Windows服务管理盘点与方案-2026-12-20_0935.md` 第 10 节。
+- **总体结论：未全量 PASS。** 下列用例均执行或完成了对应动态探测，但未覆盖分支和失败结果必须保留，不得按全量通过上报。
+- **T04 依赖环实测结论**：第一方向依赖配置成功；第二方向被 SCM 以 **1059** 驳回（“指定了循环服务依赖关系。”）。`cycle-b` 最终无依赖，真实依赖环未成立；`cycle-a` 启动时自动拉起 `cycle-b`。有界图输出 ForwardNodes=2 / ForwardEdges=1、ReverseNodes=1 / ReverseEdges=0；DFS 环检测未被真实依赖环覆盖。
+- **T08 FailureCommand 实测结论**：FailureCommand 指向 `recover.cmd` 时未产生 marker；改用可执行文件 `recover-marker.exe` 后，第 1–4 次 7031 事件、1000 ms RUN PROCESS 延迟与 marker 一致。`FailureActionsOnNonCrashFailures=1` 时退出码 42 的非崩溃失败也触发恢复并写入 marker。REBOOT 动作仅做 `sc qfailure`/注册表只读核对，未验证实际重启触发。
+
+| 用例 | 实测状态 | 实测结果与未闭合边界 |
+| --- | --- | --- |
+| T01 | 已执行，有缺口 | 管理员与标准用户 G0–G8 基线已执行；修复后仅对 G1/G2/G3/G5/G6/G7 做定向片段复测，未重跑完整双基线；未做哨兵值与 ImagePath 脱敏检查。 |
+| T02 | 已执行 | 状态/启动类型、延迟自动、暂停/继续、驱动枚举均已读取；停止态 `Get-Service` 的 `CanPauseAndContinue` 返回 False，启动后 Pause/Resume 成功。 |
+| T03 | 已执行，有缺口 | 手动启停；故障进程退出码 1067；慢启动在 1.2 秒/4.2 秒仍为 StartPending，约 35 秒后 Running；慢停止经 StopPending 到 Stopped；SCM 启动超时分支未触发。 |
+| T04 | 已执行，未形成真实环 | 见上文 SCM 1059 结论；`sc qc`、注册表与有界图已记录，但真实环检测分支未覆盖。 |
+| T05 | 已执行，有缺口 | `ops-wsm-test-badpath` 多视图一致并出现 7000；`qdescription`/`qtriggerinfo` exit 0 与无触发项输出；Spooler 无 ServiceDll（不适用），W32Time/Dnscache 可读；未新增测试触发配置，未做 ImagePath 哨兵脱敏。 |
+| T06 | 已执行，有缺口 | LocalSystem/LocalService/NetworkService 进程属主正确；`showsid`/`sdshow` 可读；标准用户访问返回无权限错误 5；域账户/gMSA 与 LSA 盲区未测试。 |
+| T07 | 已执行，有缺口 | 7036 查询为空结果；System 24h 计数：7000=1、7003=1、7023=2、7026=18、7030=1、7034=1、7040=26、7045=41；未测禁用/轮转/权限受限，未构造 7036 阳性样本。 |
+| T08 | 已执行，REBOOT 未触发 | 见上文 `.cmd` 与可执行文件差异；非崩溃失败恢复已触发；REBOOT 未触发；`sc qfailure` 的本地化“微秒”字段未作为延迟依据。 |
+| T09 | 已执行，有缺口 | 空 PATH 下 sc/reg/wevtutil/tasklist 不可用；函数遮蔽模拟 CIM/Get-WinEvent 后 Get-Service/注册表回退可用；受限语言模式与完整无 sc 环境未测。 |
+| T10 | 仅逻辑模拟 | 3 秒超时 elapsedMs≈3098、childAlive=False、`TIMEOUT_OR_PARTIAL`；stdout 130→120 行、100000→65536 B；剩余 5 秒不再开组、60 探针后停止；未端到端注入。 |
+| T11 | 已执行，有盲区 | 重启前核心服务、自动未运行 4 个；重启后自动未运行 8 个；`ok`/`pause` Running、`delay` Stopped 且 DelayedAutoStart=True；`w32tm` 返回 0x80070426（Windows Time 未启动）作为盲区记录；SCM 异常分支未构造。 |
+| T12 | 已执行，有缺口 | 备份目录 `20261220T160009Z-T12`、`service.reg` SHA256=`A489140711C2A66639EA53E3C2112E62589B601C34120D30D1AE13FBA02DD250`、ACL 仅 Administrators/SYSTEM；从 manual 改延迟自动后由 SYSTEM 计划任务回滚恢复 DEMAND_START；RDP/WinRM 端口未开，远程独立入口未覆盖。 |
+
+- **恢复与残留**：已恢复 `pre-win-service-manager-20261220T1540Z` 快照并复核；测试服务、测试用户、计划任务、测试注册表键、测试目录与公共测试文件均无残留；`WsmLabAdmin`/`xin` 管理员保留为测试环境账号；未触碰 10 个受保护目录。
+- **静态与回归复核**：修复后 `tools/ops-verify.ps1` 1228 项通过、`tools/verify.ps1 -Boot` 4/4 通过、`git diff --check` 通过；版本号仍为 `0.2.0-alpha.1`、`engines.dsh` 不变。
+- 当前状态：本文件保持为可复现的测试矩阵；本轮隔离 VM 动态实测、逐项结果与快照恢复已回填至第 8 节，**未全量 PASS**（主要边界：T04 依赖环被 SCM 1059 驳回、T08 `.cmd` 恢复命令未产生 marker 而可执行文件成功、T08 REBOOT 未触发，以及第 8 节列出的其余缺口）；静态检查不冒充动态验收。

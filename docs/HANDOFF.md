@@ -46,7 +46,7 @@
 | 技能（linux） | `OPSskill/linux/ops-linux-disk-clean/SKILL.md` | Linux 磁盘清理，12 节 / G0–G8 / 8 状态 / L0–L4 / C0–C3/X / 27 条误判，0.2.0-alpha.1 |
 | 测试矩阵 | `docs/linux-disk-clean-test-matrix.md` | Ubuntu 24.04.3 Server 隔离 VM，T01–T12 磁盘清理故障注入实测矩阵（含 loop/专用挂载与快照恢复，已完成） |
 | 技能（win） | `OPSskill/win/ops-win-service-manager/SKILL.md` | Windows 服务管理，12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 27 条误判，0.2.0-alpha.1 |
-| 测试矩阵 | `docs/win-service-manager-test-matrix.md` | Windows 隔离 VM 服务管理故障注入测试矩阵（T01–T12，预置快照与残留清理，静态完成、VM 待执行） |
+| 测试矩阵 | `docs/win-service-manager-test-matrix.md` | Windows 隔离 VM 服务管理故障注入测试矩阵（T01–T12，预置快照与残留清理，动态实测已回填、未全量 PASS） |
 | 安装器 | `tools/install-preset.ps1` | 装包 + 并入 `dsh.profile.bundles` + dump-config 自检 |
 | 名字解析检查 | `tools/check-preset.mjs` | 逐个 `resolve(<name>/package.json)` |
 | 三段自检 | `tools/verify.ps1` | 名字解析 / 组合层 / 冷启动（`-Boot`） |
@@ -370,7 +370,7 @@ powershell -ExecutionPolicy Bypass -File <repo>\tools\install-preset.ps1 `
 
 ## Windows 服务管理（0.2.0-alpha.1，阶段 2 第 1 项）
 
-2026-12-20 在阶段 1 收口后启动。目标测试基线为 Windows 10/11 或 Windows Server 2022/2025 隔离 VM（PowerShell 5.1）；本项已完成静态实现与本地自检，VM 实测待执行。
+2026-12-20 在阶段 1 收口后启动。目标测试基线为 Windows 10/11 或 Windows Server 2022/2025 隔离 VM（PowerShell 5.1）；2026-12-20 至 2026-12-21 已在 Windows 10 Enterprise LTSC 2019 隔离 VM 完成 T01–T12 动态实测与回填，**未全量 PASS**。T04 依赖环配置被 SCM 以 1059 驳回，T08 FailureCommand 的 `.cmd` 形式未产生 marker 而可执行文件成功；其余缺口见 `docs/win-service-manager-test-matrix.md` 第 8 节。
 
 - **展示名**：`Windows服务管理.skill` / `WindowsServiceManager.skill`；slug `ops-win-service-manager`。
 - **技能结构**（`OPSskill/win/ops-win-service-manager/SKILL.md`）：12 节；G0 环境与工具、G1 服务/驱动状态与进程、G2 依赖与逆依赖、G3 注册表配置与 ServiceDll、G4 服务账户/SID/权限、G5 事件日志与启动耗时、G6 启动类型与触发、G7 恢复策略与失败动作、G8 SCM、时钟与自动启动线索。
@@ -383,6 +383,6 @@ powershell -ExecutionPolicy Bypass -File <repo>\tools\install-preset.ps1 `
 - **常见误判**：技能第 9 节共 27 条，覆盖 `Get-Service` Running 不等于服务健康、Stopped 不等于故障、驱动被默认查询漏掉、显示名与内部名混用、CIM 与 `sc queryex` 字段语义差异、Auto/延迟标志、Manual 可被触发、PID 0 与共享 svchost 归因、退出码 0 不等于启动成功、7036 成对事件和 7031/7034/7000/7009 失败链、恢复策略与失败动作、服务 SID/权限和受限会话盲区等。
 - **测试矩阵**：`docs/win-service-manager-test-matrix.md`，T01–T12，覆盖干净基线、服务状态与启动类型、挂起/启动失败、依赖与环、配置路径、服务账户与脱敏、事件日志、恢复策略、工具缺失、超时/预算、SCM 与持久化、备份回滚和带外/快照恢复。
 - **版本与计数**：`package.json` = `0.2.0-alpha.1`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；技能 22 份（common 4 / win 13 / linux 5），Windows 菜单 17、Linux 菜单 9、allskill 22。
-- **静态自检**：`tools/ops-verify.ps1` → `== 全部通过：1228 项检查`；`tools/verify.ps1 -Boot` → 全部通过（静态阶段；VM 实测待执行）。
-- **范围约束**：未修改 `package.json`、`engines.dsh`、`tools/verify.ps1`、`tools/win-provenance.ps1` 与现有技能正文（仅 `ops-bug-triage` 按本轮要求补 Windows 服务分流）。
-- **阶段状态**：静态实现完成，VM 实测与宿主端插件同步待执行；本轮未执行 git commit / git push。
+- **静态自检**：`tools/ops-verify.ps1` → `== 全部通过：1228 项检查`；`tools/verify.ps1 -Boot` → 4/4 通过；`git diff --check` 通过（修复后复核）。
+- **范围约束**：未修改 `package.json`、`engines.dsh`、`tools/verify.ps1`、`tools/win-provenance.ps1` 与现有技能正文（仅 `ops-bug-triage` 按本轮要求补 Windows 服务分流）；动态实测后修复了 `ops-win-service-manager` 的 G1/G2/G3/G5/G6/G7 实现与 T08 说明，并回填测试矩阵。
+- **阶段状态**：动态实测、文档/矩阵回填与本地收口提交完成；已恢复干净快照并清理测试残留；**未全量 PASS**，缺口见测试矩阵第 8 节。未执行 `git push`，宿主端插件同步待用户确认。

@@ -5,7 +5,7 @@
 **启动 0.2 阶段：新增 Linux 专属只读「网络急救」Skill（G0–G8），补齐 Ubuntu 24.04.3 Server 的网络分层取证、L0–L4 变更分级与带外 + 定时器 + 快照恢复方案；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0` 不变。**
 
 - 阶段 2 第 1 项新增 `OPSskill/win/ops-win-service-manager/SKILL.md`（展示名 `Windows服务管理.skill` / `WindowsServiceManager.skill`，slug `ops-win-service-manager`）—— Windows 服务/驱动/依赖/启动类型/恢复策略/服务账户/事件日志只读诊断，12 节结构，G0–G8 九组，90 秒总预算、顶层探针 ≤60、不足 8 秒停止新组，8 个统一状态，L0–L4 与三道闸门，高阶服务确认，敏感值 `<redacted>`，`%ProgramData%\ops-win-service-manager\backups\<UTC>-<ID>\` 备份/回滚/复验，27 条常见误判。
-- 新增 `docs/win-service-manager-test-matrix.md` —— Windows 隔离 VM 的 T01–T12 计划与预置快照、残留清理要求；本轮只完成静态实现与本地自检，VM 实测待执行。
+- 新增 `docs/win-service-manager-test-matrix.md` —— Windows 隔离 VM 的 T01–T12 计划与预置快照、残留清理要求；静态阶段只完成实现与本地自检，动态实测结果见本版 2026-12-21 回填条目（未全量 PASS）。
 - `cordis.patch.yml` + `OPSskill/common/ops-bug-triage/SKILL.md` + `README.md` —— 技能总数 21 → 22（common 4 / win 13 / linux 5），Windows 视图 16 → 17、Linux 视图保持 9、allskill 21 → 22；补齐 `Windows服务管理.skill` / `WindowsServiceManager.skill` / `ops-win-service-manager` 的菜单行、中英文展示名、slug 锚点、加载边界与 Windows 服务故障分流。
 - `tools/ops-verify.ps1` + `docs/HANDOFF.md` + `docs/RECOVERY_CONTEXT.md` —— 同步 22 份技能与 win 13 份的菜单映射、规格、目录计数、技能/矩阵内容断言和接手文档；`tools/ops-verify.ps1` 1228 项全部通过，`tools/verify.ps1 -Boot` 全部通过。保持 `package.json` 版本 `0.2.0-alpha.1`、`engines.dsh`、`tools/verify.ps1`、`tools/win-provenance.ps1` 与现有技能正文不变（仅 `ops-bug-triage` 按本轮要求补 Windows 服务分流）；本轮不启动 VM、不执行 `git commit` / `git push`。
 - 新增 `OPSskill/linux/ops-linux-net-rescue/SKILL.md`（展示名 `Linux网络急救.skill` / `LinuxNetRescue.skill`，slug `ops-linux-net-rescue`）—— L0 只读诊断，12 节结构，G0–G8 九组探针（基线、链路与地址、路由、DNS、连通性分层、监听端口、防火墙后端、SSH/socket、复验），总预算 90 秒、60 条顶层探针及单命令/单组/报告截断上限；统一 8 个状态，避免把「没看到」写成「正常」。
@@ -22,6 +22,8 @@
 - `tools/ops-verify.ps1` + `docs/HANDOFF.md` + `docs/RECOVERY_CONTEXT.md` —— 同步 21 份技能与 linux 5 份的菜单映射、规格、目录计数、新技能/矩阵断言和接手文档；本轮保持 `package.json` 版本 `0.2.0-alpha.1` 与 `engines.dsh`（`>=0.2.2-rc.5 <0.3.0`）不变，不启动 VM、不改现有 Linux 技能与 common 安全/报告/自检技能正文，不执行 `git commit` / `git push`。
 
 - **阶段 1 收口（2026-12-20）**：`ops-linux-net-rescue`、`ops-linux-service-manager`、`ops-linux-disk-clean` 均已完成静态实现、Ubuntu 24.04.3 Server 隔离 VM 的 T01–T12 实测、定向复测与干净快照恢复；收口时 `tools/ops-verify.ps1` **1174 项全部通过**，`tools/verify.ps1 -Boot` 全部通过。宿主端 profile 的 `dsh-ops-preset` 安装副本同步到 21 份技能；测试脚本、证据与测试凭据未进入仓库。本轮收口同步阶段状态与文档，不改变技能判定口径。
+
+- **阶段 2 第 1 项动态实测回填（2026-12-21）**：在 Windows 10 Enterprise LTSC 2019 隔离 VM 完成 `ops-win-service-manager` T01–T12 动态实测与矩阵回填；修复 G1 只读 `$pid`、G2 依赖图/环检测覆盖、G3 `qdescription`、G5/G7 有界事件与空结果处理、G6 `qtriggerinfo`、T08 FailureCommand 说明。**结果未全量 PASS**：T04 依赖环配置被 SCM 以 1059 驳回；T08 FailureCommand 的 `.cmd` 形式未产生 marker，改用可执行文件后成功，REBOOT 未触发；其余缺口见 `docs/win-service-manager-test-matrix.md` 第 8 节。已恢复 `pre-win-service-manager-20261220T1540Z` 快照；修复后 `tools/ops-verify.ps1` 1228 项与 `tools/verify.ps1 -Boot` 4/4 通过，`package.json` 版本保持 `0.2.0-alpha.1`、`engines.dsh` 不变；本轮不 push。
 
 ## 0.1.1-alpha.21 — 2026-12-17
 
