@@ -51,6 +51,8 @@
 | 测试矩阵 | `docs/win-update-rescue-test-matrix.md` | Windows 10/11 更新故障诊断独立测试矩阵（T01–T12，`pre-win-update-rescue` 快照与清理要求；2026-12-22 在 Windows 10 Enterprise LTSC 2019 隔离 VM 经 vmrun 执行，部分完成、未全量 PASS；Windows 11 未实测，Server 2022/2025 未覆盖） |
 | 技能（win） | `OPSskill/win/ops-win-security-audit/SKILL.md` | Windows 安全审计（`Windows安全审计.skill` / `WindowsSecurityAudit.skill`，`ops-win-security-audit`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.1；静态实现，动态测试未执行，无 Win11 镜像，Server 2022/2025 未覆盖 |
 | 测试矩阵 | `docs/win-security-audit-test-matrix.md` | Windows 10/11 本机安全态势审计独立测试矩阵（T01–T12，G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、远程保护/快照恢复；静态实现，未执行动态测试；当前无 Windows 11 镜像，Server 2022/2025 未覆盖） |
+| 技能（win） | `OPSskill/win/ops-win-share-acl/SKILL.md` | Windows 共享与 ACL（`Windows共享与ACL.skill` / `WindowsShareAcl.skill`，`ops-win-share-acl`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.1；静态实现，动态测试未执行，无 Win11 镜像，Server 2022/2025 未覆盖 |
+| 测试矩阵 | `docs/win-share-acl-test-matrix.md` | Windows 10/11 共享与 ACL 独立测试矩阵（T01–T12，G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、远程/快照恢复；静态实现，未执行动态测试；当前无 Windows 11 镜像，Server 2022/2025 未覆盖） |
 | 安装器 | `tools/install-preset.ps1` | 装包 + 并入 `dsh.profile.bundles` + dump-config 自检 |
 | 名字解析检查 | `tools/check-preset.mjs` | 逐个 `resolve(<name>/package.json)` |
 | 三段自检 | `tools/verify.ps1` | 名字解析 / 组合层 / 冷启动（`-Boot`） |
@@ -432,3 +434,21 @@ powershell -ExecutionPolicy Bypass -File <repo>\tools\install-preset.ps1 `
 - **版本与计数**：`package.json` = `0.2.0-alpha.1`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；技能 24 份（common 4 / win 15 / linux 5），Windows 菜单 19、Linux 菜单 9、allskill 24。
 - **本地自检**：`tools/ops-verify.ps1` → `== 全部通过：1335 项检查`；`tools/verify.ps1 -Boot` → 4/4 全部通过；`git diff --check` 通过。未执行 `git commit` / `git push`，宿主端插件同步待用户确认。
 - **范围约束**：未修改 `package.json`、`engines.dsh`、`tools/verify.ps1`、`tools/win-provenance.ps1` 与其他现有技能正文（仅 `ops-bug-triage` 补 Windows 安全审计分流）。
+
+---
+
+## Windows 共享与 ACL（0.2.0-alpha.1，阶段 2 第 4 项）
+
+2026-12-22 启动静态实现，范围为 Windows 10/11 桌面本机 SMB 共享、共享权限、NTFS ACL/属主/继承、共享路径链与重解析点、本地身份/有效访问线索、SMB 安全配置、会话/打开文件摘要与异常共享面交叉验证；本轮只做静态实现与本地自检，不启动测试 VM、不执行动态测试。
+
+- **展示名**：`Windows共享与ACL.skill` / `WindowsShareAcl.skill`；slug `ops-win-share-acl`。
+- **技能结构**（`OPSskill/win/ops-win-share-acl/SKILL.md`）：12 节；G0 环境/范围/工具、G1 共享清单与路径、G2 共享级权限、G3 NTFS ACL/属主/继承、G4 路径链/重解析点与当前令牌/有效访问线索、G5 SMB 服务端/客户端配置、G6 服务端会话与打开文件摘要、G7 异常共享面/路径/权限/SMB 暴露交叉验证、G8 交叉验证与汇总。
+- **预算与截断**：整轮 90 秒、顶层探针 ≤60 条、统一 8 个状态与优先级；单命令/单组/证据/报告的截断、对象上限与脱敏规则见技能第 2 节。
+- **统一状态（8 个）**：正常 / 异常 / 不确定 / 未检查 / 无权限 / 不适用 / 工具缺失 / 超时或部分完成；汇总优先级为异常 > 无权限 > 工具缺失 > 超时或部分完成 > 未检查 > 不确定 > 正常。
+- **脱敏与边界**：客户端名、用户名、打开文件路径、凭据、恢复密钥等以 `<redacted>` 输出；不读取文件正文、凭据库私密内容、恢复密钥、TPM owner auth 或 SAM/SECURITY 秘密；不建立远程 SMB/UNC 连接。Server 2022/2025 未覆盖，当前无 Windows 11 镜像，Windows 11 未实测。
+- **变更分级**：所有修改按 L0–L4 定级并走 `ops-change-safety` 三道闸门；L3/L4 变更需精确对象、预先审批和备份/回滚/复验准备；高危变更须人工最后授权、带外控制台、可验证 VM 快照与可取消延时回滚。
+- **常见误判**：技能第 9 节共 24 条，覆盖共享存在不等于可访问、共享 Allow 不等于 NTFS Allow、Everyone 不等于匿名、Deny 优先、继承/属主/管理员特权旁路、`Get-Acl` 不等于有效访问等。
+- **测试矩阵**：`docs/win-share-acl-test-matrix.md`，T01–T12，覆盖基线/预算、共享清单与路径、共享权限、NTFS ACL、路径链/重解析点、身份与有效访问线索、SMB 配置、会话/打开文件隐私、权限/工具缺失、超时/截断、L0–L4 闸门、备份/回滚/复验与清理；尚未动态执行、不虚报 PASS。
+- **版本与计数**：`package.json` = `0.2.0-alpha.1`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；技能 25 份（common 4 / win 16 / linux 5），Windows 菜单 20、Linux 菜单 9、allskill 25。
+- **本地自检**：`tools/ops-verify.ps1` → `== 全部通过：1390 项检查`；`tools/verify.ps1 -Boot` → 4/4 全部通过；`git diff --check` 通过；编码检查通过（.ps1 为 UTF-8 with BOM，文本类无 BOM + LF）。未执行 `git commit` / `git push`。
+- **范围约束**：未修改 `package.json`、`engines.dsh`、`tools/verify.ps1`、`tools/win-provenance.ps1` 与其他现有技能正文（仅 `ops-bug-triage` 补 Windows 共享与 ACL 分流）。
