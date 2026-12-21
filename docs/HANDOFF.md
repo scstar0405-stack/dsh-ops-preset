@@ -55,6 +55,8 @@
 | 测试矩阵 | `docs/win-share-acl-test-matrix.md` | Windows 10/11 共享与 ACL 独立测试矩阵（T01–T12，G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、远程/快照恢复；静态实现，未执行动态测试；当前无 Windows 11 镜像，Server 2022/2025 未覆盖） |
 | 技能（win） | `OPSskill/win/ops-win-process-manager/SKILL.md` | Windows 进程管家（`Windows进程管家.skill` / `WindowsProcessManager.skill`，`ops-win-process-manager`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.1；静态实现，动态测试未执行，无 Win11 镜像，Server 2022/2025 未覆盖 |
 | 测试矩阵 | `docs/win-process-manager-test-matrix.md` | Windows 10/11 本机进程诊断与控制门禁独立测试矩阵（T01–T12，G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、远程/快照恢复；静态实现，未执行动态测试；当前无 Windows 11 镜像，Server 2022/2025 未覆盖） |
+| 技能（win） | `OPSskill/win/ops-win-scheduler/SKILL.md` | Windows 计划任务管家（`Windows计划任务管家.skill` / `WindowsScheduler.skill`，`ops-win-scheduler`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.2；静态实现，动态测试未执行，无 Win11 镜像，Server 2022/2025 未覆盖 |
+| 测试矩阵 | `docs/win-scheduler-test-matrix.md` | Windows 10/11 计划任务程序只读诊断与控制门禁独立测试矩阵（T01–T12，G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、远程/快照恢复；静态实现，未执行动态测试；当前无 Windows 11 镜像，Server 2022/2025 未覆盖） |
 | 安装器 | `tools/install-preset.ps1` | 装包 + 并入 `dsh.profile.bundles` + dump-config 自检 |
 | 名字解析检查 | `tools/check-preset.mjs` | 逐个 `resolve(<name>/package.json)` |
 | 三段自检 | `tools/verify.ps1` | 名字解析 / 组合层 / 冷启动（`-Boot`） |
@@ -472,3 +474,21 @@ powershell -ExecutionPolicy Bypass -File <repo>\tools\install-preset.ps1 `
 - **版本与计数**：`package.json` = `0.2.0-alpha.1`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；技能 26 份（common 4 / win 17 / linux 5），Windows 菜单 21、Linux 菜单 9、allskill 26。
 - **本地自检**：`tools/ops-verify.ps1` → `== 全部通过：1445 项检查`；`tools/verify.ps1 -Boot` → 4/4 全部通过；`git diff --check` 通过；编码检查通过（.ps1 为 UTF-8 with BOM，文本类无 BOM + LF）。未执行 `git commit` / `git push`。
 - **范围约束**：未修改 `package.json`、`engines.dsh`、`tools/verify.ps1`、`tools/win-provenance.ps1` 与其他现有技能正文（仅 `ops-bug-triage` 补进程管家分流）。
+
+---
+
+## Windows 计划任务管家（0.2.0-alpha.2，阶段 3 第 2 项）
+
+2026-12-22 启动静态实现，范围为 Windows 10/11 桌面本机任务计划程序只读诊断与控制门禁，并与 `ops-win-task-provenance`、`ops-win-perf-triage`、`ops-win-process-manager` 明确边界；本轮只做静态实现与本地自检，不启动测试 VM、不执行动态测试。
+
+- **展示名**：`Windows计划任务管家.skill` / `WindowsScheduler.skill`；slug `ops-win-scheduler`。
+- **技能结构**（`OPSskill/win/ops-win-scheduler/SKILL.md`）：12 节；G0 环境/权限/工具、G1 任务清单与状态、G2 触发器语义、G3 动作与目标、G4 运行身份、G5 条件/并发/重启、G6 历史与事件日志、G7 失败链与交叉验证、G8 汇总。
+- **预算与截断**：整轮 90 秒、顶层探针 ≤60 条、统一 8 个状态与优先级；单命令/单组/证据/报告的截断、对象上限与脱敏规则见技能第 2 节。
+- **统一状态（8 个）**：正常 / 异常 / 不确定 / 未检查 / 无权限 / 不适用 / 工具缺失 / 超时或部分完成；汇总优先级为异常 > 无权限 > 工具缺失 > 超时或部分完成 > 未检查 > 不确定 > 正常。
+- **脱敏与边界**：任务作者/主体、账户名、参数中的口令/令牌、原始 XML 与事件消息等以 `<redacted>` 输出；不读取任务目标文件正文、凭据或用户敏感数据；不自动启用/禁用/运行/停止/修改/注册/注销任务。Server 2022/2025 未覆盖，当前无 Windows 11 镜像，Windows 11 未实测。
+- **变更分级**：启用/禁用/运行/停止单个任务及触发器/动作/身份/条件/设置/路径修改按 L0–L4 定级并走 `ops-change-safety` 三道闸门；高危变更须人工最后授权、带外控制台、可验证 VM 快照与可取消延时回滚。
+- **常见误判**：技能第 9 节共 24 条，覆盖 `LastTaskResult` 为 0x41301 不等于正常运行、任务名相同不代表同路径、触发器启用不等于条件满足、`NextRunTime` 缺失不等于未配置、任务历史关闭不等于未运行、事件缺失不等于没有执行等。
+- **测试矩阵**：`docs/win-scheduler-test-matrix.md`，T01–T12，覆盖基线/权限、预算/截断、任务清单与状态、触发器语义、动作目标、运行身份、条件/并发/重启、历史与事件、失败链交叉、权限/工具缺失、超时/部分完成、L0–L4 闸门、备份/回滚/复验与清理；尚未动态执行、不虚报 PASS。
+- **版本与计数**：`package.json` = `0.2.0-alpha.2`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；技能 27 份（common 4 / win 18 / linux 5），Windows 菜单 22、Linux 菜单 9、allskill 27。
+- **本地自检**：`tools/ops-verify.ps1` → `== 全部通过：1501 项检查`；`tools/verify.ps1 -Boot` → 4/4 全部通过；`git diff --check` 通过；编码检查通过（.ps1 为 UTF-8 with BOM，文本类无 BOM + LF）。未执行 `git commit` / `git push`。
+- **范围约束**：未修改 `package.json`、`engines.dsh`、`tools/verify.ps1`、`tools/win-provenance.ps1` 与其他现有技能正文（仅 `ops-bug-triage` 补 Windows 计划任务管家分流）。

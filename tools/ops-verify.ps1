@@ -267,13 +267,13 @@ $menuNeedles = @(
   @{ Label = '人设：quick triage 双语触发词'; Test = { param($t) ($t -match 'QuickTriage\.skill') -and ($t -match 'quick triage') } },
   @{ Label = '人设：英文下加载边界不放松'; Test = { param($t) $t -match '不因换成英文就放松' } },
   @{ Label = '人设：slug+后缀混写按 slug 命中'; Test = { param($t) $t -match 'slug 加后缀的混写时，按 slug 命中' } },
-  @{ Label = '人设：OS 自动路由（Windows 出 common+win）'; Test = { param($t) ($t -match 'Windows → 菜单只出 `common \+ win`') -and ($t -match '`common \+ win`（21 份）') } },
+  @{ Label = '人设：OS 自动路由（Windows 出 common+win）'; Test = { param($t) ($t -match 'Windows → 菜单只出 `common \+ win`') -and ($t -match '`common \+ win`（22 份）') } },
   @{ Label = '人设：OS 自动路由（Linux 出 common+linux）'; Test = { param($t) ($t -match 'Linux → 只出 `common \+ linux`') -and ($t -match '`common \+ linux`（9 份）') } },
   @{ Label = '人设：OS 判定依据含 tool-bash / tool-pwsh'; Test = { param($t) ($t -match '`tool-bash` 可用而 `tool-pwsh` 被禁用') -and ($t -match '`tool-pwsh` 可用而 `tool-bash` 被禁用') } },
   @{ Label = '人设：判不出 OS 时先问一句，不许猜'; Test = { param($t) $t -match '当前是 Windows 还是 Linux' -and $t -match '不许猜' } },
   @{ Label = '人设：手动呼出 linuxskill'; Test = { param($t) ($t -match '`linuxskill` / `呼出 linuxskill`') -and ($t -match '当前为 Linux 技能视图') } },
   @{ Label = '人设：手动呼出 winskill'; Test = { param($t) ($t -match '`winskill` / `呼出 winskill`') -and ($t -match '当前为 Windows 技能视图') } },
-  @{ Label = '人设：手动呼出 allskill / 全部技能'; Test = { param($t) ($t -match '`allskill` / `全部技能`') -and ($t -match '输出全部 26 份') } },
+  @{ Label = '人设：手动呼出 allskill / 全部技能'; Test = { param($t) ($t -match '`allskill` / `全部技能`') -and ($t -match '输出全部 27 份') } },
   @{ Label = '人设：跨平台视图中同功能带平台标记'; Test = { param($t) ($t -match '`快速巡检-Windows\.skill`') -and ($t -match '`快速巡检-Linux\.skill`') } },
   @{ Label = '人设：手动视图只对当前会话有效'; Test = { param($t) $t -match '视图只对当前会话有效' } },
   @{ Label = '人设：系统盘清理技能进菜单（中英名 + 锚点）'; Test = { param($t) ($t -match '系统盘清理\.skill') -and ($t -match 'SysDiskClean\.skill') -and ($t -match 'ops-win-sysdisk-clean') } },
@@ -296,6 +296,7 @@ $menuNeedles = @(
   @{ Label = '人设：Windows 安全审计的加载边界与恢复口径'; Test = { param($t) ($t -match 'ops-win-security-audit') -and ($t -match 'Windows安全审计\.skill') -and ($t -match 'WindowsSecurityAudit\.skill') -and ($t -match 'Windows Server 2022/2025 未覆盖') -and ($t -match '总预算 90 秒') -and ($t -match '8 个状态') -and ($t -match '<redacted>') -and ($t -match '三道闸门') -and ($t -match '带外控制台') -and ($t -match '延时回滚') -and ($t -match 'VM 快照') } },
   @{ Label = '人设：Windows 共享与 ACL 的加载边界与恢复口径'; Test = { param($t) ($t -match 'ops-win-share-acl') -and ($t -match 'Windows共享与ACL\.skill') -and ($t -match 'WindowsShareAcl\.skill') -and ($t -match 'Windows 10/11') -and ($t -match 'Windows Server 2022/2025 未覆盖') -and ($t -match '总预算 90 秒') -and ($t -match '8 个状态') -and ($t -match '<redacted>') -and ($t -match '三道闸门') -and ($t -match '带外控制台') -and ($t -match '延时回滚') -and ($t -match 'VM 快照') } },
   @{ Label = '人设：Windows 进程管家的加载边界与恢复口径'; Test = { param($t) ($t -match 'ops-win-process-manager') -and ($t -match 'Windows进程管家\.skill') -and ($t -match 'WindowsProcessManager\.skill') -and ($t -match 'Windows 10/11') -and ($t -match 'Windows Server 2022/2025 未覆盖') -and ($t -match '总预算 90 秒') -and ($t -match '8 个状态') -and ($t -match '<redacted>') -and ($t -match '三道闸门') -and ($t -match '带外控制台') -and ($t -match '延时回滚') -and ($t -match 'VM 快照') } },
+  @{ Label = '人设：Windows 计划任务管家的加载边界与恢复口径'; Test = { param($t) ($t -match 'ops-win-scheduler') -and ($t -match 'Windows计划任务管家\.skill') -and ($t -match 'WindowsScheduler\.skill') -and ($t -match 'Windows 10/11') -and ($t -match 'Windows Server 2022/2025 未覆盖') -and ($t -match '总预算 90 秒') -and ($t -match '8 个状态') -and ($t -match '<redacted>') -and ($t -match '三道闸门') -and ($t -match '带外控制台') -and ($t -match '延时回滚') -and ($t -match 'VM 快照') } },
   @{ Label = '人设：另一平台技能不进菜单也不主动加载'; Test = { param($t) $t -match '不进菜单、也不主动加载' } }
 )
 foreach ($m in $menuNeedles) {
@@ -327,6 +328,7 @@ $menuMap = @(
   @{ Slug = 'ops-win-security-audit'; Zh = 'Windows安全审计.skill'; En = 'WindowsSecurityAudit.skill' },
   @{ Slug = 'ops-win-share-acl'; Zh = 'Windows共享与ACL.skill'; En = 'WindowsShareAcl.skill' },
   @{ Slug = 'ops-win-process-manager'; Zh = 'Windows进程管家.skill'; En = 'WindowsProcessManager.skill' },
+  @{ Slug = 'ops-win-scheduler'; Zh = 'Windows计划任务管家.skill'; En = 'WindowsScheduler.skill' },
   @{ Slug = 'ops-change-safety';       Zh = '变更护栏.skill';     En = 'ChangeGuard.skill' },
   @{ Slug = 'ops-incident-report';     Zh = '事件报告.skill';     En = 'IncidentReport.skill' },
   @{ Slug = 'ops-bug-triage';          Zh = 'Bug反馈.skill';      En = 'BugReport.skill' },
@@ -339,7 +341,7 @@ foreach ($m in $menuMap) {
     '中文名、英文名、括号锚点缺任何一处都会让菜单路由有歧义'
 }
 
-# ── 5. 二十六份技能的完整性（common 4 / win 17 / linux 5） ──────────────────
+# ── 5. 二十七份技能的完整性（common 4 / win 18 / linux 5） ──────────────────
 $skillSpec = @(
   @{ Name = 'ops-change-safety'; Dir = 'common'; MinBytes = 9000; Needles = @(
       '先定级', '回滚模板集', '批量变更', 'pnputil', 'nft list ruleset', 'systemctl revert',
@@ -462,6 +464,12 @@ $skillSpec = @(
       '24 条', 'docs/win-process-manager-test-matrix.md', 'WindowsProcessManager.skill',
       'Windows 10/11', 'Server 2022/2025', 'ops-change-safety',
       'Get-Process', 'Win32_Process', 'Responding') }
+  @{ Name = 'ops-win-scheduler'; Dir = 'win'; MinBytes = 40000; Needles = @(
+      'Windows 计划任务管家', 'G0–G8', '90 秒', '顶层探针 ≤60', '8 个统一状态',
+      'L0–L4', '三道闸门', '<redacted>', '带外控制台', '延时回滚', 'VM 快照',
+      '24 条', 'docs/win-scheduler-test-matrix.md', 'WindowsScheduler.skill',
+      'Windows 10/11', 'Server 2022/2025', 'ops-change-safety',
+      'Get-ScheduledTask', 'Get-ScheduledTaskInfo', 'LastTaskResult') }
   @{ Name = 'ops-linux-host-triage'; Dir = 'linux'; MinBytes = 12000; Needles = @(
       'Linux 主机 14 维', 'D14', 'systemctl --failed', 'ss -lntup', 'journalctl', 'nft list ruleset',
       'df -i', 'oom-kill', '/var/crash', 'lsmod', '判定阈值与分级', '盲区与假设',
@@ -517,7 +525,7 @@ $skillSpec = @(
 )
 
 $skillsRoot = Join-Path $BundleRoot 'OPSskill'
-$platExpect = @{ common = 4; win = 17; linux = 5 }
+$platExpect = @{ common = 4; win = 18; linux = 5 }
 foreach ($plat in 'common','win','linux') {
   $platDir = Join-Path $skillsRoot $plat
   Check ("OPSskill/{0} 存在" -f $plat) (Test-Path $platDir) $platDir
@@ -528,7 +536,7 @@ foreach ($plat in 'common','win','linux') {
 }
 $strayDirs = @(Get-ChildItem $skillsRoot -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -notin 'common','win','linux' })
 Check 'OPSskill 根下没有遗留的扁平技能目录（只保留 common/win/linux）' ($strayDirs.Count -eq 0) (($strayDirs | ForEach-Object Name) -join ',')
-Check ("技能总数 = 26（当前 {0}）" -f (@($skillSpec).Count)) (@($skillSpec).Count -eq 26)
+Check ("技能总数 = 27（当前 {0}）" -f (@($skillSpec).Count)) (@($skillSpec).Count -eq 27)
 
 foreach ($s in $skillSpec) {
   $name = $s.Name
@@ -747,6 +755,31 @@ if (Test-Path $winProcSkillPath) {
   Check 'Windows 进程管家常见误判恰为 24 条' ($winProcMisjudgments -eq 24) ("实际 {0} 条" -f $winProcMisjudgments)
 }
 
+# ── 5k. Windows 计划任务管家测试矩阵（Windows 10/11；Server 未覆盖） ─────────
+$winSchedulerDocPath = Join-Path $BundleRoot 'docs\win-scheduler-test-matrix.md'
+$winSchedulerSkillPath = Join-Path $BundleRoot 'OPSskill\win\ops-win-scheduler\SKILL.md'
+Check 'docs/win-scheduler-test-matrix.md 存在' (Test-Path $winSchedulerDocPath) $winSchedulerDocPath
+if (Test-Path $winSchedulerDocPath) {
+  $winSchedulerDoc = [IO.File]::ReadAllText($winSchedulerDocPath, [Text.Encoding]::UTF8)
+  Check 'Windows 计划任务管家测试矩阵 ≥ 12000 B' ((Get-Item $winSchedulerDocPath).Length -ge 12000) ("实际 {0} B" -f (Get-Item $winSchedulerDocPath).Length)
+  foreach ($n in @(
+      'Windows 10/11', 'T01–T12', '8 个统一状态', 'L0–L4', '三道闸门',
+      '带外控制台', '快照', '回滚', '复验', '工具缺失', '无权限',
+      '不适用', '未检查', '超时或部分完成', '<redacted>', 'T01', 'T12',
+      'pre-win-scheduler', '恢复', '脱敏', 'Server 2022/2025', '未覆盖',
+      'Windows 11 未实测', '动态测试尚未执行', '静态实现'
+  )) {
+    Check ("Windows 计划任务管家测试矩阵含「{0}」" -f $n) ($winSchedulerDoc.Contains($n))
+  }
+}
+if (Test-Path $winSchedulerSkillPath) {
+  $winSchedulerSkill = [IO.File]::ReadAllText($winSchedulerSkillPath, [Text.Encoding]::UTF8)
+  Check 'Windows 计划任务管家 SKILL 引用独立测试矩阵' ($winSchedulerSkill.Contains('docs/win-scheduler-test-matrix.md'))
+  $winSchedulerSection9 = [regex]::Match($winSchedulerSkill, '(?ms)^## 9\..*?(?=^## 10\.)').Value
+  $winSchedulerMisjudgments = [regex]::Matches($winSchedulerSection9, '(?m)^\d+\. ').Count
+  Check 'Windows 计划任务管家常见误判恰为 24 条' ($winSchedulerMisjudgments -eq 24) ("实际 {0} 条" -f $winSchedulerMisjudgments)
+}
+
 # ── 5b. 进程/服务溯源只读采集器 ────────────────────────────────────────────
 $provPs1 = Join-Path $BundleRoot 'tools\win-provenance.ps1'
 $provCs = Join-Path $BundleRoot 'tools\win-provenance-helper.cs'
@@ -817,7 +850,7 @@ Check '旧的 skills 目录已移除（技能只保留一处，避免重复发�
 foreach ($legacy in 'ops-host-triage','ops-quick-triage') {
   Check ("旧的扁平技能目录 OPSskill/{0} 已移除" -f $legacy) (-not (Test-Path (Join-Path $opsSkillRoot $legacy)))
 }
-Check '每个平台根下都有 SKILL.md（无一漏写）' (@(Get-ChildItem $opsSkillRoot -Recurse -Filter 'SKILL.md' -File -ErrorAction SilentlyContinue).Count -eq 26)
+Check '每个平台根下都有 SKILL.md（无一漏写）' (@(Get-ChildItem $opsSkillRoot -Recurse -Filter 'SKILL.md' -File -ErrorAction SilentlyContinue).Count -eq 27)
 # ── 7. 与破甲（dsh-purge）共存的文档口径 ─────────────────────────────────
 $readmePath = Join-Path $BundleRoot 'README.md'
 Check 'README.md 存在' (Test-Path $readmePath) $readmePath
