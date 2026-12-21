@@ -175,7 +175,9 @@ OPSskill/
 > 断言数只增不减；每次提交前必须 `verify.ps1 -Boot` 与 `ops-verify.ps1` 双绿。
 > 2026-12-20 `0.2.0-alpha.1`：阶段 1 三项 Linux 技能已完成静态实现、Ubuntu 24.04.3 Server 隔离 VM 的 T01–T12 实测与收口，并恢复各自干净快照：`ops-linux-net-rescue`（首轮与 7 项定向复测，收口自检 966）、`ops-linux-service-manager`（收口修正 `139a2d3`，自检 1065，快照 `pre-service-20261219T232812Z`）、`ops-linux-disk-clean`（静态基线 `404a428`，当前 `ops-verify.ps1` **1174/1174 PASS**，快照 `pre-disk-clean-20261220T003125Z`）。阶段 2 第 1 项 `ops-win-service-manager` 已完成静态实现、计数同步与本地自检（收口时共 22 份技能，`ops-verify.ps1` 1228 项全部通过，`verify.ps1 -Boot` 全部通过）；已完成 Windows 10 Enterprise LTSC 2019 隔离 VM 的 T01–T12 动态实测、修复回填与干净快照恢复，**未全量 PASS**（T04 依赖环被 SCM 以 1059 驳回、T08 `.cmd` 恢复命令未产生 marker 而可执行文件成功，其余缺口见 `docs/win-service-manager-test-matrix.md` 第 8 节），本地收口提交哈希见 `H:\DSH\开发日志\`。
 >
-> 2026-12-21 `0.2.0-alpha.1`：阶段 2 第 2 项 `ops-win-update-rescue`（展示名 `Windows更新急救.skill` / `WindowsUpdateRescue.skill`）已完成静态实现与本地自检：新增 12 节技能与独立 T01–T12 测试矩阵，同步 23 份技能计数（common 4 / win 14 / linux 5；Windows 18、Linux 9、allskill 23），`tools/ops-verify.ps1` **1278** 项全部通过，`tools/verify.ps1 -Boot` 4/4 全部通过；动态实测未执行，测试 VM 未启动，待用户审阅后确认。
+> 2026-12-21 `0.2.0-alpha.1`：阶段 2 第 2 项 `ops-win-update-rescue`（展示名 `Windows更新急救.skill` / `WindowsUpdateRescue.skill`）已完成静态实现与本地自检：新增 12 节技能与独立 T01–T12 测试矩阵，同步 23 份技能计数（common 4 / win 14 / linux 5；Windows 18、Linux 9、allskill 23），`tools/ops-verify.ps1` **1278** 项全部通过，`tools/verify.ps1 -Boot` 4/4 全部通过。
+>
+> 2026-12-22 `0.2.0-alpha.1`：`ops-win-update-rescue` 已在 Windows 10 Enterprise LTSC 2019 隔离 VM 通过 `vmrun` 命令行通道执行 T01–T12，结果为**部分完成、未全量 PASS**；当前没有 Windows 11 镜像可用，Windows 11 未实测，Windows Server 2022/2025 未覆盖；背景 Windows Update 活动干扰干净基线，真实安装/回滚、受控待重启键、真实重启与完整 runner 超时等夹具待补齐。已恢复 `pre-win-update-rescue` 快照并清理测试残留；逐项结果与边界见 `docs/win-update-rescue-test-matrix.md` 第 8 节，证据见 `H:\DSH\开发日志\`。
 
 ---
 
@@ -242,7 +244,7 @@ $env:DSH_HOME="$env:TEMP\dsh-probe"; node <bin.js> --profile desktop-probe --dum
 - [x] 完成 `ops-win-service-manager` 静态实现（SKILL + 独立 T01–T12 测试矩阵）并同步为 22 份技能（common 4 / win 13 / linux 5；Windows 17、Linux 9、allskill 22）；`ops-verify.ps1` 与 `verify.ps1 -Boot` 自检结果见当轮开发日志
 - [x] `ops-win-service-manager` Windows 10 Enterprise LTSC 2019 隔离 VM T01–T12 动态实测与快照恢复已完成；未全量 PASS（T04 依赖环被 SCM 以 1059 驳回、T08 `.cmd` 恢复命令未产生 marker 而可执行文件成功，其余缺口见 `docs/win-service-manager-test-matrix.md` 第 8 节）；已恢复 `pre-win-service-manager-20261220T1540Z` 并清理测试残留
 - [x] 完成 `ops-win-update-rescue` 静态实现（SKILL + 独立 T01–T12 测试矩阵）并同步为 23 份技能（common 4 / win 14 / linux 5；Windows 18、Linux 9、allskill 23）；`tools/ops-verify.ps1` **1278 项**与 `tools/verify.ps1 -Boot` 4/4 全部通过；本轮未启动 VM、未执行动态测试
-- [ ] `ops-win-update-rescue` 动态实测待用户确认后使用隔离 Windows VM 执行 T01–T12，并在 `pre-win-update-rescue` 快照下完成清理/恢复复验；本轮未启动 VM
+- [x] `ops-win-update-rescue` 已完成 Windows 10 Enterprise LTSC 2019 隔离 VM 的 T01–T12 动态实测（部分完成、未全量 PASS）与 `pre-win-update-rescue` 快照恢复/残留复验；Windows 11 镜像当前不可用、Server 2022/2025 未覆盖，边界见 `docs/win-update-rescue-test-matrix.md` 第 8 节
 - [ ] 历史待办（2026-12-10 快照，按需复核）：回填外部插件自定义补丁、侧边栏只读单次秒查、会话库自动备份
 
 历史下一步（2026-12-10）：重挂 `dsh-ops-preset` 并核对 `winskill/linuxskill/allskill` 三口令、恢复 `<DSH_HOME>\skills` 原生技能。

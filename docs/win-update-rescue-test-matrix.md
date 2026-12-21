@@ -2,9 +2,9 @@
 
 - 版本：`0.2.0-alpha.1`
 - 技能：`ops-win-update-rescue`（`Windows更新急救.skill` / `WindowsUpdateRescue.skill`）
-- 目标平台：Windows 10/11 桌面版；阶段出口测试 VM 为 Windows 11 桌面版（PowerShell 5.1 基线）
+- 目标平台：Windows 10/11 桌面版；阶段出口测试 VM 规划为 Windows 11 桌面版（PowerShell 5.1 基线）；本轮实际测试 VM 为 Windows 10 Enterprise LTSC 2019（Windows 11 镜像当前不可用，未实测）
 - 明确未覆盖：Windows Server 2022/2025 专属更新栈、Microsoft Store/Office/第三方更新器、离线媒体制作
-- 当前状态：**静态实现与矩阵建立完成；隔离 VM 动态实测尚未执行**。T01–T12 均为待执行测试，不标注全量 PASS，不把静态检查或示例命令当作实测结论。
+- 当前状态：**静态实现与矩阵建立完成；2026-12-22 在 Windows 10 Enterprise LTSC 2019 隔离 VM 通过 vmrun 命令行通道执行 T01–T12，部分完成、未全量 PASS**。Windows 11 未实测，Server 2022/2025 未覆盖；逐项结果与未覆盖边界见第 8 节。
 - 本文与 `OPSskill/win/ops-win-update-rescue/SKILL.md` 配套；修改技能第 4、5、7 节口径时应同步更新本矩阵。
 
 ## 1. 测试目标与硬边界
@@ -25,7 +25,7 @@
 
 ## 2. 前置条件与测试资产
 
-- 隔离测试 VM：Windows 11 桌面版，PowerShell 5.1；未加入生产域、无业务数据；确认有可用带外控制台。
+- 隔离测试 VM：原计划为 Windows 11 桌面版，PowerShell 5.1；当前无 Windows 11 镜像可用，本轮使用 Windows 10 Enterprise LTSC 2019（NT 10.0.17763，PowerShell 5.1）隔离 VM；未加入生产域、无业务数据；使用宿主机带外控制台。Windows 11 场景留待取得镜像后补测。
 - 基础快照：`pre-win-update-rescue`。在干净系统更新、服务、任务、策略、缓存与日志状态后创建并确认可恢复；测试前再核对一次快照 ID/时间。
 - 测试目录：`C:\ProgramData\OpsWuTest\`（脚本、夹具与输出）；特权证据目录 `%ProgramData%\ops-win-update-rescue\evidence\` 与备份目录 `%ProgramData%\ops-win-update-rescue\backups\` 按需创建，ACL 限管理员/SYSTEM；测试结束清理。
 - 测试对象命名：任何临时策略键名、测试任务名、服务/文件/日志夹具统一以 `ops-wu-test-` 开头，避免修改真实更新策略；必要时使用快照恢复而不是逐个手工清。
@@ -168,3 +168,27 @@
 - [ ] 每个用例结束记录实际状态、证据哈希、恢复动作；失败即停，不叠加第二个修复。
 - [ ] T12 恢复 `pre-win-update-rescue` 快照（或已批准的回滚），启动后复核：无测试服务/任务/策略/文件/事件夹具/账号；`DISM /CheckHealth` 等基线恢复；报告与证据目录符合脱敏要求。
 - [ ] 最后核对未触碰 10 个受保护目录、未执行 git commit/push；测试结果如实回填，不以静态实现冒充动态验收。
+
+## 8. 动态实测回填（2026-12-22，部分完成、未全量 PASS）
+
+- **执行环境**：Windows 10 Enterprise LTSC 2019（NT 10.0.17763，PowerShell 5.1；非 Windows 11），VMware 隔离 VM，Tools running，IP `192.168.70.129`；快照 `pre-win-update-rescue`。当前没有 Windows 11 镜像可用，Windows 11 未实测；Windows Server 2022/2025 未覆盖。
+- **通道**：WinRM/SSH 端口探测超时、PowerShell Remoting 未建立；改用 `vmrun` guest operations（`WsmLabAdmin`）经 CMD 包装脚本执行，`copyFileFromHostToGuest` / `copyFileFromGuestToHost` 往返；最小只读探针返回 guest exit code `7`，退出码可观测且往返稳定。
+- **结论**：T01–T12 均执行到可记录结果，**部分完成、未全量 PASS**。背景 Windows Update 活动在测试窗口产生实际状态变化（KB5122875、错误码 `0x80240438`、TrustedInstaller/TiWorker/wuauclt 活动、CBS/WU 待重启键），影响干净基线与 T08；未执行真实补丁安装/卸载/回滚、真实重启或真实完整 runner 超时。
+
+| 用例 | 动态状态 | 已观察结果与未闭合边界 |
+|---|---|---|
+| T01 | 部分完成 | 管理员与标准用户各执行 34 个顶层探针，耗时 12,295 ms / 6,301 ms，组预算内；标准用户 G5/G7 权限失败符合预期；T01b 脱敏 5 处 `<redacted>`、无泄漏，Server 范围标记 `未覆盖(reason=server_not_covered)`；自动更新活动干扰干净基线，修复后未重跑完整双基线。 |
+| T02 | 部分完成 | `Get-HotFix` 与 CIM 各 7 条且来源一致；14/30 天事件均触发 `MaxEvents 30` 截断；4 条错误事件含 `0x80240438`；缺失/被取代状态保持 `unknown`/`uncertain`，未获得受控缺失/取代 KB 夹具。 |
+| T03 | 部分完成 | 7 个更新相关服务完成只读查询；`wuauserv`、`UsoSvc`、`TrustedInstaller`、`DoSvc`、`WinHttpAutoProxySvc`、`WaaSMedicSvc` 为 Running，`BITS` 为 Stopped；未发现相同 PID 的共享宿主；未注入 Stop/Disable/Pending 变更。 |
+| T04 | 部分完成 | 读取到 4 条真实错误事件（含 `0x80240438`）；夹具错误码 `0x800f081f` / `0x80240438` 解析验证通过；真实下载/安装失败与回滚夹具不可得，阶段判断仍依赖部分证据。 |
+| T05 | 部分完成 | 未发现 WSUS/AU 策略与代理配置，无 Autoconfig URL；脱敏验证 5 处 `<redacted>`、无敏感串泄漏；WSUS/代理可达性未测试，策略未修改。 |
+| T06 | 部分完成 | 700 行夹具、500 行尾部、14/30 天窗口、事件上限与空文件分类通过；真实 CBS/DISM 日志各保留尾部 500 行；不可读/提供程序缺失分支只在 T09 部分覆盖。 |
+| T07 | 部分完成 | 修正后复测 WinSxS 顶层条目 19,797，`DISM /CheckHealth` 退出码 0，非 Installed 包 5 条；初版测试脚本的计数与自检扫描误报已修正，未制造组件损坏夹具。 |
+| T08 | 部分完成 | CBS `RebootPending` 与 WU `RebootRequired` 在复测时为 True，来自真实更新活动；`PendingFileRenameOperations` 与 Windows Update 计划任务已读取；未受控创建/清除待重启键，未执行 L4 重启。 |
+| T09 | 部分完成 | 标准用户下受限 ACL 日志读取失败；清空 PATH 后 `dism.exe` / `wevtutil.exe` / `powershell.exe` 不可解析；`Get-WindowsPackage`、`Get-BitsTransfer -AllUsers` 按权限失败；完整 G0–G8 工具缺失与语言/权限组合未覆盖。 |
+| T10 | 部分完成 | 模拟验证 120 行、65,536 字节、40 行错误输出、300 行报告、超时检测、60 探针上限、剩余 7 秒阻断新组、组/证据上限；完整真实 runner 超时与恢复未覆盖。 |
+| T11 | 部分完成 | 三道闸门缺项均阻断，齐备时允许；备份哈希匹配，变化前后哈希不同；SYSTEM 计划任务回滚恢复 BEFORE 且哈希一致，测试任务已删除；对象为测试文件/任务，未对真实更新策略、缓存或组件执行修复。 |
+| T12 | 通过（清理与恢复） | `stop soft`、`revertToSnapshot pre-win-update-rescue`、`start` 退出码均为 0；测试用户、目录、服务、计划任务不存在，管理员组保留 Administrator / WsmLabAdmin / xin，桌面仅有 `desktop.ini`；测试临时文件已清理，CBS 待重启键属于背景系统状态。 |
+
+- **未覆盖与待补边界**：Windows 11 VM 未取得，Windows 11 的实际服务/事件/任务行为未验证；Server 2022/2025 按范围标记未覆盖；真实 KB 安装失败、组件修复、补丁卸载与回滚未执行；受控待重启键、真实重启与完整 runner 超时待补；`T01` 完整双基线在修复后未重跑。
+- **恢复与清理验证**：恢复后 `Tools running`、IP `192.168.70.129`；`test_user_exists=False`、`test_dir_exists=False`、`test_services=0`、`test_task_exists=False`；`C:\Windows\Temp\wu-t12-verify.*` 与 `C:\ProgramData\OpsWuTest` 均不存在。测试证据留在仓库外 `wu-test\`，不进入仓库。

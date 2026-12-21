@@ -48,7 +48,7 @@
 | 技能（win） | `OPSskill/win/ops-win-service-manager/SKILL.md` | Windows 服务管理，12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 27 条误判，0.2.0-alpha.1 |
 | 测试矩阵 | `docs/win-service-manager-test-matrix.md` | Windows 隔离 VM 服务管理故障注入测试矩阵（T01–T12，预置快照与残留清理，动态实测已回填、未全量 PASS） |
 | 技能（win） | `OPSskill/win/ops-win-update-rescue/SKILL.md` | Windows 更新急救（`Windows更新急救.skill` / `WindowsUpdateRescue.skill`，`ops-win-update-rescue`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 17 条误判，0.2.0-alpha.1 |
-| 测试矩阵 | `docs/win-update-rescue-test-matrix.md` | Windows 10/11 更新故障诊断独立测试矩阵（T01–T12，`pre-win-update-rescue` 快照与清理要求，静态建立、动态实测待执行；Server 2022/2025 未覆盖） |
+| 测试矩阵 | `docs/win-update-rescue-test-matrix.md` | Windows 10/11 更新故障诊断独立测试矩阵（T01–T12，`pre-win-update-rescue` 快照与清理要求；2026-12-22 在 Windows 10 Enterprise LTSC 2019 隔离 VM 经 vmrun 执行，部分完成、未全量 PASS；Windows 11 未实测，Server 2022/2025 未覆盖） |
 | 安装器 | `tools/install-preset.ps1` | 装包 + 并入 `dsh.profile.bundles` + dump-config 自检 |
 | 名字解析检查 | `tools/check-preset.mjs` | 逐个 `resolve(<name>/package.json)` |
 | 三段自检 | `tools/verify.ps1` | 名字解析 / 组合层 / 冷启动（`-Boot`） |
@@ -391,7 +391,7 @@ powershell -ExecutionPolicy Bypass -File <repo>\tools\install-preset.ps1 `
 
 ## Windows 更新急救（0.2.0-alpha.1，阶段 2 第 2 项）
 
-2026-12-21 启动静态实现。目标范围是 Windows 10/11 桌面 `Windows Update` 故障诊断与修复门禁；Windows Server 2022/2025 明确未覆盖，不冒称支持。测试夹具方向为隔离测试 VM + `pre-win-update-rescue` 快照；本轮只完成静态实现与本地自检，未启动测试 VM、未执行动态实测。
+2026-12-21 启动静态实现；2026-12-22 在 Windows 10 Enterprise LTSC 2019 隔离 VM 通过 `vmrun` 命令行通道执行 T01–T12，结果为**部分完成、未全量 PASS**。目标范围是 Windows 10/11 桌面 `Windows Update` 故障诊断与修复门禁；Windows Server 2022/2025 明确未覆盖，不冒称支持。当前没有 Windows 11 镜像可用，Windows 11 未实测；测试夹具方向为隔离测试 VM + `pre-win-update-rescue` 快照。
 
 - **展示名**：`Windows更新急救.skill` / `WindowsUpdateRescue.skill`；slug `ops-win-update-rescue`。
 - **技能结构**（`OPSskill/win/ops-win-update-rescue/SKILL.md`）：12 节；G0 环境/权限/工具/范围、G1 更新服务与共享宿主、G2 更新历史/KB/错误码、G3 事件与 CBS/DISM 日志、G4 策略/缓存/代理与 WSUS、G5 更新组件/包与磁盘线索、G6 待重启与挂起多源、G7 更新路径/BITS/边界线索、G8 交叉验证与汇总。
@@ -402,7 +402,15 @@ powershell -ExecutionPolicy Bypass -File <repo>\tools\install-preset.ps1 `
 - **备份与回滚**：变更前按 `%ProgramData%\ops-win-update-rescue\backups\<UTC>-<ID>\` 备份更新配置、服务状态、策略/代理与回滚所需信息，并生成 manifest；回滚与复验标准见技能第 7 节。
 - **远程/管理面保护**：固定带外控制台 + 可验证 VM 快照 + 可取消延时回滚任务；修改更新路径/代理/重启策略前先确认管理面与重启影响。
 - **常见误判**：技能第 9 节共 17 条，覆盖“更新历史为空不等于没更新”“KB 编号与补丁包不等价”“服务 Running 不等于更新管线健康”“错误码不等于根因”“待重启标志多源不一致”“CBS/DISM 输出需交叉验证”等。
-- **测试矩阵**：`docs/win-update-rescue-test-matrix.md`，T01–T12，覆盖干净基线、更新服务与共享宿主、历史/KB/错误码、CBS/DISM 与事件日志、策略/缓存/代理/WSUS、更新组件与包、待重启多源、重复失败/重启、受限权限、工具缺失、超时/截断、预算与汇总、修复门禁/备份回滚，以及 `pre-win-update-rescue` 快照与清理要求；本轮为静态建立，动态实测待确认后执行。
+- **测试矩阵**：`docs/win-update-rescue-test-matrix.md`，T01–T12，覆盖干净基线、更新服务与共享宿主、历史/KB/错误码、CBS/DISM 与事件日志、策略/缓存/代理/WSUS、更新组件与包、待重启多源、重复失败/重启、受限权限、工具缺失、超时/截断、预算与汇总、修复门禁/备份回滚，以及 `pre-win-update-rescue` 快照与清理要求；2026-12-22 已在 Windows 10 隔离 VM 执行 T01–T12，部分完成、未全量 PASS，逐项结果与边界见矩阵第 8 节。
 - **版本与计数**：`package.json` = `0.2.0-alpha.1`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；技能 23 份（common 4 / win 14 / linux 5），Windows 菜单 18、Linux 菜单 9、allskill 23。
 - **静态自检**：`tools/ops-verify.ps1` → `== 全部通过：1278 项检查`；`tools/verify.ps1 -Boot` → 4/4 通过；`git diff --check` 通过（本轮静态实现后复核）。
-- **范围约束**：未修改 `package.json`、`engines.dsh`、`tools/verify.ps1` 与其他现有技能正文（仅 `ops-bug-triage` 按本轮要求补 Windows 更新异常分流）；未启动 VM、未执行动态测试、未 `git commit` / `git push`。
+- **范围约束**：未修改 `package.json`、`engines.dsh`、`tools/verify.ps1` 与其他现有技能正文（仅 `ops-bug-triage` 按本轮要求补 Windows 更新异常分流）；2026-12-22 仅在隔离 Windows 10 VM 执行动态测试，未执行 `git push`。
+
+### 动态实测回填（2026-12-22）
+
+- **环境与通道**：Windows 10 Enterprise LTSC 2019（NT 10.0.17763，PowerShell 5.1，非 Windows 11）隔离 VM；WinRM/SSH 未建立，改用 `vmrun` guest operations（`WsmLabAdmin`）经 CMD 包装执行并复制输出，最小只读探针 guest exit code `7`。
+- **结果**：T01–T12 均执行到可记录结果，**部分完成、未全量 PASS**。T01 管理员/标准用户耗时 12,295 ms / 6,301 ms，34 探针，T01b 脱敏 5 处；T02 7 条热修复与 CIM 一致、事件均触发 `MaxEvents 30` 截断、4 条错误含 `0x80240438`；T03 7 更新服务只读观察；T04 真实错误事件 4 条、受控错误码夹具通过但真实安装/回滚夹具不可得；T05 无 WSUS/AU/代理配置、脱敏通过；T06 700 行与 14/30 天窗口、CBS/DISM 尾部 500 行通过；T07 修正后 WinSxS 19,787、DISM CheckHealth 0、非 Installed 包 5；T08 背景更新活动导致 CBS/WU 待重启为 True，未受控创建/清除，L4 重启未执行；T09 受限 PATH/ACL/权限失败分支部分完成；T10 截断/超时/预算模拟通过，完整 runner 超时待补；T11 闸门、备份哈希、SYSTEM 任务回滚测试文件成功；T12 快照恢复与测试残留清理通过。
+- **边界**：当前没有 Windows 11 镜像可用，Windows 11 未实测；Windows Server 2022/2025 未覆盖；背景 Windows Update 自动活动（KB5122875、`0x80240438`、TrustedInstaller/TiWorker/wuauclt、CBS/WU 待重启键）干扰干净基线；真实补丁安装/卸载/回滚、受控待重启键、真实重启与完整 runner 超时待补齐；T01 修复后完整双基线未重跑。
+- **恢复与清理**：已执行 `stop soft` → `revertToSnapshot pre-win-update-rescue` → `start`，退出码均为 0；测试用户、目录、服务、计划任务均不存在，管理员组保留 Administrator / WsmLabAdmin / xin，桌面仅有 `desktop.ini`；CBS 待重启键属于背景系统状态。测试证据保留在仓库外 `wu-test\`，未进入仓库。
+- **静态自检**：本次文档回填后运行 `tools/ops-verify.ps1`、`tools/verify.ps1 -Boot` 与 `git diff --check`；结果记录在对应 `H:\DSH\开发日志\` 收口条目。未执行 `git push`。
