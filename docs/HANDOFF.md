@@ -57,6 +57,8 @@
 | 测试矩阵 | `docs/win-process-manager-test-matrix.md` | Windows 10/11 本机进程诊断与控制门禁独立测试矩阵（T01–T12，G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、远程/快照恢复；静态实现，未执行动态测试；当前无 Windows 11 镜像，Server 2022/2025 未覆盖） |
 | 技能（win） | `OPSskill/win/ops-win-scheduler/SKILL.md` | Windows 计划任务管家（`Windows计划任务管家.skill` / `WindowsScheduler.skill`，`ops-win-scheduler`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.2；静态实现，动态测试未执行，无 Win11 镜像，Server 2022/2025 未覆盖 |
 | 测试矩阵 | `docs/win-scheduler-test-matrix.md` | Windows 10/11 计划任务程序只读诊断与控制门禁独立测试矩阵（T01–T12，G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、远程/快照恢复；静态实现，未执行动态测试；当前无 Windows 11 镜像，Server 2022/2025 未覆盖） |
+| 技能（win） | `OPSskill/win/ops-win-storage-manager/SKILL.md` | Windows 存储管理（`Windows存储管理.skill` / `WindowsStorageManager.skill`，`ops-win-storage-manager`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.2；静态实现，动态测试未执行，无 Win11 镜像，Server 2022/2025 未覆盖 |
+| 测试矩阵 | `docs/win-storage-manager-test-matrix.md` | Windows 10/11 本机磁盘、分区、卷、挂载、文件系统、SMART / Reliability 与 Storage Spaces 只读取证及变更门禁独立测试矩阵（T01–T12，G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、远程/快照恢复；静态实现，未执行动态测试；当前无 Windows 11 镜像，Server 2022/2025 未覆盖） |
 | 安装器 | `tools/install-preset.ps1` | 装包 + 并入 `dsh.profile.bundles` + dump-config 自检 |
 | 名字解析检查 | `tools/check-preset.mjs` | 逐个 `resolve(<name>/package.json)` |
 | 三段自检 | `tools/verify.ps1` | 名字解析 / 组合层 / 冷启动（`-Boot`） |
@@ -492,3 +494,19 @@ powershell -ExecutionPolicy Bypass -File <repo>\tools\install-preset.ps1 `
 - **版本与计数**：`package.json` = `0.2.0-alpha.2`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；技能 27 份（common 4 / win 18 / linux 5），Windows 菜单 22、Linux 菜单 9、allskill 27。
 - **本地自检**：`tools/ops-verify.ps1` → `== 全部通过：1501 项检查`；`tools/verify.ps1 -Boot` → 4/4 全部通过；`git diff --check` 通过；编码检查通过（.ps1 为 UTF-8 with BOM，文本类无 BOM + LF）。未执行 `git commit` / `git push`。
 - **范围约束**：未修改 `package.json`、`engines.dsh`、`tools/verify.ps1`、`tools/win-provenance.ps1` 与其他现有技能正文（仅 `ops-bug-triage` 补 Windows 计划任务管家分流）。
+
+## Windows 存储管理（0.2.0-alpha.2，阶段 3 第 3 项）
+
+2026-12-22 启动静态实现，范围为 Windows 10/11 桌面本机磁盘、分区、卷、挂载、文件系统、SMART / Reliability、Storage Spaces 的只读取证与变更门禁；本轮只做静态实现与本地自检，不启动测试 VM、不执行动态测试。
+
+- **展示名**：`Windows存储管理.skill` / `WindowsStorageManager.skill`；slug `ops-win-storage-manager`。
+- **技能结构**（`OPSskill/win/ops-win-storage-manager/SKILL.md`）：12 节；G0 环境/权限/工具/平台边界、G1 磁盘/分区布局、G2 卷/挂载/容量/文件系统、G3 文件系统状态、G4 SMART/Reliability、G5 Storage Spaces、G6 存储事件/控制器/驱动/服务/启动链、G7 介质/文件系统/容量/布局/启动盘交叉判定、G8 汇总/风险门禁/提案/盲区。
+- **预算与截断**：整轮 90 秒、顶层探针 ≤60 条、统一 8 个状态与优先级；单命令/单组/证据/报告的截断、对象上限与脱敏规则见技能第 2 节。
+- **统一状态（8 个）**：正常 / 异常 / 不确定 / 未检查 / 无权限 / 不适用 / 工具缺失 / 超时或部分完成；汇总优先级为异常 > 无权限 > 工具缺失 > 超时或部分完成 > 未检查 > 不确定 > 正常。
+- **脱敏与边界**：磁盘序列号/WWN、卷 GUID、用户目录、域/账户与事件中的敏感串以 `<redacted>` 输出；不读取文件内容、BitLocker 恢复密钥或口令、客户数据；不自动初始化/格式化/分区/清除/修复/离线/删除磁盘或卷，不修改 Storage Spaces、驱动或固件。Server 2022/2025 未覆盖，当前无 Windows 11 镜像，Windows 11 未实测。
+- **变更分级**：L0 仅只读取证；L1 非系统卷标签等低影响可逆变更；L2 单卷、非系统的挂载点/盘符映射调整；L3 单卷、非系统、非启动、已备份的受控文件系统检查（非修复扫描；可能写日志或影响 I/O）；L4 初始化/格式化/清除磁盘、分区增删改、磁盘联机/脱机/只读切换、`chkdsk /f` `/r` `/spotfix`、`Repair-Volume` 修复、Storage Spaces 结构变更、驱动/固件、系统/启动盘、批量或高影响操作。`chkdsk`、`Repair-Volume`、`Optimize-Volume` 不属于 L0；修复命令和任何修复参数按 L4，均走 `ops-change-safety` 三道闸门；高危须人工最后授权、带外控制台、可验证快照/外部备份与可取消延时回滚。
+- **常见误判**：技能第 9 节共 24 条，覆盖容量不足不等于盘坏、卷只读不等于介质故障、SMART 无告警不等于健康、盘符消失不等于卷丢失、Storage Spaces 降级不等于单盘故障、KB 已知问题不等于本机故障等。
+- **测试矩阵**：`docs/win-storage-manager-test-matrix.md`，T01–T12，覆盖基线/权限、预算/截断、磁盘与分区、卷/挂载/容量、文件系统、SMART/Reliability、Storage Spaces、事件与控制器链、工具缺失/无权限/超时、交叉判定、L0–L4 闸门、备份/回滚/复验与清理；尚未动态执行、不虚报 PASS。
+- **版本与计数**：`package.json` = `0.2.0-alpha.2`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；技能 28 份（common 4 / win 19 / linux 5），Windows 菜单 23、Linux 菜单 9、allskill 28。
+- **本地自检**：`tools/ops-verify.ps1` → `== 全部通过：1556 项检查`；`tools/verify.ps1 -Boot` → 4/4 全部通过；`git diff --check` 通过；编码检查通过（.ps1 为 UTF-8 with BOM，文本类无 BOM + LF）。未执行 `git commit` / `git push`。
+- **范围约束**：未修改 `package.json`、`engines.dsh`、`tools/verify.ps1`、`tools/win-provenance.ps1` 与其他现有技能正文（仅 `ops-bug-triage` 补 Windows 存储管理分流）。
