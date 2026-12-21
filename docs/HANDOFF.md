@@ -49,6 +49,8 @@
 | 测试矩阵 | `docs/win-service-manager-test-matrix.md` | Windows 隔离 VM 服务管理故障注入测试矩阵（T01–T12，预置快照与残留清理，动态实测已回填、未全量 PASS） |
 | 技能（win） | `OPSskill/win/ops-win-update-rescue/SKILL.md` | Windows 更新急救（`Windows更新急救.skill` / `WindowsUpdateRescue.skill`，`ops-win-update-rescue`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 17 条误判，0.2.0-alpha.1 |
 | 测试矩阵 | `docs/win-update-rescue-test-matrix.md` | Windows 10/11 更新故障诊断独立测试矩阵（T01–T12，`pre-win-update-rescue` 快照与清理要求；2026-12-22 在 Windows 10 Enterprise LTSC 2019 隔离 VM 经 vmrun 执行，部分完成、未全量 PASS；Windows 11 未实测，Server 2022/2025 未覆盖） |
+| 技能（win） | `OPSskill/win/ops-win-security-audit/SKILL.md` | Windows 安全审计（`Windows安全审计.skill` / `WindowsSecurityAudit.skill`，`ops-win-security-audit`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.1；静态实现，动态测试未执行，无 Win11 镜像，Server 2022/2025 未覆盖 |
+| 测试矩阵 | `docs/win-security-audit-test-matrix.md` | Windows 10/11 本机安全态势审计独立测试矩阵（T01–T12，G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、远程保护/快照恢复；静态实现，未执行动态测试；当前无 Windows 11 镜像，Server 2022/2025 未覆盖） |
 | 安装器 | `tools/install-preset.ps1` | 装包 + 并入 `dsh.profile.bundles` + dump-config 自检 |
 | 名字解析检查 | `tools/check-preset.mjs` | 逐个 `resolve(<name>/package.json)` |
 | 三段自检 | `tools/verify.ps1` | 名字解析 / 组合层 / 冷启动（`-Boot`） |
@@ -106,7 +108,7 @@ plugin-selftest: 49 项全部通过
 全部通过。
 ```
 
-内容自检（`tools/ops-verify.ps1`，当前断言数 **1278**）：`== 全部通过：1278 项检查`。
+内容自检（`tools/ops-verify.ps1`，当前断言数 **1335**）：`== 全部通过：1335 项检查`。
 
 安装器端到端（从零，profile 不存在；`-DshHome` 指向一次性目录以免污染真实 profile）：
 
@@ -414,3 +416,19 @@ powershell -ExecutionPolicy Bypass -File <repo>\tools\install-preset.ps1 `
 - **边界**：当前没有 Windows 11 镜像可用，Windows 11 未实测；Windows Server 2022/2025 未覆盖；背景 Windows Update 自动活动（KB5122875、`0x80240438`、TrustedInstaller/TiWorker/wuauclt、CBS/WU 待重启键）干扰干净基线；真实补丁安装/卸载/回滚、受控待重启键、真实重启与完整 runner 超时待补齐；T01 修复后完整双基线未重跑。
 - **恢复与清理**：已执行 `stop soft` → `revertToSnapshot pre-win-update-rescue` → `start`，退出码均为 0；测试用户、目录、服务、计划任务均不存在，管理员组保留 Administrator / WsmLabAdmin / xin，桌面仅有 `desktop.ini`；CBS 待重启键属于背景系统状态。测试证据保留在仓库外 `wu-test\`，未进入仓库。
 - **静态自检**：本次文档回填后运行 `tools/ops-verify.ps1`、`tools/verify.ps1 -Boot` 与 `git diff --check`；结果记录在对应 `H:\DSH\开发日志\` 收口条目。未执行 `git push`。
+
+## Windows 安全审计（0.2.0-alpha.1，阶段 2 第 3 项）
+
+2026-12-22 启动静态实现，范围为 Windows 10/11 桌面本机安全态势只读取证；本轮只做静态实现与本地自检，不启动测试 VM、不执行动态测试。
+
+- **展示名**：`Windows安全审计.skill` / `WindowsSecurityAudit.skill`；slug `ops-win-security-audit`。
+- **技能结构**（`OPSskill/win/ops-win-security-audit/SKILL.md`）：12 节；G0 环境/权限/工具/范围、G1 本地账户/UAC/密码与锁定策略、G2 Defender/ASR/排除项、G3 防火墙/监听/暴露面、G4 BitLocker/TPM/Secure Boot/Device Guard、G5 审计策略/事件与 PowerShell 日志、G6 补丁与待重启摘要、G7 SMB/RDP/WinRM/SSH 远程管理面、G8 交叉验证与汇总。
+- **预算与截断**：整轮 90 秒、顶层探针 ≤60 条、统一 8 个状态与优先级；单命令/单组/证据/报告的截断与脱敏规则见技能第 2 节。
+- **统一状态（8 个）**：正常 / 异常 / 不确定 / 未检查 / 无权限 / 不适用 / 工具缺失 / 超时或部分完成；不把单条命令或退出码当结论。
+- **脱敏与边界**：令牌、口令、凭据、服务账户、路径、主机/用户/租户标识等以 `<redacted>` 输出；不读取 BitLocker 恢复密钥、凭据库私密内容或用户敏感数据正文。Server 2022/2025 未覆盖，当前无 Windows 11 镜像，Windows 11 未实测。
+- **变更分级**：所有修改按 L0–L4 定级并走 `ops-change-safety` 三道闸门；高危变更须人工最后授权，远程/管理面变更须带外控制台 + 可验证 VM 快照 + 可取消延时回滚任务。
+- **常见误判**：技能第 9 节共 24 条，覆盖服务 Running 不等于安全健康、Defender 开启不等于全覆盖、防火墙 Profile 状态不等于有效规则、审计策略已配置不等于日志开启、vTPM 存在不等于系统盘已加密、补丁历史不等于补丁已生效、事件条数截断不等于无事件等。
+- **测试矩阵**：`docs/win-security-audit-test-matrix.md`，T01–T12，覆盖基线/权限、预算/超时/截断、账户/UAC、Defender/ASR/排除项、防火墙/暴露面、远程管理面、加密与启动安全、审计日志、补丁摘要、L0–L4 闸门、脱敏证据、远程保护/快照恢复；尚未动态执行、不虚报 PASS。
+- **版本与计数**：`package.json` = `0.2.0-alpha.1`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；技能 24 份（common 4 / win 15 / linux 5），Windows 菜单 19、Linux 菜单 9、allskill 24。
+- **本地自检**：`tools/ops-verify.ps1` → `== 全部通过：1335 项检查`；`tools/verify.ps1 -Boot` → 4/4 全部通过；`git diff --check` 通过。未执行 `git commit` / `git push`，宿主端插件同步待用户确认。
+- **范围约束**：未修改 `package.json`、`engines.dsh`、`tools/verify.ps1`、`tools/win-provenance.ps1` 与其他现有技能正文（仅 `ops-bug-triage` 补 Windows 安全审计分流）。
