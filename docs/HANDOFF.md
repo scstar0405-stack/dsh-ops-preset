@@ -47,6 +47,8 @@
 | 测试矩阵 | `docs/linux-disk-clean-test-matrix.md` | Ubuntu 24.04.3 Server 隔离 VM，T01–T12 磁盘清理故障注入实测矩阵（含 loop/专用挂载与快照恢复，已完成） |
 | 技能（win） | `OPSskill/win/ops-win-service-manager/SKILL.md` | Windows 服务管理，12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 27 条误判，0.2.0-alpha.1 |
 | 测试矩阵 | `docs/win-service-manager-test-matrix.md` | Windows 隔离 VM 服务管理故障注入测试矩阵（T01–T12，预置快照与残留清理，动态实测已回填、未全量 PASS） |
+| 技能（win） | `OPSskill/win/ops-win-update-rescue/SKILL.md` | Windows 更新急救（`Windows更新急救.skill` / `WindowsUpdateRescue.skill`，`ops-win-update-rescue`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 17 条误判，0.2.0-alpha.1 |
+| 测试矩阵 | `docs/win-update-rescue-test-matrix.md` | Windows 10/11 更新故障诊断独立测试矩阵（T01–T12，`pre-win-update-rescue` 快照与清理要求，静态建立、动态实测待执行；Server 2022/2025 未覆盖） |
 | 安装器 | `tools/install-preset.ps1` | 装包 + 并入 `dsh.profile.bundles` + dump-config 自检 |
 | 名字解析检查 | `tools/check-preset.mjs` | 逐个 `resolve(<name>/package.json)` |
 | 三段自检 | `tools/verify.ps1` | 名字解析 / 组合层 / 冷启动（`-Boot`） |
@@ -104,7 +106,7 @@ plugin-selftest: 49 项全部通过
 全部通过。
 ```
 
-内容自检（`tools/ops-verify.ps1`，当前断言数 **1228**）：`== 全部通过：1228 项检查`。
+内容自检（`tools/ops-verify.ps1`，当前断言数 **1278**）：`== 全部通过：1278 项检查`。
 
 安装器端到端（从零，profile 不存在；`-DshHome` 指向一次性目录以免污染真实 profile）：
 
@@ -382,7 +384,25 @@ powershell -ExecutionPolicy Bypass -File <repo>\tools\install-preset.ps1 `
 - **远程/管理面保护**：固定带外控制台 + 可验证 VM 快照 + 可取消延时回滚任务；不重启当前管理会话依赖的 SCM/RPC/网络/远程服务，保留旧入口，先增量后清理。
 - **常见误判**：技能第 9 节共 27 条，覆盖 `Get-Service` Running 不等于服务健康、Stopped 不等于故障、驱动被默认查询漏掉、显示名与内部名混用、CIM 与 `sc queryex` 字段语义差异、Auto/延迟标志、Manual 可被触发、PID 0 与共享 svchost 归因、退出码 0 不等于启动成功、7036 成对事件和 7031/7034/7000/7009 失败链、恢复策略与失败动作、服务 SID/权限和受限会话盲区等。
 - **测试矩阵**：`docs/win-service-manager-test-matrix.md`，T01–T12，覆盖干净基线、服务状态与启动类型、挂起/启动失败、依赖与环、配置路径、服务账户与脱敏、事件日志、恢复策略、工具缺失、超时/预算、SCM 与持久化、备份回滚和带外/快照恢复。
-- **版本与计数**：`package.json` = `0.2.0-alpha.1`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；技能 22 份（common 4 / win 13 / linux 5），Windows 菜单 17、Linux 菜单 9、allskill 22。
-- **静态自检**：`tools/ops-verify.ps1` → `== 全部通过：1228 项检查`；`tools/verify.ps1 -Boot` → 4/4 通过；`git diff --check` 通过（修复后复核）。
+- **版本与计数**：`package.json` = `0.2.0-alpha.1`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；技能 23 份（common 4 / win 14 / linux 5），Windows 菜单 18、Linux 菜单 9、allskill 23。
+- **静态自检**：`tools/ops-verify.ps1` → `== 全部通过：1278 项检查`；`tools/verify.ps1 -Boot` → 4/4 通过；`git diff --check` 通过（修复后复核）。
 - **范围约束**：未修改 `package.json`、`engines.dsh`、`tools/verify.ps1`、`tools/win-provenance.ps1` 与现有技能正文（仅 `ops-bug-triage` 按本轮要求补 Windows 服务分流）；动态实测后修复了 `ops-win-service-manager` 的 G1/G2/G3/G5/G6/G7 实现与 T08 说明，并回填测试矩阵。
 - **阶段状态**：动态实测、文档/矩阵回填与本地收口提交完成；已恢复干净快照并清理测试残留；**未全量 PASS**，缺口见测试矩阵第 8 节。未执行 `git push`，宿主端插件同步待用户确认。
+
+## Windows 更新急救（0.2.0-alpha.1，阶段 2 第 2 项）
+
+2026-12-21 启动静态实现。目标范围是 Windows 10/11 桌面 `Windows Update` 故障诊断与修复门禁；Windows Server 2022/2025 明确未覆盖，不冒称支持。测试夹具方向为隔离测试 VM + `pre-win-update-rescue` 快照；本轮只完成静态实现与本地自检，未启动测试 VM、未执行动态实测。
+
+- **展示名**：`Windows更新急救.skill` / `WindowsUpdateRescue.skill`；slug `ops-win-update-rescue`。
+- **技能结构**（`OPSskill/win/ops-win-update-rescue/SKILL.md`）：12 节；G0 环境/权限/工具/范围、G1 更新服务与共享宿主、G2 更新历史/KB/错误码、G3 事件与 CBS/DISM 日志、G4 策略/缓存/代理与 WSUS、G5 更新组件/包与磁盘线索、G6 待重启与挂起多源、G7 更新路径/BITS/边界线索、G8 交叉验证与汇总。
+- **预算与截断**：整轮 90 秒、顶层探针 ≤60 条、不足 8 秒停止新组；单命令/单组/证据/报告的截断上限见技能第 2 节。
+- **统一状态（8 个）**：正常 / 异常 / 不确定 / 未检查 / 无权限 / 不适用 / 工具缺失 / 超时或部分完成；汇总优先级见技能第 2 节。
+- **脱敏**：令牌、凭据、账号、路径、代理参数、订阅/租户标识等敏感值统一以 `<redacted>` 输出，原始证据受控保存。
+- **变更分级**：更新缓存清理、组件重置、更新服务/策略/代理变更、DISM /RestoreHealth、sfc /scannow、补丁卸载与重启按 L0–L4 定级，所有 >L0 动作走 `ops-change-safety` 三道闸门并执行高危确认。
+- **备份与回滚**：变更前按 `%ProgramData%\ops-win-update-rescue\backups\<UTC>-<ID>\` 备份更新配置、服务状态、策略/代理与回滚所需信息，并生成 manifest；回滚与复验标准见技能第 7 节。
+- **远程/管理面保护**：固定带外控制台 + 可验证 VM 快照 + 可取消延时回滚任务；修改更新路径/代理/重启策略前先确认管理面与重启影响。
+- **常见误判**：技能第 9 节共 17 条，覆盖“更新历史为空不等于没更新”“KB 编号与补丁包不等价”“服务 Running 不等于更新管线健康”“错误码不等于根因”“待重启标志多源不一致”“CBS/DISM 输出需交叉验证”等。
+- **测试矩阵**：`docs/win-update-rescue-test-matrix.md`，T01–T12，覆盖干净基线、更新服务与共享宿主、历史/KB/错误码、CBS/DISM 与事件日志、策略/缓存/代理/WSUS、更新组件与包、待重启多源、重复失败/重启、受限权限、工具缺失、超时/截断、预算与汇总、修复门禁/备份回滚，以及 `pre-win-update-rescue` 快照与清理要求；本轮为静态建立，动态实测待确认后执行。
+- **版本与计数**：`package.json` = `0.2.0-alpha.1`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；技能 23 份（common 4 / win 14 / linux 5），Windows 菜单 18、Linux 菜单 9、allskill 23。
+- **静态自检**：`tools/ops-verify.ps1` → `== 全部通过：1278 项检查`；`tools/verify.ps1 -Boot` → 4/4 通过；`git diff --check` 通过（本轮静态实现后复核）。
+- **范围约束**：未修改 `package.json`、`engines.dsh`、`tools/verify.ps1` 与其他现有技能正文（仅 `ops-bug-triage` 按本轮要求补 Windows 更新异常分流）；未启动 VM、未执行动态测试、未 `git commit` / `git push`。
