@@ -96,7 +96,7 @@ OPSskill/
 - 手动：`winskill` / `linuxskill` / `allskill`（也接受「呼出 winskill」「全部技能」等说法）
 - 手动切换只切菜单视图，不改变本机实际可执行的探针能力。
 
-### 5.4 已落地技能（共 25 份）
+### 5.4 已落地技能（共 26 份）
 
 ```
 OPSskill/
@@ -120,6 +120,7 @@ OPSskill/
            ops-win-update-rescue       Windows 更新急救
            ops-win-security-audit      Windows 安全审计
            ops-win-share-acl          Windows 共享与 ACL
+           ops-win-process-manager    Windows 进程管家
   linux/   ops-linux-host-triage    主机排障
            ops-linux-quick-triage   快速巡检
            ops-linux-net-rescue     Linux 网络急救
@@ -127,7 +128,7 @@ OPSskill/
            ops-linux-disk-clean     Linux 磁盘清理
 ```
 
-菜单条数：Windows 宿主显示 **20 条**（common 4 + win 16），Linux 显示 **9 条**（common 4 + linux 5），`allskill` 显示 25 条。`Windows服务管理.skill` / `WindowsServiceManager.skill` 的 slug 为 `ops-win-service-manager`；`Windows更新急救.skill` / `WindowsUpdateRescue.skill` 的 slug 为 `ops-win-update-rescue`；`Windows安全审计.skill` / `WindowsSecurityAudit.skill` 的 slug 为 `ops-win-security-audit`；`Windows共享与ACL.skill` / `WindowsShareAcl.skill` 的 slug 为 `ops-win-share-acl`；`Linux网络急救.skill` / `LinuxNetRescue.skill` 的 slug 为 `ops-linux-net-rescue`；`Linux服务管理.skill` / `LinuxServiceManager.skill` 的 slug 为 `ops-linux-service-manager`；`Linux磁盘清理.skill` / `LinuxDiskClean.skill` 的 slug 为 `ops-linux-disk-clean`。
+菜单条数：Windows 宿主显示 **21 条**（common 4 + win 17），Linux 显示 **9 条**（common 4 + linux 5），`allskill` 显示 26 条。`Windows服务管理.skill` / `WindowsServiceManager.skill` 的 slug 为 `ops-win-service-manager`；`Windows更新急救.skill` / `WindowsUpdateRescue.skill` 的 slug 为 `ops-win-update-rescue`；`Windows安全审计.skill` / `WindowsSecurityAudit.skill` 的 slug 为 `ops-win-security-audit`；`Windows共享与ACL.skill` / `WindowsShareAcl.skill` 的 slug 为 `ops-win-share-acl`；`Windows进程管家.skill` / `WindowsProcessManager.skill` 的 slug 为 `ops-win-process-manager`；`Linux网络急救.skill` / `LinuxNetRescue.skill` 的 slug 为 `ops-linux-net-rescue`；`Linux服务管理.skill` / `LinuxServiceManager.skill` 的 slug 为 `ops-linux-service-manager`；`Linux磁盘清理.skill` / `LinuxDiskClean.skill` 的 slug 为 `ops-linux-disk-clean`。
 
 > 历史重构（`skills/` → `OPSskill/`）在 git 里表现为删除 + 新增，**不要误判为数据丢失**。
 
@@ -139,7 +140,7 @@ OPSskill/
 |---|---|
 | `verify.ps1` | 冷启动/启动验证，支持 `-Boot`；自动探测运行时，可用 `-DshRoot` / `-DshBin` / `-Node` 覆盖 |
 | `install-preset.ps1` | 把预设装进指定 profile（默认 `desktop`；会触发插件重载、刷新会话）；含旧包名迁移逻辑 |
-| `ops-verify.ps1` | 全量内容自检（当前断言数 **1390** 项，含技能/菜单/测试矩阵/编码检查） |
+| `ops-verify.ps1` | 全量内容自检（当前断言数 **1445** 项，含技能/菜单/测试矩阵/编码检查） |
 | `check-preset.mjs` | `npm run check` / `verify` 的校验入口 |
 | `archive-host-info.ps1` | `host_info-*.md` → Word/PDF 归档。Word COM 导出必须 **15 秒超时强杀 + 无头浏览器降级**（实测 Word COM 会挂死 40–79 秒无产物） |
 | `md2docx.py` | Markdown → docx（`python-docx`），保持代码块排版与源 `.md` 校验 |
@@ -175,6 +176,7 @@ OPSskill/
 | Windows 更新急救 | G0–G8 / 90 秒与 60 探针 / 8 状态 / L0–L4 / 17 条误判 / 脱敏 / 备份回滚 + 独立测试矩阵 | 0.2.0-alpha.1 | **1335** |
 | Windows 安全审计 | G0–G8 / 90 秒与 60 探针 / 8 状态 / L0–L4 / 24 条误判 / 脱敏 / 备份回滚 + 独立测试矩阵 | 0.2.0-alpha.1 | **1335** |
 | Windows 共享与 ACL | G0–G8 / 90 秒与 60 探针 / 8 状态 / L0–L4 / 24 条误判 / 脱敏 / 路径链与有效访问边界 + 独立测试矩阵 | 0.2.0-alpha.1 | **1390** |
+| Windows 进程管家 | G0–G8 / 90 秒与 60 探针 / 8 状态 / L0–L4 / 24 条误判 / 脱敏 / 进程树与句柄线程边界 + 独立测试矩阵 | 0.2.0-alpha.1 | **1445** |
 
 > 断言数只增不减；每次提交前必须 `verify.ps1 -Boot` 与 `ops-verify.ps1` 双绿。
 > 2026-12-20 `0.2.0-alpha.1`：阶段 1 三项 Linux 技能已完成静态实现、Ubuntu 24.04.3 Server 隔离 VM 的 T01–T12 实测与收口，并恢复各自干净快照：`ops-linux-net-rescue`（首轮与 7 项定向复测，收口自检 966）、`ops-linux-service-manager`（收口修正 `139a2d3`，自检 1065，快照 `pre-service-20261219T232812Z`）、`ops-linux-disk-clean`（静态基线 `404a428`，当前 `ops-verify.ps1` **1174/1174 PASS**，快照 `pre-disk-clean-20261220T003125Z`）。阶段 2 第 1 项 `ops-win-service-manager` 已完成静态实现、计数同步与本地自检（收口时共 22 份技能，`ops-verify.ps1` 1228 项全部通过，`verify.ps1 -Boot` 全部通过）；已完成 Windows 10 Enterprise LTSC 2019 隔离 VM 的 T01–T12 动态实测、修复回填与干净快照恢复，**未全量 PASS**（T04 依赖环被 SCM 以 1059 驳回、T08 `.cmd` 恢复命令未产生 marker 而可执行文件成功，其余缺口见 `docs/win-service-manager-test-matrix.md` 第 8 节），本地收口提交哈希见 `H:\DSH\开发日志\`。
@@ -186,6 +188,8 @@ OPSskill/
 > 2026-12-22 `0.2.0-alpha.1`：阶段 2 第 3 项 `ops-win-security-audit`（展示名 `Windows安全审计.skill` / `WindowsSecurityAudit.skill`）完成静态实现与本地自检；新增 12 节技能与独立 T01–T12 测试矩阵，同步 24 份技能计数（common 4 / win 15 / linux 5；Windows 19、Linux 9、allskill 24），`tools/ops-verify.ps1` **1335** 项全部通过，`tools/verify.ps1 -Boot` 4/4 全部通过；本轮不启动测试 VM、未执行动态测试，当前没有 Windows 11 镜像，Windows Server 2022/2025 未覆盖。
 >
 > 2026-12-22 `0.2.0-alpha.1`：阶段 2 第 4 项 `ops-win-share-acl`（展示名 `Windows共享与ACL.skill` / `WindowsShareAcl.skill`）完成静态实现与本地自检；新增 12 节技能与独立 T01–T12 测试矩阵，同步 25 份技能计数（common 4 / win 16 / linux 5；Windows 20、Linux 9、allskill 25），`tools/ops-verify.ps1` **1390** 项全部通过，`tools/verify.ps1 -Boot` 4/4 全部通过；本轮不启动测试 VM、未执行动态测试，当前没有 Windows 11 镜像，Windows Server 2022/2025 未覆盖。
+>
+> 2026-12-22 `0.2.0-alpha.1`：阶段 3 第 1 项 `ops-win-process-manager`（展示名 `Windows进程管家.skill` / `WindowsProcessManager.skill`）完成静态实现与本地自检；新增 12 节技能与独立 T01–T12 测试矩阵，同步 26 份技能计数（common 4 / win 17 / linux 5；Windows 21、Linux 9、allskill 26），`tools/ops-verify.ps1` **1445** 项全部通过，`tools/verify.ps1 -Boot` 4/4 全部通过；本轮不启动测试 VM、未执行动态测试，当前没有 Windows 11 镜像，Windows Server 2022/2025 未覆盖。
 
 ---
 
@@ -223,7 +227,7 @@ OPSskill/
 2. 会话正文可从 `billion-context` 的会话库（`<会话库>\sessions\index.db`）全量导出——**这是唯一底本，应纳入自动备份**。
 3. 插件按 profile 重装：`install-preset.ps1` 写入 `dsh.profile.bundles`，再 `dump-config` 复核含 `preset-ops` / `运维模式`。
 4. 原生技能目录（`<DSH_HOME>\skills`）若不存在，需重新迁移；`OPSskill\` 下的技能不受影响（随 bundle 走）。
-5. 事后必须复核：`verify.ps1 -Boot` + `ops-verify.ps1` 双绿；菜单技能数 20/9/25（Windows 宿主/Linux 宿主/allskill）。
+5. 事后必须复核：`verify.ps1 -Boot` + `ops-verify.ps1` 双绿；菜单技能数 21/9/26（Windows 宿主/Linux 宿主/allskill）。
 
 ### 10.3 `dump-config` 对 `desktop` profile 的假阴性（必读）
 宿主对 `--profile desktop` 的 `--dump-config` 会被硬编码拒绝（源码里是 `rejectElectronProfile`），实际报错文本为 `error: profile "desktop" is managed exclusively by the Electron application`。两种措辞都必须认。`tools\install-preset.ps1` 已按此识别并降级为「黄色警告 + 退出码 0」；只有「退出码 0 却没 `preset-ops`」或「不认识的错」才算失败。
@@ -255,6 +259,7 @@ $env:DSH_HOME="$env:TEMP\dsh-probe"; node <bin.js> --profile desktop-probe --dum
 - [x] `ops-win-update-rescue` 已完成 Windows 10 Enterprise LTSC 2019 隔离 VM 的 T01–T12 动态实测（部分完成、未全量 PASS）与 `pre-win-update-rescue` 快照恢复/残留复验；Windows 11 镜像当前不可用、Server 2022/2025 未覆盖，边界见 `docs/win-update-rescue-test-matrix.md` 第 8 节
 - [x] 完成 `ops-win-security-audit` 静态实现（SKILL + 独立 T01–T12 测试矩阵）并同步为 24 份技能（common 4 / win 15 / linux 5；Windows 19、Linux 9、allskill 24）；`tools/ops-verify.ps1` **1335 项**与 `tools/verify.ps1 -Boot` 4/4 全部通过；本轮未启动 VM、未执行动态测试
 - [x] 完成 `ops-win-share-acl` 静态实现（SKILL + 独立 T01–T12 测试矩阵）并同步为 25 份技能（common 4 / win 16 / linux 5；Windows 20、Linux 9、allskill 25）；`tools/ops-verify.ps1` **1390** 与 `tools/verify.ps1 -Boot` 4/4 全部通过；本轮未启动 VM、未执行动态测试
+- [x] 完成 `ops-win-process-manager` 静态实现（SKILL + 独立 T01–T12 测试矩阵）并同步为 26 份技能（common 4 / win 17 / linux 5；Windows 21、Linux 9、allskill 26）；`tools/ops-verify.ps1` **1445** 与 `tools/verify.ps1 -Boot` 4/4 全部通过；本轮未启动 VM、未执行动态测试
 - [ ] 历史待办（2026-12-10 快照，按需复核）：回填外部插件自定义补丁、侧边栏只读单次秒查、会话库自动备份
 
 历史下一步（2026-12-10）：重挂 `dsh-ops-preset` 并核对 `winskill/linuxskill/allskill` 三口令、恢复 `<DSH_HOME>\skills` 原生技能。
