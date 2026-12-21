@@ -1,5 +1,12 @@
 # 变更记录
 
+## 0.2.0-alpha.2 — 2026-12-22
+
+**版本切换：阶段 2 基线为 `0.2.0-alpha.1`，当前无 `v0.2.0-alpha.1` 发行版/Tag；阶段 3 起进入 `0.2.0-alpha.2`。`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0` 不变。**
+
+- 将 `package.json` 的 `version` 切换为 `0.2.0-alpha.2`；同步 `README.md`、`docs/HANDOFF.md`、`docs/RECOVERY_CONTEXT.md` 中的当前版本记录，并在 `tools/ops-verify.ps1` 增加 README 当前版本与 `package.json` 一致性的动态断言；本轮仅做版本切换，不创建或假设 `v0.2.0-alpha.1` 发行版/Tag，不改动既有技能、菜单、路由与 `engines.dsh`。
+- 本地自检：`tools/ops-verify.ps1` **1446** 项全部通过，`tools/verify.ps1 -Boot` 4/4 全部通过；`git diff --check` 与文本编码检查通过；详见本轮开发日志。
+
 ## 0.2.0-alpha.1 — 2026-12-20
 
 **启动 0.2 阶段：新增 Linux 专属只读「网络急救」Skill（G0–G8），补齐 Ubuntu 24.04.3 Server 的网络分层取证、L0–L4 变更分级与带外 + 定时器 + 快照恢复方案；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0` 不变。**

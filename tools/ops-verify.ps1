@@ -193,6 +193,11 @@ Check 'README 声明版本规则（alpha.<N> 迭代、转正去后缀）' `
   ($readmeRuleText.Contains('alpha.<N>') -and $readmeRuleText.Contains('转正')) `
   'README 里没有规则文本 = 规则只存在于我脑子里'
 Check 'README 声明不再使用 rc 通道' ($readmeRuleText -match '不再使用 `rc`') 'rc/beta 通道停用要写清楚，历史条目才不会被误读'
+# README 的当前版本同样要与 package.json 一致；保持动态读取，不写死单一版本。
+$readmeVersion = ''
+$readmeVersionMatch = [regex]::Match($readmeRuleText, '(?m)^当前版本：\*\*`([^`]+)`\*\*')
+if ($readmeVersionMatch.Success) { $readmeVersion = $readmeVersionMatch.Groups[1].Value }
+Check 'README 当前版本与 package.json 一致' ($readmeVersion -eq $pkg.version) ("README {0} / package {1}" -f $readmeVersion, $pkg.version)
 
 # ── 4. 人设的判定口径（这些句子丢了，模式就退化成聊天） ──────────────────
 $personaNeedles = @(
