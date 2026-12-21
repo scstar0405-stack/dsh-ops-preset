@@ -45,6 +45,8 @@
 | 测试矩阵 | `docs/linux-service-manager-test-matrix.md` | Ubuntu 24.04.3 Server 隔离 VM，T01–T12 服务管理故障注入实测矩阵（已完成） |
 | 技能（linux） | `OPSskill/linux/ops-linux-disk-clean/SKILL.md` | Linux 磁盘清理，12 节 / G0–G8 / 8 状态 / L0–L4 / C0–C3/X / 27 条误判，0.2.0-alpha.1 |
 | 测试矩阵 | `docs/linux-disk-clean-test-matrix.md` | Ubuntu 24.04.3 Server 隔离 VM，T01–T12 磁盘清理故障注入实测矩阵（含 loop/专用挂载与快照恢复，已完成） |
+| 技能（linux） | `OPSskill/linux/ops-linux-perf-triage/SKILL.md` | Linux 性能揪凶（`Linux性能揪凶.skill` / `LinuxPerfTriage.skill`，`ops-linux-perf-triage`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.2；静态实现，动态测试未执行 |
+| 测试矩阵 | `docs/linux-perf-triage-test-matrix.md` | Linux 性能揪凶的 Ubuntu 24.04.3 Server 隔离 VM 测试矩阵（T01–T12，G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、备份回滚/复验；静态实现，未执行动态测试） |
 | 技能（win） | `OPSskill/win/ops-win-service-manager/SKILL.md` | Windows 服务管理，12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 27 条误判，0.2.0-alpha.1 |
 | 测试矩阵 | `docs/win-service-manager-test-matrix.md` | Windows 隔离 VM 服务管理故障注入测试矩阵（T01–T12，预置快照与残留清理，动态实测已回填、未全量 PASS） |
 | 技能（win） | `OPSskill/win/ops-win-update-rescue/SKILL.md` | Windows 更新急救（`Windows更新急救.skill` / `WindowsUpdateRescue.skill`，`ops-win-update-rescue`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 17 条误判，0.2.0-alpha.1 |
@@ -510,3 +512,19 @@ powershell -ExecutionPolicy Bypass -File <repo>\tools\install-preset.ps1 `
 - **版本与计数**：`package.json` = `0.2.0-alpha.2`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；技能 28 份（common 4 / win 19 / linux 5），Windows 菜单 23、Linux 菜单 9、allskill 28。
 - **本地自检**：`tools/ops-verify.ps1` → `== 全部通过：1556 项检查`；`tools/verify.ps1 -Boot` → 4/4 全部通过；`git diff --check` 通过；编码检查通过（.ps1 为 UTF-8 with BOM，文本类无 BOM + LF）。未执行 `git commit` / `git push`。
 - **范围约束**：未修改 `package.json`、`engines.dsh`、`tools/verify.ps1`、`tools/win-provenance.ps1` 与其他现有技能正文（仅 `ops-bug-triage` 补 Windows 存储管理分流）。
+
+## Linux 性能揪凶（0.2.0-alpha.2，阶段 3 第 4 项）
+
+2026-12-22 启动静态实现，范围为 Linux 主机 CPU、内存/swap、I/O、负载与进程卡顿的只读取证与性能分级，首批基线为 Ubuntu 24.04.3 Server，其他发行版后续验证；本轮只做静态实现与本地自检，不启动测试 VM、不执行动态测试。
+
+- **展示名**：`Linux性能揪凶.skill` / `LinuxPerfTriage.skill`；slug `ops-linux-perf-triage`。
+- **技能结构**（`OPSskill/linux/ops-linux-perf-triage/SKILL.md`）：12 节；G0 环境/权限/工具/范围、G1 总体负载与 CPU、G2 内存/swap/PSI/OOM、G3 进程/线程 TopN、G4 块设备 I/O 与 D 状态、G5 内核/锁/降频/虚拟化、G6 cgroup/容器与限额、G7 交叉验证与时间线、G8 汇总/盲区/报告。
+- **预算与截断**：整轮 90 秒、顶层探针 ≤60 条、统一 8 个状态与优先级；单命令/单组/证据/报告截断、采样上限、对象上限和脱敏规则见技能第 2 节。
+- **统一状态（8 个）**：正常 / 异常 / 不确定 / 未检查 / 无权限 / 不适用 / 工具缺失 / 超时或部分完成；汇总优先级为异常 > 无权限 > 工具缺失 > 超时或部分完成 > 未检查 > 不确定 > 正常。
+- **脱敏与边界**：用户名、主机名、IP、路径、命令行敏感参数、容器/进程标识与事件中的敏感串以 `<redacted>` 输出；不读取 environ、`/etc/shadow`、私钥、SSH 配置、sudoers 全文或客户数据；只读阶段不结束/挂起进程、不修改内核参数或资源限额、不做负载注入。
+- **变更分级**：L0 仅只读取证；L1 单文件低影响且可回滚；L2 单进程/单服务（renice/ionice/affinity/重启）；L3 persistent cgroup/unit 限额、特权 perf/eBPF 或较大暴露面；L4 全局内核/OOM/驱动硬件、负载注入、批量或不可逆操作。所有 >L0 走 `ops-change-safety` 三道闸门（核对校验 → 危险操作确认 → 人工最后授权），高危须人工最后确认、带外控制台、可验证快照与可取消延时回滚；备份位于 `/var/backups/ops-perf-triage/<UTC>-<ID>/`。
+- **常见误判**：技能第 9 节共 24 条，覆盖 load average 与 CPU 忙不等价、单次 top、RSS 与内存泄漏、OOM victim、ps %CPU 生命周期累计、iowait 与磁盘瓶颈、MemAvailable 与 PSI、swap 使用与换页压力、cgroup/容器归属、D 状态与远程文件系统、虚拟化 steal、进程名截断/PID 复用、zombie、NUMA、采样开销、时间线对齐等。
+- **测试矩阵**：`docs/linux-perf-triage-test-matrix.md`，T01–T12，覆盖基线、CPU 饱和、内存/swap/OOM、I/O/D 状态、PSI/cgroup 不可用、TopN 采样与 PID 复用、cgroup/容器归属、非 root 权限、工具缺失、超时/预算、误判交叉验证、L0–L4 门禁与备份回滚/复验；尚未动态执行、不虚报 PASS。
+- **版本与计数**：`package.json` = `0.2.0-alpha.2`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；技能 29 份（common 4 / win 19 / linux 6），Windows 菜单 23、Linux 菜单 10、allskill 29。
+- **本地自检**：`tools/ops-verify.ps1` → `== 全部通过：1654 项检查`；`tools/verify.ps1 -Boot` → 4/4 全部通过；`git diff --check` 通过；编码检查通过（.ps1 为 UTF-8 with BOM，文本类无 BOM + LF）。未执行 `git commit` / `git push`。
+- **范围约束**：未修改 `package.json`、`engines.dsh`、`tools/verify.ps1`、`tools/win-provenance.ps1` 与其他现有技能正文（仅 `ops-bug-triage` 补 Linux 性能揪凶分流）。
