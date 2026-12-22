@@ -49,6 +49,8 @@
 | 测试矩阵 | `docs/linux-perf-triage-test-matrix.md` | Linux 性能揪凶的 Ubuntu 24.04.3 Server 隔离 VM 测试矩阵（T01–T12，G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、备份回滚/复验；静态实现，未执行动态测试） |
 | 技能（linux） | `OPSskill/linux/ops-linux-process-manager/SKILL.md` | Linux 进程管家（`Linux进程管家.skill` / `LinuxProcessManager.skill`，`ops-linux-process-manager`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.2；静态实现，动态测试未执行 |
 | 测试矩阵 | `docs/linux-process-manager-test-matrix.md` | Linux 进程管家的 Ubuntu 24.04.3 Server 隔离 VM 测试矩阵（T01–T12，G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、备份回滚/复验；静态实现，未执行动态测试） |
+| 技能（linux） | `OPSskill/linux/ops-linux-package-manager/SKILL.md` | Linux 软件包管家（`Linux软件包管家.skill` / `LinuxPackageManager.skill`，`ops-linux-package-manager`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.2；静态实现，动态测试未执行 |
+| 测试矩阵 | `docs/linux-package-manager-test-matrix.md` | Linux 软件包管家的 Ubuntu 24.04.3 Server 隔离 VM 测试矩阵（T01–T12，G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、备份回滚/复验；静态实现，未执行动态测试） |
 | 技能（win） | `OPSskill/win/ops-win-service-manager/SKILL.md` | Windows 服务管理，12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 27 条误判，0.2.0-alpha.1 |
 | 测试矩阵 | `docs/win-service-manager-test-matrix.md` | Windows 隔离 VM 服务管理故障注入测试矩阵（T01–T12，预置快照与残留清理，动态实测已回填、未全量 PASS） |
 | 技能（win） | `OPSskill/win/ops-win-update-rescue/SKILL.md` | Windows 更新急救（`Windows更新急救.skill` / `WindowsUpdateRescue.skill`，`ops-win-update-rescue`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 17 条误判，0.2.0-alpha.1 |
@@ -546,3 +548,19 @@ powershell -ExecutionPolicy Bypass -File <repo>\tools\install-preset.ps1 `
 - **版本与计数**：`package.json` = `0.2.0-alpha.2`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；技能 30 份（common 4 / win 19 / linux 7），Windows 菜单 23、Linux 菜单 11、allskill 30。
 - **本地自检**：`tools/ops-verify.ps1` → `== 全部通过：1750 项检查`；`tools/verify.ps1 -Boot` → 4/4 全部通过；`git diff --check` 通过；编码检查通过（.ps1 为 UTF-8 with BOM，文本类无 BOM + LF）。未执行 `git commit` / `git push`。
 - **范围约束**：未修改 `package.json`、`engines.dsh`、`tools/verify.ps1`、`tools/win-provenance.ps1` 与其他现有技能正文（仅 `ops-bug-triage` 补 Linux 进程管家分流）。
+
+## Linux 软件包管家（0.2.0-alpha.2，阶段 3 第 6 项）
+
+2026-12-22 启动静态实现，范围为 Ubuntu 24.04.3 Server 的 apt + dpkg 包状态、源与密钥信任、锁与事务、半配置/包数据库、依赖、版本/架构/pin/hold、更新历史与内核/重启影响；首批完整基线为 Ubuntu 24.04.3 Server，dnf/rpm 与 zypper/rpm 仅作为发行版适配与能力探测分支，其他发行版后续验证。本轮只做静态实现与本地自检，不启动测试 VM、不执行动态测试。
+
+- **展示名**：`Linux软件包管家.skill` / `LinuxPackageManager.skill`；slug `ops-linux-package-manager`。
+- **技能结构**（`OPSskill/linux/ops-linux-package-manager/SKILL.md`）：12 节；G0 环境/权限/工具/发行版与范围、G1 锁与事务、G2 源/密钥信任、G3 包状态与 dpkg 数据库、G4 依赖关系、G5 历史与日志、G6 版本/架构/pin/hold/自动更新与内核重启、G7 交叉验证与影响范围、G8 汇总/脱敏/报告与停止。
+- **预算与截断**：整轮 90 秒、顶层探针 ≤60 条、统一 8 个状态与优先级；82 秒停止启动新探针、88 秒停止采样并进入汇总、90 秒硬截止；单命令/单组/证据/报告截断、采样和对象上限及脱敏规则见技能第 2 节。
+- **统一状态（8 个）**：正常 / 异常 / 不确定 / 未检查 / 无权限 / 不适用 / 工具缺失 / 超时或部分完成；汇总优先级为异常 > 无权限 > 工具缺失 > 超时或部分完成 > 未检查 > 不确定 > 正常。
+- **脱敏与边界**：用户名、主机名、IP、路径、源 URL、仓库凭据、代理口令、密钥与事件中的敏感串以 `<redacted>` 输出；不读取私钥、`/etc/shadow`、auth.conf 凭据、sudoers 全文或客户数据；只读阶段不执行 `apt-get update`、安装/升级/删除、`dpkg --configure`、锁删除、密钥导入、源或 pin/hold 修改、重启。
+- **变更分级**：L0 仅只读取证；L1 仅 common 可接受的低影响、可逆配置调整（如单个非关键源元数据修复需按提案）；L2 单个非关键包安装/升级/卸载、单个 apt claim 的释放或配置重读；L3 依赖闭包较大或可影响多个包的安装/升级/降级/卸载、pin/hold 或源优先级调整、缓存清理与包数据库修复；L4 关键包（SSH、systemd、glibc、内核等）、`dist-upgrade`/发行版升级、批量/强制操作、删除锁、密钥/源信任、重启或不可逆操作。所有 >L0 走 `ops-change-safety` 三道闸门（核对校验 → 危险操作确认（先出变更单） → 人工最后授权），高危须带外控制台、可验证 VM 快照、外部备份与可取消延时回滚；备份位于 `/var/backups/ops-linux-package-manager/<UTC>-<ID>/`。
+- **常见误判**：技能第 9 节共 24 条，覆盖 `apt-get update` 不等于安装、`apt-get -s` 仅模拟、`dpkg -l` 首字母状态陷阱、`dpkg --audit` 空输出、锁文件存在、定时器/后台更新、`apt-get clean` 与依赖、`autoremove`、hold 与异常区分、候选非最高版本、未满足依赖、install 改动多包、移除关键包、`--force-all`、`dpkg --verify` 校验差、`NO_PUBKEY`、第三方源、内核包与运行内核、无重启标记、snap/flatpak、日志时间、跨发行版混用、日志空窗、旧版本回滚与重启误判。
+- **测试矩阵**：`docs/linux-package-manager-test-matrix.md`，T01–T12，覆盖 Ubuntu 24.04.3 Server 上的干净基线、源/密钥/脱敏、锁与事务竞态、半配置/数据库/依赖、变更前门禁与回滚、版本/架构/pin/hold、日志时间线、内核/重启、权限/工具缺失、RPM/SUSE 能力探测、预算/截断、24 条误判与关键包 L4/带外/快照/延时回滚；尚未动态执行、不虚报 PASS。
+- **版本与计数**：`package.json` = `0.2.0-alpha.2`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；技能 31 份（common 4 / win 19 / linux 8），Windows 菜单 23、Linux 菜单 12、allskill 31。
+- **本地自检**：`tools/ops-verify.ps1` → **1839** 项全部通过；`tools/verify.ps1 -Boot` → 4/4 全部通过；`git diff --check` 通过；`.ps1` UTF-8 with BOM + CRLF、文本类无 BOM + LF 编码检查通过；未执行 `git commit` / `git push`。
+- **范围约束**：未修改 `package.json`、`engines.dsh`、`tools/verify.ps1`、`tools/win-provenance.ps1` 与其他现有技能正文（仅 `ops-bug-triage` 补 Linux 软件包管家分流）。

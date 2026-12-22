@@ -96,7 +96,7 @@ OPSskill/
 - 手动：`winskill` / `linuxskill` / `allskill`（也接受「呼出 winskill」「全部技能」等说法）
 - 手动切换只切菜单视图，不改变本机实际可执行的探针能力。
 
-### 5.4 已落地技能（共 30 份）
+### 5.4 已落地技能（共 31 份）
 
 ```
 OPSskill/
@@ -130,9 +130,10 @@ OPSskill/
            ops-linux-disk-clean     Linux 磁盘清理
            ops-linux-perf-triage    Linux 性能揪凶
            ops-linux-process-manager Linux 进程管家
+           ops-linux-package-manager Linux 软件包管家
 ```
 
-菜单条数：Windows 宿主显示 **23 条**（common 4 + win 19），Linux 显示 **11 条**（common 4 + linux 7），`allskill` 显示 30 条。`Windows服务管理.skill` / `WindowsServiceManager.skill` 的 slug 为 `ops-win-service-manager`；`Windows更新急救.skill` / `WindowsUpdateRescue.skill` 的 slug 为 `ops-win-update-rescue`；`Windows安全审计.skill` / `WindowsSecurityAudit.skill` 的 slug 为 `ops-win-security-audit`；`Windows共享与ACL.skill` / `WindowsShareAcl.skill` 的 slug 为 `ops-win-share-acl`；`Windows进程管家.skill` / `WindowsProcessManager.skill` 的 slug 为 `ops-win-process-manager`；`Windows计划任务管家.skill` / `WindowsScheduler.skill` 的 slug 为 `ops-win-scheduler`；`Windows存储管理.skill` / `WindowsStorageManager.skill` 的 slug 为 `ops-win-storage-manager`；`Linux网络急救.skill` / `LinuxNetRescue.skill` 的 slug 为 `ops-linux-net-rescue`；`Linux服务管理.skill` / `LinuxServiceManager.skill` 的 slug 为 `ops-linux-service-manager`；`Linux磁盘清理.skill` / `LinuxDiskClean.skill` 的 slug 为 `ops-linux-disk-clean`；`Linux性能揪凶.skill` / `LinuxPerfTriage.skill` 的 slug 为 `ops-linux-perf-triage`；`Linux进程管家.skill` / `LinuxProcessManager.skill` 的 slug 为 `ops-linux-process-manager`。
+菜单条数：Windows 宿主显示 **23 条**（common 4 + win 19），Linux 显示 **12 条**（common 4 + linux 8），`allskill` 显示 31 条。`Windows服务管理.skill` / `WindowsServiceManager.skill` 的 slug 为 `ops-win-service-manager`；`Windows更新急救.skill` / `WindowsUpdateRescue.skill` 的 slug 为 `ops-win-update-rescue`；`Windows安全审计.skill` / `WindowsSecurityAudit.skill` 的 slug 为 `ops-win-security-audit`；`Windows共享与ACL.skill` / `WindowsShareAcl.skill` 的 slug 为 `ops-win-share-acl`；`Windows进程管家.skill` / `WindowsProcessManager.skill` 的 slug 为 `ops-win-process-manager`；`Windows计划任务管家.skill` / `WindowsScheduler.skill` 的 slug 为 `ops-win-scheduler`；`Windows存储管理.skill` / `WindowsStorageManager.skill` 的 slug 为 `ops-win-storage-manager`；`Linux网络急救.skill` / `LinuxNetRescue.skill` 的 slug 为 `ops-linux-net-rescue`；`Linux服务管理.skill` / `LinuxServiceManager.skill` 的 slug 为 `ops-linux-service-manager`；`Linux磁盘清理.skill` / `LinuxDiskClean.skill` 的 slug 为 `ops-linux-disk-clean`；`Linux性能揪凶.skill` / `LinuxPerfTriage.skill` 的 slug 为 `ops-linux-perf-triage`；`Linux进程管家.skill` / `LinuxProcessManager.skill` 的 slug 为 `ops-linux-process-manager`；`Linux软件包管家.skill` / `LinuxPackageManager.skill` 的 slug 为 `ops-linux-package-manager`。
 
 > 历史重构（`skills/` → `OPSskill/`）在 git 里表现为删除 + 新增，**不要误判为数据丢失**。
 
@@ -185,6 +186,7 @@ OPSskill/
 | Windows 存储管理 | G0–G8 / 90 秒与 60 探针 / 8 状态 / L0–L4 / 24 条误判 / 脱敏 / 磁盘-分区-卷-文件系统-SMART-Storage Spaces 边界 + 独立测试矩阵 | 0.2.0-alpha.2 | **1556** |
 | Linux 性能揪凶 | G0–G8 / 90 秒与 60 探针 / 8 状态 / L0–L4 / 24 条误判 / 脱敏 / CPU-内存-swap-I/O-进程卡顿边界 + 独立测试矩阵 | 0.2.0-alpha.2 | **1654** |
 | Linux 进程管家 | G0–G8 / 90 秒与 60 探针 / 8 状态 / L0–L4 / 24 条误判 / 脱敏 / 进程-线程-父子链-归属-控制门禁 + 独立测试矩阵 | 0.2.0-alpha.2 | **1750** |
+| Linux 软件包管家 | G0–G8 / 90 秒与 60 探针 / 8 状态 / L0–L4 / 24 条误判 / 脱敏 / apt+dpkg 包状态-源与密钥-锁事务-依赖-内核重启 + 独立测试矩阵 | 0.2.0-alpha.2 | **1839** |
 
 > 断言数只增不减；每次提交前必须 `verify.ps1 -Boot` 与 `ops-verify.ps1` 双绿。
 > 2026-12-20 `0.2.0-alpha.1`：阶段 1 三项 Linux 技能已完成静态实现、Ubuntu 24.04.3 Server 隔离 VM 的 T01–T12 实测与收口，并恢复各自干净快照：`ops-linux-net-rescue`（首轮与 7 项定向复测，收口自检 966）、`ops-linux-service-manager`（收口修正 `139a2d3`，自检 1065，快照 `pre-service-20261219T232812Z`）、`ops-linux-disk-clean`（静态基线 `404a428`，当前 `ops-verify.ps1` **1174/1174 PASS**，快照 `pre-disk-clean-20261220T003125Z`）。阶段 2 第 1 项 `ops-win-service-manager` 已完成静态实现、计数同步与本地自检（收口时共 22 份技能，`ops-verify.ps1` 1228 项全部通过，`verify.ps1 -Boot` 全部通过）；已完成 Windows 10 Enterprise LTSC 2019 隔离 VM 的 T01–T12 动态实测、修复回填与干净快照恢复，**未全量 PASS**（T04 依赖环被 SCM 以 1059 驳回、T08 `.cmd` 恢复命令未产生 marker 而可执行文件成功，其余缺口见 `docs/win-service-manager-test-matrix.md` 第 8 节），本地收口提交哈希见 `H:\DSH\开发日志\`。
@@ -206,6 +208,8 @@ OPSskill/
 > 2026-12-22 `0.2.0-alpha.2`：阶段 3 第 4 项 `ops-linux-perf-triage`（展示名 `Linux性能揪凶.skill` / `LinuxPerfTriage.skill`）完成静态实现与本地自检；新增 12 节技能与独立 T01–T12 测试矩阵，同步 29 份技能计数（common 4 / win 19 / linux 6；Windows 23、Linux 10、allskill 29），`tools/ops-verify.ps1` **1654** 项全部通过，`tools/verify.ps1 -Boot` 4/4 全部通过；本轮不启动测试 VM、未执行动态测试；首批基线 Ubuntu 24.04.3 Server，其他发行版后续验证。
 >
 > 2026-12-22 `0.2.0-alpha.2`：阶段 3 第 5 项 `ops-linux-process-manager`（展示名 `Linux进程管家.skill` / `LinuxProcessManager.skill`）完成静态实现与本地自检；新增 12 节技能与独立 T01–T12 测试矩阵，同步 30 份技能计数（common 4 / win 19 / linux 7；Windows 23、Linux 11、allskill 30），`tools/ops-verify.ps1` **1750** 项全部通过，`tools/verify.ps1 -Boot` 4/4 全部通过；本轮不启动测试 VM、未执行动态测试；首批基线 Ubuntu 24.04.3 Server，其他发行版后续验证。
+>
+> 2026-12-22 `0.2.0-alpha.2`：阶段 3 第 6 项 `ops-linux-package-manager`（展示名 `Linux软件包管家.skill` / `LinuxPackageManager.skill`）完成静态实现与本地自检；新增 12 节技能与独立 T01–T12 测试矩阵，同步 31 份技能计数（common 4 / win 19 / linux 8；Windows 23、Linux 12、allskill 31），`tools/ops-verify.ps1` **1839** 项全部通过，`tools/verify.ps1 -Boot` 4/4 全部通过；本轮不启动测试 VM、未执行动态测试；首批基线 Ubuntu 24.04.3 Server（apt + dpkg），dnf/rpm 与 zypper/rpm 仅能力探测。
 
 ---
 
@@ -280,6 +284,7 @@ $env:DSH_HOME="$env:TEMP\dsh-probe"; node <bin.js> --profile desktop-probe --dum
 - [x] 完成 `ops-win-storage-manager` 静态实现（SKILL + 独立 T01–T12 测试矩阵）并同步为 28 份技能（common 4 / win 19 / linux 5；Windows 23、Linux 9、allskill 28）；`tools/ops-verify.ps1` **1556** 与 `tools/verify.ps1 -Boot` 4/4 全部通过；本轮未启动 VM、未执行动态测试
 - [x] 完成 `ops-linux-perf-triage` 静态实现（SKILL + 独立 T01–T12 测试矩阵）并同步为 29 份技能（common 4 / win 19 / linux 6；Windows 23、Linux 10、allskill 29）；`tools/ops-verify.ps1` **1654** 与 `tools/verify.ps1 -Boot` 4/4 全部通过；本轮未启动 VM、未执行动态测试
 - [x] 完成 `ops-linux-process-manager` 静态实现（SKILL + 独立 T01–T12 测试矩阵）并同步为 30 份技能（common 4 / win 19 / linux 7；Windows 23、Linux 11、allskill 30）；`tools/ops-verify.ps1` **1750** 与 `tools/verify.ps1 -Boot` 4/4 全部通过；本轮未启动 VM、未执行动态测试
+- [x] 完成 `ops-linux-package-manager` 静态实现（SKILL + 独立 T01–T12 测试矩阵）并同步为 31 份技能（common 4 / win 19 / linux 8；Windows 23、Linux 12、allskill 31）；`tools/ops-verify.ps1` **1839** 与 `tools/verify.ps1 -Boot` 4/4 全部通过；本轮未启动 VM、未执行动态测试
 - [ ] 历史待办（2026-12-10 快照，按需复核）：回填外部插件自定义补丁、侧边栏只读单次秒查、会话库自动备份
 
 历史下一步（2026-12-10）：重挂 `dsh-ops-preset` 并核对 `winskill/linuxskill/allskill` 三口令、恢复 `<DSH_HOME>\skills` 原生技能。
