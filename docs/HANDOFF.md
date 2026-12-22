@@ -53,6 +53,8 @@
 | 测试矩阵 | `docs/linux-package-manager-test-matrix.md` | Linux 软件包管家的 Ubuntu 24.04.3 Server 隔离 VM 测试矩阵（T01–T12，G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、备份回滚/复验；静态实现，未执行动态测试） |
 | 技能（linux） | `OPSskill/linux/ops-linux-scheduler/SKILL.md` | Linux 定时任务管家（`Linux定时任务管家.skill` / `LinuxScheduler.skill`，`ops-linux-scheduler`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.2；静态实现，动态测试未执行 |
 | 测试矩阵 | `docs/linux-scheduler-test-matrix.md` | Linux 定时任务管家的 Ubuntu 24.04.3 Server 隔离 VM 测试矩阵（T01–T12，G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、备份回滚/复验；静态实现，未执行动态测试） |
+| 技能（linux） | `OPSskill/linux/ops-linux-storage-manager/SKILL.md` | Linux 存储管理（`Linux存储管理.skill` / `LinuxStorageManager.skill`，`ops-linux-storage-manager`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.2；静态实现，动态测试未执行 |
+| 测试矩阵 | `docs/linux-storage-manager-test-matrix.md` | Linux 存储管理的 Ubuntu 24.04.3 Server 隔离 VM 测试矩阵（T01–T12，G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、备份回滚/复验；静态实现，未执行动态测试） |
 | 技能（win） | `OPSskill/win/ops-win-service-manager/SKILL.md` | Windows 服务管理，12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 27 条误判，0.2.0-alpha.1 |
 | 测试矩阵 | `docs/win-service-manager-test-matrix.md` | Windows 隔离 VM 服务管理故障注入测试矩阵（T01–T12，预置快照与残留清理，动态实测已回填、未全量 PASS） |
 | 技能（win） | `OPSskill/win/ops-win-update-rescue/SKILL.md` | Windows 更新急救（`Windows更新急救.skill` / `WindowsUpdateRescue.skill`，`ops-win-update-rescue`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 17 条误判，0.2.0-alpha.1 |
@@ -582,3 +584,19 @@ powershell -ExecutionPolicy Bypass -File <repo>\tools\install-preset.ps1 `
 - **版本与计数**：`package.json` = `0.2.0-alpha.2`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；技能 32 份（common 4 / win 19 / linux 9），Windows 菜单 23、Linux 菜单 13、allskill 32。
 - **本地自检**：`tools/ops-verify.ps1` → `== 全部通过：1930 项检查`；`tools/verify.ps1 -Boot` → 4/4 全部通过；`git diff --check` 通过；编码检查通过（.ps1 为 UTF-8 with BOM，文本类无 BOM + LF）。未执行 `git commit` / `git push`。
 - **范围约束**：未修改 `package.json`、`engines.dsh`、`tools/verify.ps1`、`tools/win-provenance.ps1` 与其他现有技能正文（仅 `ops-bug-triage` 补 Linux 定时任务管家分流）。
+
+## Linux 存储管理（0.2.0-alpha.2，阶段 3 第 8 项）
+
+2026-12-23 启动静态实现，范围为 Ubuntu 24.04.3 Server 的块设备/分区、fstab/UUID/PARTUUID、LVM、mdraid、文件系统/挂载、swap、systemd mount/swap、SMART/NVMe 与内核存储错误；RHEL/SUSE 仅作为发行版适配与能力探测分支。本轮只做静态实现与本地自检，不启动测试 VM、不执行动态测试。
+
+- **展示名**：`Linux存储管理.skill` / `LinuxStorageManager.skill`；slug `ops-linux-storage-manager`。
+- **技能结构**（`OPSskill/linux/ops-linux-storage-manager/SKILL.md`）：12 节；G0 基线/权限/工具/虚拟化与范围、G1 块设备与分区、G2 块栈/LVM/mdraid、G3 文件系统/挂载/swap、G4 持久化意图与启动差异、G5 内核与文件系统事件、G6 SMART/NVMe 与专用能力、G7 交叉验证与定向补证、G8 汇总/脱敏/报告与停止。
+- **预算与截断**：整轮 90 秒、顶层探针 ≤60 条、统一 8 个状态与优先级；82 秒停止启动新探针、88 秒停止采样并进入汇总、90 秒硬截止；单命令/单组/证据/报告截断、采样和对象上限及脱敏规则见技能第 2 节。
+- **统一状态（8 个）**：正常 / 异常 / 不确定 / 未检查 / 无权限 / 不适用 / 工具缺失 / 超时或部分完成；汇总优先级为异常 > 无权限 > 工具缺失 > 超时或部分完成 > 未检查 > 不确定 > 正常。
+- **脱敏与边界**：用户名、主机名、IP、路径、序列号、磁盘设备标识与内核日志中的敏感串以 `<redacted>` 输出；不读取私钥、`/etc/shadow`、客户数据或无关文件；诊断阶段不写分区表、不格式化、不执行会写盘的文件系统检查/修复、不激活或重配 LVM/mdraid/swap、不改 fstab 或 systemd mount/swap。
+- **变更分级**：L0 仅只读取证；L1 仅 common 可接受的低影响、可逆配置调整；L2 单个非关键挂载选项或非关键盘挂载/卸载的受控试运行；L3 普通分区、文件系统、swap、LVM LV 或 mdraid 成员的受控变更；L4 系统盘/关键系统分区、格式化、修复会写盘的文件系统、分区表、PV/VG/LV 拓扑、mdraid 结构、根/关键挂载、fstab 根项、强制/批量、内核存储参数与不可逆操作。所有 >L0 走 `ops-change-safety` 三道闸门（核对校验 → 危险操作确认（先出变更单） → 人工最后授权），高危须带外控制台、可验证 VM 快照、外部备份与可取消延时回滚；备份位于 `/var/backups/ops-linux-storage-manager/<UTC>-<ID>/`。
+- **常见误判**：技能第 9 节共 24 条，覆盖设备名漂移、df/inode/配额/薄盘、lsblk 关系、挂载存在不等于 fstab 持久化、缺失设备的 nofail、只读挂载的保护性、对已挂载文件系统执行修复的风险、ext4/xfs/btrfs 状态、LVM thin 数据/元数据、快照与 VG、mdraid 降级、dm 名称、SMART 支持边界、虚拟磁盘、NVMe/SATA 差异、控制器共享错误、fstab UUID/PARTUUID、加密卷外观、远程文件系统、autofs/overlay/tmpfs 与备份不等于数据恢复等。
+- **测试矩阵**：`docs/linux-storage-manager-test-matrix.md`，T01–T12，覆盖 Ubuntu 24.04.3 Server 上的干净基线、块设备/分区拓扑、文件系统容量/inode/只读、LVM/thin/快照、mdraid 降级、fstab/swap/UUID/PARTUUID、SMART/NVMe/内核错误与交叉验证、非 root/工具缺失、RHEL/SUSE 能力探测、预算/截断、24 条误判与 L0–L4 门禁/备份/回滚/复验；尚未动态执行、不虚报 PASS。
+- **版本与计数**：`package.json` = `0.2.0-alpha.2`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；技能 33 份（common 4 / win 19 / linux 10），Windows 菜单 23、Linux 菜单 14、allskill 33。
+- **本地自检**：`tools/ops-verify.ps1` → `== 全部通过：2052 项检查`；`tools/verify.ps1 -Boot` → 4/4 全部通过；`git diff --check` 通过；编码检查通过（.ps1 为 UTF-8 with BOM，文本类无 BOM + LF）。未执行 `git commit` / `git push`。
+- **范围约束**：未修改 `package.json`、`engines.dsh`、`tools/verify.ps1`、`tools/win-provenance.ps1` 与其他现有技能正文（仅 `ops-bug-triage` 补 Linux 存储管理分流）。
