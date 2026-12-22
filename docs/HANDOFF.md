@@ -69,6 +69,8 @@
 | 测试矩阵 | `docs/win-scheduler-test-matrix.md` | Windows 10/11 计划任务程序只读诊断与控制门禁独立测试矩阵（T01–T12，G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、远程/快照恢复；静态实现，未执行动态测试；当前无 Windows 11 镜像，Server 2022/2025 未覆盖） |
 | 技能（win） | `OPSskill/win/ops-win-storage-manager/SKILL.md` | Windows 存储管理（`Windows存储管理.skill` / `WindowsStorageManager.skill`，`ops-win-storage-manager`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.2；静态实现，动态测试未执行，无 Win11 镜像，Server 2022/2025 未覆盖 |
 | 测试矩阵 | `docs/win-storage-manager-test-matrix.md` | Windows 10/11 本机磁盘、分区、卷、挂载、文件系统、SMART / Reliability 与 Storage Spaces 只读取证及变更门禁独立测试矩阵（T01–T12，G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、远程/快照恢复；静态实现，未执行动态测试；当前无 Windows 11 镜像，Server 2022/2025 未覆盖） |
+| 技能（win） | `OPSskill/win/ops-win-server-triage/SKILL.md` | Windows Server 专项排障（`Windows Server 专项排障.skill` / `WindowsServerTriage.skill`，`ops-win-server-triage`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.2；Windows Server 2022/2025 的角色分支（AD DS、DNS Server、DHCP、Group Policy、IIS、RDS）只读取证与变更门禁；静态实现，动态测试未执行；未覆盖 Win10/11 桌面、K8s/k3s、Linux 容器、Exchange/SQL 与远程扫描 |
+| 测试矩阵 | `docs/win-server-triage-test-matrix.md` | Windows Server 2022/2025 角色分支排障独立测试矩阵（T01–T12；G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、远程/快照恢复；静态实现，未执行动态测试） |
 | 安装器 | `tools/install-preset.ps1` | 装包 + 并入 `dsh.profile.bundles` + dump-config 自检 |
 | 名字解析检查 | `tools/check-preset.mjs` | 逐个 `resolve(<name>/package.json)` |
 | 三段自检 | `tools/verify.ps1` | 名字解析 / 组合层 / 冷启动（`-Boot`） |
@@ -126,7 +128,7 @@ plugin-selftest: 49 项全部通过
 全部通过。
 ```
 
-内容自检（`tools/ops-verify.ps1`，当前断言数 **1335**）：`== 全部通过：1335 项检查`。
+内容自检（`tools/ops-verify.ps1`，当前断言数 **2260**）：`== 全部通过：2260 项检查`。
 
 安装器端到端（从零，profile 不存在；`-DshHome` 指向一次性目录以免污染真实 profile）：
 
@@ -616,3 +618,19 @@ powershell -ExecutionPolicy Bypass -File <repo>\tools\install-preset.ps1 `
 - **版本与计数**：`package.json` = `0.2.0-alpha.2`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；技能 34 份（common 4 / win 19 / linux 11），Windows 菜单 23、Linux 菜单 15、allskill 34。
 - **本地自检**：`tools/ops-verify.ps1` → `== 全部通过：2159 项检查`；`tools/verify.ps1 -Boot` → 4/4 全部通过；`git diff --check` 通过；编码检查通过（.ps1 为 UTF-8 with BOM，文本类无 BOM + LF）。未执行 `git commit` / `git push`。
 - **范围约束**：未修改 `package.json`、`engines.dsh`、`tools/verify.ps1`、`tools/win-provenance.ps1` 与其他现有技能正文（仅 `ops-bug-triage` 补 Linux 容器排障分流）。
+
+## Windows Server 专项排障（0.2.0-alpha.2，阶段 4）
+
+2026-12-23 启动静态实现，范围为 Windows Server 2022/2025 的 AD DS、DNS Server、DHCP、Group Policy、IIS、RDS 角色分支，区分 Server Core 与 Desktop Experience；排除 Win10/11 桌面、K8s/k3s、Linux 容器、Exchange/SQL 与远程扫描。本轮只做静态实现与本地自检，不启动测试 VM、不执行动态测试。
+
+- **展示名**：`Windows Server 专项排障.skill` / `WindowsServerTriage.skill`；slug `ops-win-server-triage`。
+- **技能结构**（`OPSskill/win/ops-win-server-triage/SKILL.md`）：12 节；G0 平台/权限/工具/角色与范围、G1 角色清单/站点/拓扑与依赖、G2 AD DS、G3 DNS Server、G4 DHCP、G5 Group Policy、G6 IIS、G7 RDS 与交叉验证、G8 汇总/脱敏/报告与停止。
+- **预算与截断**：整轮 90 秒、顶层探针 ≤60 条、统一 8 个状态与优先级；82 秒停止启动新探针、88 秒停止采样并进入汇总、90 秒硬截止；单命令/单组/证据/报告截断、采样和对象上限及脱敏规则见技能第 2 节。
+- **统一状态（8 个）**：正常 / 异常 / 不确定 / 未检查 / 无权限 / 不适用 / 工具缺失 / 超时或部分完成；汇总优先级为异常 > 无权限 > 工具缺失 > 超时或部分完成 > 未检查 > 不确定 > 正常。
+- **脱敏与边界**：账号、域名、主机名、共享路径、证书/密钥标识、GPO/站点/作用域/会话信息中的敏感串以 `<redacted>` 输出；不读取口令、私钥、LDAP secret、会话内容或无关用户数据；诊断阶段不修改角色配置、不重启角色服务、不执行远程扫描。
+- **变更分级**：L0 仅只读取证；L1 仅 common 可接受的低影响、可逆配置调整；L2 非关键 IIS 站点/应用池的受控停启；L3 单角色配置或普通资源变更（含 IIS 绑定/证书、DHCP 作用域选项、DNS 记录等）按角色窗口和依赖受控执行；L4 触及 AD DS/域控/FSMO/复制/信任、DNS 区域与解析、DHCP 授权/失效转移、全局 GPO、RDS 网关/连接代理/证书、角色安装删除及任何不可逆操作。所有 >L0 走 `ops-change-safety` 三道闸门（核对校验 → 危险操作确认（先出变更单） → 人工最后授权），高危须带外控制台、可验证 VM 快照、角色原生备份与可取消延时回滚；备份位于 `%ProgramData%\ops-win-server-triage\backups\<UTC>-<ID>\`（AD 域控另需经批准的系统状态/权威备份，不以本地拷贝替代）。
+- **常见误判**：技能第 9 节共 24 条，覆盖单台 DC 正常不等于 AD 健康、复制健康与 DNS/时间/网络耦合、DNS 缓存与权威记录、DHCP 租约与授权/失效转移、GPO 链接与安全筛选/应用差异、IIS 站点/应用池/证书/binding、RDS 会话主机/代理/网关分离、Server Core 与 Desktop Experience 差异、角色功能安装与服务运行、域控/站点/角色拓扑、事件日志时区与时间、远程管理面保护、备份不等于可恢复等。
+- **测试矩阵**：`docs/win-server-triage-test-matrix.md`，T01–T12，覆盖 Windows Server 2022/2025 的干净基线、AD DS、DNS Server、DHCP、Group Policy、IIS、RDS、多角色拓扑与依赖、非管理员/工具缺失/超时、Server Core/Desktop Experience 与发行版边界、预算/截断/脱敏、L0–L4 门禁/备份/回滚/复验；尚未动态执行、不虚报 PASS。
+- **版本与计数**：`package.json` = `0.2.0-alpha.2`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；技能 35 份（common 4 / win 20 / linux 11），Windows 菜单 24、Linux 菜单 15、allskill 35。
+- **本地自检**：`tools/ops-verify.ps1` → **2260**；`tools/verify.ps1 -Boot` → **4/4**；`git diff --check` 通过；编码检查通过（.ps1 为 UTF-8 with BOM，文本类无 BOM + LF）。未执行 `git commit` / `git push`。
+- **范围约束**：未修改 `package.json`、`engines.dsh`、`tools/verify.ps1`、`tools/win-provenance.ps1` 与其他现有技能正文（仅 `ops-bug-triage` 补 Windows Server 专项排障分流）。
