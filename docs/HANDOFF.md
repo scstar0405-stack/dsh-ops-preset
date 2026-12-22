@@ -600,3 +600,19 @@ powershell -ExecutionPolicy Bypass -File <repo>\tools\install-preset.ps1 `
 - **版本与计数**：`package.json` = `0.2.0-alpha.2`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；技能 33 份（common 4 / win 19 / linux 10），Windows 菜单 23、Linux 菜单 14、allskill 33。
 - **本地自检**：`tools/ops-verify.ps1` → `== 全部通过：2052 项检查`；`tools/verify.ps1 -Boot` → 4/4 全部通过；`git diff --check` 通过；编码检查通过（.ps1 为 UTF-8 with BOM，文本类无 BOM + LF）。未执行 `git commit` / `git push`。
 - **范围约束**：未修改 `package.json`、`engines.dsh`、`tools/verify.ps1`、`tools/win-provenance.ps1` 与其他现有技能正文（仅 `ops-bug-triage` 补 Linux 存储管理分流）。
+
+## Linux 容器排障（0.2.0-alpha.2，阶段 4）
+
+2026-12-23 启动静态实现，范围为 Ubuntu 24.04.3 Server 的 Docker/Podman 运行时、容器健康/重启、镜像/卷、网络/端口/DNS、日志与资源限额；RHEL/SUSE 仅能力探测，Kubernetes/k3s/LXC 不纳入首批。本轮只做静态实现与本地自检，不启动测试 VM、不执行动态测试。
+
+- **展示名**：`Linux容器排障.skill` / `LinuxContainerTriage.skill`；slug `ops-linux-container-triage`。
+- **技能结构**（`OPSskill/linux/ops-linux-container-triage/SKILL.md`）：12 节；G0 基线/权限/运行时与范围、G1 运行时与守护进程、G2 容器清单/状态/健康/重启/退出、G3 镜像/digest/层/存储、G4 网络/发布端口/IP/DNS/可达性、G5 挂载/卷/可写层/宿主路径、G6 cgroup 限额/CPU/内存/pids/OOM、G7 日志/事件/健康检查与交叉验证、G8 汇总/脱敏/报告与停止。
+- **预算与截断**：整轮 90 秒、顶层探针 ≤60 条、统一 8 个状态与优先级；82 秒停止启动新探针、88 秒停止采样并进入汇总、90 秒硬截止；单命令/单组/证据/报告截断、采样和对象上限及脱敏规则见技能第 2 节。
+- **统一状态（8 个）**：正常 / 异常 / 不确定 / 未检查 / 无权限 / 不适用 / 工具缺失 / 超时或部分完成；汇总优先级为异常 > 无权限 > 工具缺失 > 超时或部分完成 > 未检查 > 不确定 > 正常。
+- **脱敏与边界**：容器名、镜像 digest、环境变量、secret、命令行、日志和 socket/peer 信息中的敏感串以 `<redacted>` 输出；不读取私钥、secret 文件、无关用户数据或宿主敏感路径；诊断阶段不启动/停止/删除容器，不执行 `exec`，不改 runtime 配置。
+- **变更分级**：L0 仅只读取证；L1 仅 common 可接受的低影响、可逆配置调整；L2 单个非关键容器或用户态 runtime 配置的受控启停/试运行；L3 普通容器、镜像/卷、网络/端口或非关键 runtime 参数的受控变更；L4 生产/关键容器、批量删除、卷或数据删除、宿主 runtime/socket/网络/防火墙、资源限额与不可逆操作。所有 >L0 走 `ops-change-safety` 三道闸门（核对校验 → 危险操作确认（先出变更单） → 人工最后授权），高危须带外控制台、可验证 VM 快照、外部备份与可取消延时回滚；备份位于 `/var/backups/ops-linux-container-triage/<UTC>-<ID>/`。
+- **常见误判**：技能第 9 节共 24 条，覆盖容器运行即应用健康、退出码为 0 不等于无故障、重启次数与服务重启、容器视野与宿主视野、健康检查自身故障、空日志与日志驱动、latest 标签与 digest、悬挂镜像/卷仍被使用、可写层与卷、挂载/匿名卷、端口发布与监听/IPv4-IPv6、容器网络 DNS/NAT、rootless/用户命名空间、cgroup 限额与宿主指标、OOM/重启链、stats 瞬时值、daemon/socket 权限、调度器与容器编排边界、日志敏感信息等。
+- **测试矩阵**：`docs/linux-container-triage-test-matrix.md`，T01–T12，覆盖 Ubuntu 24.04.3 Server 的干净基线、Docker/Podman 识别与权限、容器状态/健康/重启/退出、镜像/digest/存储、网络/端口/DNS、挂载/卷/可写层、cgroup/OOM、日志/健康检查/runtime 服务、非 root/rootless/脱敏、发行版与编排边界、预算/截断/规模、L0–L4 门禁/备份/回滚/复验；尚未动态执行、不虚报 PASS。
+- **版本与计数**：`package.json` = `0.2.0-alpha.2`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；技能 34 份（common 4 / win 19 / linux 11），Windows 菜单 23、Linux 菜单 15、allskill 34。
+- **本地自检**：`tools/ops-verify.ps1` → `== 全部通过：2159 项检查`；`tools/verify.ps1 -Boot` → 4/4 全部通过；`git diff --check` 通过；编码检查通过（.ps1 为 UTF-8 with BOM，文本类无 BOM + LF）。未执行 `git commit` / `git push`。
+- **范围约束**：未修改 `package.json`、`engines.dsh`、`tools/verify.ps1`、`tools/win-provenance.ps1` 与其他现有技能正文（仅 `ops-bug-triage` 补 Linux 容器排障分流）。
