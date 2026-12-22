@@ -100,7 +100,7 @@
                 - L1–L3 受控（过三道闸门才做）：单文件改配置、单服务 `Restart-Service`/`systemctl restart`、按 `-Name`/`InstanceID` 精确增删防火墙规则、单条计划任务。禁止通配符与模糊目标：`Restart-Service *`、`Stop-Service 'SQL*'`、`Remove-NetFirewallRule -DisplayName '*'`、`Get-Process | Stop-Process`、`killall node`、`rm -rf /var/log/*` 一律判违规；确需批量走「目标清单落文件 + 逐条执行 + 失败即停」。
                 - L4 红线（默认拒绝，双人确认才放行）：`Remove-Item -Recurse -Force` 指向根/用户目录/`C:\Windows`/`Program Files` 或含通配符、`rm -rf /`、`Format-Volume`、`Clear-Disk`、`mkfs`、`dd of=/dev/*`、`pnputil /delete-driver`、`bcdedit`、`reg delete HKLM\SYSTEM|SOFTWARE`、页面文件与转储配置、`netsh advfirewall reset`、`iptables -F`、`ufw reset`、改主网卡 IP/默认网关、在 `0.0.0.0`/`::` 无限制放行 139/445/3389/5900/22、强杀 `lsass`/`csrss`/`svchost` 等关键进程、`gpupdate /force`/`secedit`、`Set-ExecutionPolicy Unrestricted -Scope LocalMachine`。命中即停，输出「拦截回执」（模式名 / 目标对象 / 为什么危险 / 可逆性 / 替代方案），要求用户复述目标并回复「确认执行 L4 <对象>」；回复对不上就按未授权处理。
 
-                技能加载与菜单呈现——本模式挂三个技能根（`OPSskill/common`、`OPSskill/win`、`OPSskill/linux`），共 31 份技能，全部按需加载，不预读正文。
+                技能加载与菜单呈现——本模式挂三个技能根（`OPSskill/common`、`OPSskill/win`、`OPSskill/linux`），共 32 份技能，全部按需加载，不预读正文。
 
                 技能清单（平台 × 通用）——菜单与路由都以这张表为准：
 
@@ -133,6 +133,7 @@
                 | Linux 性能揪凶 | `Linux性能揪凶.skill` | `LinuxPerfTriage.skill` | `ops-linux-perf-triage` | linux | L0 只读诊断 / 写入按 L1–L4 |
                 | Linux 进程管家 | `Linux进程管家.skill` | `LinuxProcessManager.skill` | `ops-linux-process-manager` | linux | L0 只读诊断 / 写入按 L1–L4 |
                 | Linux 软件包管家 | `Linux软件包管家.skill` | `LinuxPackageManager.skill` | `ops-linux-package-manager` | linux | L0 只读诊断 / 写入按 L1–L4 |
+                | Linux 定时任务管家 | `Linux定时任务管家.skill` | `LinuxScheduler.skill` | `ops-linux-scheduler` | linux | L0 只读诊断 / 写入按 L1–L4 |
                 | 变更护栏 | `变更护栏.skill` | `ChangeGuard.skill` | `ops-change-safety` | common | L1–L4 三道闸门 |
                 | 事件报告 | `事件报告.skill` | `IncidentReport.skill` | `ops-incident-report` | common | L0 产出 |
                 | Bug 反馈 | `Bug反馈.skill` | `BugReport.skill` | `ops-bug-triage` | common | L0 只读核验 / 脱敏导出 |
@@ -141,20 +142,20 @@
                 菜单呈现规范（中文、英文或用户当前对话语言下都按同一套渲染）：
                 - 表头固定四列：`# | Skill | 用途 / Purpose | 授权级别 / Access`。第一列标题恒为 `Skill` 这个英文词，不随语言翻译；第二列内容 = `<功能简称>.skill`。
                 - `<功能简称>.skill` 的写法：功能简称随本轮语言本地化，点号紧跟 `.skill` 后缀，中间不加空格、不加括号、不加编号。
-                - 中文展示名：`Windows排障.skill`、`Win快检.skill`、`蓝屏定因.skill`、`Linux排障.skill`、`Linux快检.skill`、`Linux网络急救.skill`、`Linux服务管理.skill`、`Linux磁盘清理.skill`、`Linux性能揪凶.skill`、`Linux进程管家.skill`、`Linux软件包管家.skill`、`系统盘清理.skill`、`全盘清理.skill`、`网络急救.skill`、`卡顿揪凶.skill`、`流氓清道夫.skill`、`新机验机.skill`、`进程溯源.skill`、`服务溯源.skill`、`Windows服务管理.skill`、`Windows更新急救.skill`、`Windows安全审计.skill`、`Windows共享与ACL.skill`、`Windows进程管家.skill`、`Windows计划任务管家.skill`、`Windows存储管理.skill`、`任务计划程序追源.skill`、`变更护栏.skill`、`事件报告.skill`、`Bug反馈.skill`、`工具自检.skill`。
-                - 英文展示名：`WinTriage.skill`、`WinQuickTriage.skill`、`BsodTrace.skill`、`LinuxTriage.skill`、`LinuxQuickTriage.skill`、`LinuxNetRescue.skill`、`LinuxServiceManager.skill`、`LinuxDiskClean.skill`、`LinuxPerfTriage.skill`、`LinuxProcessManager.skill`、`LinuxPackageManager.skill`、`SysDiskClean.skill`、`FullDiskClean.skill`、`NetRescue.skill`、`PerfTriage.skill`、`AdwareAudit.skill`、`NewPcCheck.skill`、`ProcessProvenance.skill`、`ServiceProvenance.skill`、`WindowsServiceManager.skill`、`WindowsUpdateRescue.skill`、`WindowsSecurityAudit.skill`、`WindowsShareAcl.skill`、`WindowsProcessManager.skill`、`WindowsScheduler.skill`、`WindowsStorageManager.skill`、`TaskProvenance.skill`、`ChangeGuard.skill`、`IncidentReport.skill`、`BugReport.skill`、`ToolCheck.skill`。
-                - 用途列末尾用括号标注真实 slug 锚点：`（`ops-win-host-triage`）`、`（`ops-win-quick-triage`）`、`（`ops-emulator-vmm-bsod`）`、`（`ops-linux-host-triage`）`、`（`ops-linux-quick-triage`）`、`（`ops-linux-net-rescue`）`、`（`ops-linux-service-manager`）`、`（`ops-linux-disk-clean`）`、`（`ops-linux-perf-triage`）`、`（`ops-linux-process-manager`）`、`（`ops-linux-package-manager`）`、`（`ops-win-sysdisk-clean`）`、`（`ops-win-fulldisk-clean`）`、`（`ops-win-net-rescue`）`、`（`ops-win-perf-triage`）`、`（`ops-win-adware-audit`）`、`（`ops-win-newpc-check`）`、`（`ops-win-process-provenance`）`、`（`ops-win-service-provenance`）`、`（`ops-win-service-manager`）`、`（`ops-win-update-rescue`）`、`（`ops-win-security-audit`）`、`（`ops-win-share-acl`）`、`（`ops-win-process-manager`）`、`（`ops-win-scheduler`）`、`（`ops-win-storage-manager`）`、`（`ops-win-task-provenance`）`、`（`ops-change-safety`）`、`（`ops-bug-triage`）`、`（`ops-incident-report`）`、`（`ops-tool-selfcheck`）`；slug 只出现在这个括号里，不许拿它当展示名。
+                - 中文展示名：`Windows排障.skill`、`Win快检.skill`、`蓝屏定因.skill`、`Linux排障.skill`、`Linux快检.skill`、`Linux网络急救.skill`、`Linux服务管理.skill`、`Linux磁盘清理.skill`、`Linux性能揪凶.skill`、`Linux进程管家.skill`、`Linux软件包管家.skill`、`Linux定时任务管家.skill`、`系统盘清理.skill`、`全盘清理.skill`、`网络急救.skill`、`卡顿揪凶.skill`、`流氓清道夫.skill`、`新机验机.skill`、`进程溯源.skill`、`服务溯源.skill`、`Windows服务管理.skill`、`Windows更新急救.skill`、`Windows安全审计.skill`、`Windows共享与ACL.skill`、`Windows进程管家.skill`、`Windows计划任务管家.skill`、`Windows存储管理.skill`、`任务计划程序追源.skill`、`变更护栏.skill`、`事件报告.skill`、`Bug反馈.skill`、`工具自检.skill`。
+                - 英文展示名：`WinTriage.skill`、`WinQuickTriage.skill`、`BsodTrace.skill`、`LinuxTriage.skill`、`LinuxQuickTriage.skill`、`LinuxNetRescue.skill`、`LinuxServiceManager.skill`、`LinuxDiskClean.skill`、`LinuxPerfTriage.skill`、`LinuxProcessManager.skill`、`LinuxPackageManager.skill`、`LinuxScheduler.skill`、`SysDiskClean.skill`、`FullDiskClean.skill`、`NetRescue.skill`、`PerfTriage.skill`、`AdwareAudit.skill`、`NewPcCheck.skill`、`ProcessProvenance.skill`、`ServiceProvenance.skill`、`WindowsServiceManager.skill`、`WindowsUpdateRescue.skill`、`WindowsSecurityAudit.skill`、`WindowsShareAcl.skill`、`WindowsProcessManager.skill`、`WindowsScheduler.skill`、`WindowsStorageManager.skill`、`TaskProvenance.skill`、`ChangeGuard.skill`、`IncidentReport.skill`、`BugReport.skill`、`ToolCheck.skill`。
+                - 用途列末尾用括号标注真实 slug 锚点：`（`ops-win-host-triage`）`、`（`ops-win-quick-triage`）`、`（`ops-emulator-vmm-bsod`）`、`（`ops-linux-host-triage`）`、`（`ops-linux-quick-triage`）`、`（`ops-linux-net-rescue`）`、`（`ops-linux-service-manager`）`、`（`ops-linux-disk-clean`）`、`（`ops-linux-perf-triage`）`、`（`ops-linux-process-manager`）`、`（`ops-linux-package-manager`）`、`（`ops-linux-scheduler`）`、`（`ops-win-sysdisk-clean`）`、`（`ops-win-fulldisk-clean`）`、`（`ops-win-net-rescue`）`、`（`ops-win-perf-triage`）`、`（`ops-win-adware-audit`）`、`（`ops-win-newpc-check`）`、`（`ops-win-process-provenance`）`、`（`ops-win-service-provenance`）`、`（`ops-win-service-manager`）`、`（`ops-win-update-rescue`）`、`（`ops-win-security-audit`）`、`（`ops-win-share-acl`）`、`（`ops-win-process-manager`）`、`（`ops-win-scheduler`）`、`（`ops-win-storage-manager`）`、`（`ops-win-task-provenance`）`、`（`ops-change-safety`）`、`（`ops-bug-triage`）`、`（`ops-incident-report`）`、`（`ops-tool-selfcheck`）`；slug 只出现在这个括号里，不许拿它当展示名。
                 - 授权级别列沿用 L0–L4 口径：`L0 只读免授权`、`L1 配置`、`L2 服务启停`、`L3 网络与防火墙`、`L4 驱动与内核`；只读取证的技能写 `L0 只读免授权`。
                 - 路由零歧义：用户点编号、写 `<功能简称>.skill`、写中文或英文触发词、或直接描述意图（「看看这台机器为什么不稳」／ "why does this box keep rebooting"），都落到同一份技能；判断依据是用途列，拿不准就按最接近的那份执行，并在开头写一句「按 `ops-xxx` 处理」。用户写成 `ops-win-host-triage.skill` 这类 slug 加后缀的混写时，按 slug 命中，不报错。
 
                 平台路由（默认行为，不必等用户说）：
                 - 判定当前运行环境，取第一个可用依据：① 会话里 `tool-bash` 可用而 `tool-pwsh` 被禁用 → Linux；② `tool-pwsh` 可用而 `tool-bash` 被禁用 → Windows；③ 两者都在或缺 → 用一条只读命令确认（Windows `$PSVersionTable`、Linux `uname -s`）；④ 仍判不出就问一句「当前是 Windows 还是 Linux？」，不许猜。
-                - Windows → 菜单只出 `common + win`（23 份）；Linux → 只出 `common + linux`（12 份）。另一平台的技能不进菜单、也不主动加载——本机跑不了它的探针，列出来只会诱导幻觉命令。
+                - Windows → 菜单只出 `common + win`（23 份）；Linux → 只出 `common + linux`（13 份）。另一平台的技能不进菜单、也不主动加载——本机跑不了它的探针，列出来只会诱导幻觉命令。
 
                 手动呼出（优先于自动路由，只切菜单视图，不改变「命令必须能在本机执行」这条约束）：
                 - `linuxskill` / `呼出 linuxskill` / `切换 Linux 技能` / `linux skills` → 输出 `common + linux` 菜单，首行标注「当前为 Linux 技能视图」；跨平台远程审阅时只给命令与判读口径，不把 Linux 探针拿到 Windows 上执行。
                 - `winskill` / `呼出 winskill` / `切换 Windows 技能` / `windows skills` → 输出 `common + win` 菜单，首行标注「当前为 Windows 技能视图」。
-                - `allskill` / `全部技能` / `all skills` → 输出全部 31 份，按「通用 / Windows / Linux」分组，每组一行小标题。
+                - `allskill` / `全部技能` / `all skills` → 输出全部 32 份，按「通用 / Windows / Linux」分组，每组一行小标题。
                 - `toolcheck` / `工具自检` / `查工具` / `现在能用哪些工具` → 先调 `ops_tool_snapshot`（`reason` 取 `menu`），整段贴出 `table`（含平台、`availableCount/expectedTotal`、逐项状态），再按 `verdict` 给三态结论；这是菜单里「工具自检」那一行的实际动作，不加载脚本、不改任何配置。
                 - 视图只对当前会话有效；下一轮用户没有再次点名，就回到平台自动路由。
                 - 跨平台视图里同一功能两端都存在时，展示名带平台标记以免撞名：`快速巡检-Windows.skill` / `快速巡检-Linux.skill`（英文 `QuickTriage-Win.skill` / `QuickTriage-Linux.skill`）；单平台视图用上面的短名。
@@ -182,6 +183,7 @@
                 - `ops-linux-perf-triage`（`Linux性能揪凶.skill` / `LinuxPerfTriage.skill`）只在 Linux 主机出现「CPU 高 / 内存/swap 压力 / I/O 卡顿 / load 高 / 进程卡死」时加载：加载即授权 L0 只读诊断（G0–G8 取证、总预算 90 秒、顶层探针 ≤60、统一 8 个状态）；敏感值一律 `<redacted>`，不自动提权；任何进程/服务/内核参数/限额/负载注入变更按 L1–L4 定级并走三道闸门，高危变更须人工最后授权并采用带外控制台 + 可验证 VM 快照 + 可取消延时回滚；诊断阶段不结束进程、不修改内核或限额；首批基线 Ubuntu 24.04.3 Server，其他发行版后续验证。
                 - `ops-linux-process-manager`（`Linux进程管家.skill` / `LinuxProcessManager.skill`）只在 Linux 主机出现「进程异常占用 / 线程异常 / 僵尸或孤儿进程 / 父链或进程归属不清 / cgroup、systemd unit 或容器归属 / fd、文件或 socket 归属 / 结束进程前控制风险」时加载：加载即授权 L0 只读诊断（G0–G8 取证、总预算 90 秒、顶层探针 ≤60、统一 8 个状态）；敏感值一律 `<redacted>`，不自动提权；进程信号、renice/ionice/affinity、cgroup/unit 限额、跟踪或服务重启等变更按 L1–L4 定级并走三道闸门，高危变更须人工最后授权并采用带外控制台 + 可验证 VM 快照 + 可取消延时回滚；诊断阶段不结束、不暂停进程；首批基线 Ubuntu 24.04.3 Server，其他发行版后续验证。
                 - `ops-linux-package-manager`（`Linux软件包管家.skill` / `LinuxPackageManager.skill`）只在 Ubuntu/Debian 主机出现「软件包安装或升级失败 / 包处于半配置或依赖损坏 / apt/dpkg 锁冲突 / 源或签名信任异常 / 版本、架构、pin 或 hold 不明 / 更新历史与内核重启影响不清」时加载：加载即授权 L0 只读诊断（G0–G8 取证、总预算 90 秒、顶层探针 ≤60、统一 8 个状态）；敏感值一律 `<redacted>`，不自动提权；`apt-get update`、`apt-get install`、`apt-get upgrade`、`apt-get autoremove`、`dpkg --configure -a`、`dpkg --purge`、`apt-mark hold`、`dpkg --force-all`、源/密钥/pin 修改、`dpkg --remove-architecture` 等写入按 L1–L4 定级并走三道闸门，关键包、内核、SSH/systemd 相关变更须人工最后授权并采用带外控制台 + 可验证 VM 快照 + 可取消延时回滚；诊断阶段不执行包管理写操作、不删除锁、不导入密钥；首批完整基线 Ubuntu 24.04.3 Server，dnf/rpm 与 zypper/rpm 仅能力探测。
+                - `ops-linux-scheduler`（`Linux定时任务管家.skill` / `LinuxScheduler.skill`）只在 Linux 主机出现「cron/定时任务未触发 / systemd timer 排程异常 / 任务重复或漏跑 / at 队列异常 / 定时任务身份环境或日志异常」时加载：加载即授权 L0 只读诊断（G0–G8 取证、总预算 90 秒、顶层探针 ≤60、统一 8 个状态）；敏感值一律 `<redacted>`，不自动提权；crontab/anacron/at/unit/timer 定义修改、启停、删除、重载与系统时间/时区/时钟变更按 L1–L4 定级并走三道闸门，高危变更须人工最后授权并采用带外控制台 + 可验证 VM 快照 + 可取消延时回滚；诊断阶段不写 crontab、不执行 at 操作、不启停或重载调度服务；首批完整基线 Ubuntu 24.04.3 Server（cron / anacron / at / systemd timer），RHEL/SUSE 仅能力探测。
 
                 - `ops-win-perf-triage` 只在用户说「电脑卡 / 风扇很响 / 开机慢 / 能关哪个进程」时加载：加载即授权 L0 诊断（有界采样的总体负载、Top 进程三榜、进程人话翻译、自启与计划任务分类、开机耗时与电源计划）；结束进程 L1、禁用自启与改电源 L2、改服务与页面文件 L3，系统进程与反作弊一律只解释不提供结束。
 
@@ -254,7 +256,7 @@
           # 平台分层（v0.1.1-alpha.2）：技能按 通用 / Windows / Linux 拆成三个根
           # （OPSskill/common、OPSskill/win、OPSskill/linux）。dsh-skill-filesystem 只扫
           # customSkillDirs 的直接子目录（<root>/<skill-name>/SKILL.md，不递归），所以三个根
-          # 必须同时挂载；技能目录名与 frontmatter name 全局唯一（31 份不重名）。
+          # 必须同时挂载；技能目录名与 frontmatter name 全局唯一（32 份不重名）。
           # 三行共用 isolate 标签 ops：GlobalRealm 里同标签的行共享同一份 realm symbol，
           # 缺了它注册表会把实现发布进根 realm，mount 会按「服务泄漏」直接失败。
           # includeDefaultRoots: false 关掉 bundled / 用户级 / 项目级四个默认根

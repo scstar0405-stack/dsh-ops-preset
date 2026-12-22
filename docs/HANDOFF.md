@@ -51,6 +51,8 @@
 | 测试矩阵 | `docs/linux-process-manager-test-matrix.md` | Linux 进程管家的 Ubuntu 24.04.3 Server 隔离 VM 测试矩阵（T01–T12，G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、备份回滚/复验；静态实现，未执行动态测试） |
 | 技能（linux） | `OPSskill/linux/ops-linux-package-manager/SKILL.md` | Linux 软件包管家（`Linux软件包管家.skill` / `LinuxPackageManager.skill`，`ops-linux-package-manager`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.2；静态实现，动态测试未执行 |
 | 测试矩阵 | `docs/linux-package-manager-test-matrix.md` | Linux 软件包管家的 Ubuntu 24.04.3 Server 隔离 VM 测试矩阵（T01–T12，G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、备份回滚/复验；静态实现，未执行动态测试） |
+| 技能（linux） | `OPSskill/linux/ops-linux-scheduler/SKILL.md` | Linux 定时任务管家（`Linux定时任务管家.skill` / `LinuxScheduler.skill`，`ops-linux-scheduler`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.2；静态实现，动态测试未执行 |
+| 测试矩阵 | `docs/linux-scheduler-test-matrix.md` | Linux 定时任务管家的 Ubuntu 24.04.3 Server 隔离 VM 测试矩阵（T01–T12，G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、备份回滚/复验；静态实现，未执行动态测试） |
 | 技能（win） | `OPSskill/win/ops-win-service-manager/SKILL.md` | Windows 服务管理，12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 27 条误判，0.2.0-alpha.1 |
 | 测试矩阵 | `docs/win-service-manager-test-matrix.md` | Windows 隔离 VM 服务管理故障注入测试矩阵（T01–T12，预置快照与残留清理，动态实测已回填、未全量 PASS） |
 | 技能（win） | `OPSskill/win/ops-win-update-rescue/SKILL.md` | Windows 更新急救（`Windows更新急救.skill` / `WindowsUpdateRescue.skill`，`ops-win-update-rescue`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 17 条误判，0.2.0-alpha.1 |
@@ -564,3 +566,19 @@ powershell -ExecutionPolicy Bypass -File <repo>\tools\install-preset.ps1 `
 - **版本与计数**：`package.json` = `0.2.0-alpha.2`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；技能 31 份（common 4 / win 19 / linux 8），Windows 菜单 23、Linux 菜单 12、allskill 31。
 - **本地自检**：`tools/ops-verify.ps1` → **1839** 项全部通过；`tools/verify.ps1 -Boot` → 4/4 全部通过；`git diff --check` 通过；`.ps1` UTF-8 with BOM + CRLF、文本类无 BOM + LF 编码检查通过；未执行 `git commit` / `git push`。
 - **范围约束**：未修改 `package.json`、`engines.dsh`、`tools/verify.ps1`、`tools/win-provenance.ps1` 与其他现有技能正文（仅 `ops-bug-triage` 补 Linux 软件包管家分流）。
+
+## Linux 定时任务管家（0.2.0-alpha.2，阶段 3 第 7 项）
+
+2026-12-22 启动静态实现，范围为 Ubuntu 24.04.3 Server 的 cron / anacron / at / systemd timer 调度定义、触发语义、身份环境、失败与漏跑、重复并发和日志交叉验证；RHEL/SUSE 仅作为能力探测与后续适配。本轮只做静态实现与本地自检，不启动测试 VM、不执行动态测试。
+
+- **展示名**：`Linux定时任务管家.skill` / `LinuxScheduler.skill`；slug `ops-linux-scheduler`。
+- **技能结构**（`OPSskill/linux/ops-linux-scheduler/SKILL.md`）：12 节；G0 环境/权限/工具/时间基准、G1 调度器服务与管理范围、G2 系统 cron/anacron、G3 用户 crontab 与 at 队列、G4 systemd timer/calendar、G5 目标/身份/环境/权限、G6 下一触发与时间/休眠线索、G7 运行历史/Result/日志与交叉验证、G8 汇总/脱敏/报告与停止。
+- **预算与截断**：整轮 90 秒、顶层探针 ≤60 条、统一 8 个状态与优先级；82 秒停止启动新探针、88 秒停止采样并进入汇总、90 秒硬截止；单命令/单组/证据/报告截断、采样和对象上限及脱敏规则见技能第 2 节。
+- **统一状态（8 个）**：正常 / 异常 / 不确定 / 未检查 / 无权限 / 不适用 / 工具缺失 / 超时或部分完成；汇总优先级为异常 > 无权限 > 工具缺失 > 超时或部分完成 > 未检查 > 不确定 > 正常。
+- **脱敏与边界**：用户名、主机名、IP、路径、命令行敏感参数、调度输出与事件中的敏感串以 `<redacted>` 输出；不读取私钥、`/etc/shadow`、cron 邮件正文或无关用户数据；只读阶段不写 crontab、不执行 at 操作、不启停或重载调度服务、不改系统时间/时区/时钟。
+- **变更分级**：L0 仅只读取证；L1 仅 common 可接受的低影响、可逆配置调整；L2 单个非关键用户/小范围任务或单个 timer 的受控定义修改、启停；L3 系统级 cron/anacron、跨用户任务、批量定义、持久化触发或时间窗口变更；L4 关键远程/SSH/网络/安全相关任务、系统时间/时钟/时区、批量删除、强制操作、重启与不可逆操作。所有 >L0 走 `ops-change-safety` 三道闸门（核对校验 → 危险操作确认（先出变更单） → 人工最后授权），高危须带外控制台、可验证 VM 快照、外部备份与可取消延时回滚；备份位于 `/var/backups/ops-linux-scheduler/<UTC>-<ID>/`。
+- **常见误判**：技能第 9 节共 24 条，覆盖空任务列表、cron active 与任务失败分离、5/6 字段、`%`、cron.d 权限、目录脚本、OnCalendar 与 cron 差异、`list-timers --all`、NEXT 为空、oneshot inactive、LAST 存在、环境差异、脚本权限、用户身份、allow/deny、空日志、输出丢失、重复调度、随机延迟、Persistent、休眠/时区/NTP、atq/atd、RHEL/SUSE、手动执行成功等。
+- **测试矩阵**：`docs/linux-scheduler-test-matrix.md`，T01–T12，覆盖 Ubuntu 24.04.3 Server 上的干净基线、cron 语法与 allow/deny、systemd timer 语义、身份/环境/at、高危门禁、时间/时区/休眠、日志与 Result、重复漏跑、非 root/工具缺失、RHEL/SUSE 能力探测、预算/截断、24 条误判与备份回滚复验；尚未动态执行、不虚报 PASS。
+- **版本与计数**：`package.json` = `0.2.0-alpha.2`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；技能 32 份（common 4 / win 19 / linux 9），Windows 菜单 23、Linux 菜单 13、allskill 32。
+- **本地自检**：`tools/ops-verify.ps1` → `== 全部通过：1930 项检查`；`tools/verify.ps1 -Boot` → 4/4 全部通过；`git diff --check` 通过；编码检查通过（.ps1 为 UTF-8 with BOM，文本类无 BOM + LF）。未执行 `git commit` / `git push`。
+- **范围约束**：未修改 `package.json`、`engines.dsh`、`tools/verify.ps1`、`tools/win-provenance.ps1` 与其他现有技能正文（仅 `ops-bug-triage` 补 Linux 定时任务管家分流）。
