@@ -73,6 +73,8 @@
 | 测试矩阵 | `docs/win-server-triage-test-matrix.md` | Windows Server 2022/2025 角色分支排障独立测试矩阵（T01–T12；G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、远程/快照恢复；静态实现，未执行动态测试） |
 | 技能（win） | `OPSskill/win/ops-win-backup-recovery/SKILL.md` | Windows 备份与恢复（`Windows备份与恢复.skill` / `WindowsBackupRecovery.skill`，`ops-win-backup-recovery`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.2；Windows 10/11 与 Windows Server 2022/2025 的 VSS、备份作业、Windows Server Backup/`wbadmin`、系统还原、卷影副本、备份目标容量与恢复前核验；静态实现，动态测试未执行 |
 | 测试矩阵 | `docs/win-backup-recovery-test-matrix.md` | Windows 10/11 与 Windows Server 2022/2025 备份与恢复独立测试矩阵（T01–T12；G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、备份/回滚/复验；静态实现，未执行动态测试） |
+| 技能（linux） | `OPSskill/linux/ops-linux-security-audit/SKILL.md` | Linux 安全审计（`Linux安全审计.skill` / `LinuxSecurityAudit.skill`，`ops-linux-security-audit`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.2；Ubuntu 24.04.3 Server 的账户/组/sudoers、SSH、监听端口、防火墙、SELinux/AppArmor、审计日志、补丁与待重启只读审计；静态实现，动态测试未执行，RHEL/SUSE 仅能力探测 |
+| 测试矩阵 | `docs/linux-security-audit-test-matrix.md` | Linux 安全审计独立测试矩阵（T01–T12；G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、备份/回滚/复验；静态实现，未执行动态测试） |
 | 安装器 | `tools/install-preset.ps1` | 装包 + 并入 `dsh.profile.bundles` + dump-config 自检 |
 | 名字解析检查 | `tools/check-preset.mjs` | 逐个 `resolve(<name>/package.json)` |
 | 三段自检 | `tools/verify.ps1` | 名字解析 / 组合层 / 冷启动（`-Boot`） |
@@ -130,7 +132,7 @@ plugin-selftest: 49 项全部通过
 全部通过。
 ```
 
-内容自检（`tools/ops-verify.ps1`，当前断言数 **2358**）：`== 全部通过：2358 项检查`。
+内容自检（`tools/ops-verify.ps1`，当前断言数 **2453**）：`== 全部通过：2453 项检查`。
 
 安装器端到端（从零，profile 不存在；`-DshHome` 指向一次性目录以免污染真实 profile）：
 
@@ -652,3 +654,19 @@ powershell -ExecutionPolicy Bypass -File <repo>\tools\install-preset.ps1 `
 - **版本与计数**：`package.json` = `0.2.0-alpha.2`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；技能 36 份（common 4 / win 21 / linux 11），Windows 菜单 25、Linux 菜单 15、allskill 36。
 - **本地自检**：`tools/ops-verify.ps1` → **2358**；`tools/verify.ps1 -Boot` → **4/4**；`git diff --check` 通过；编码检查通过（.ps1 为 UTF-8 with BOM，文本类无 BOM + LF）。未执行 `git commit` / `git push`。
 - **范围约束**：未修改 `package.json`、`engines.dsh`、`tools/verify.ps1`、`tools/win-provenance.ps1` 与其他现有技能正文（仅 `ops-bug-triage` 补 Windows 备份与恢复分流）。
+
+## Linux 安全审计（0.2.0-alpha.2，阶段 4）
+
+2026-12-23 启动静态实现，范围为 Ubuntu 24.04.3 Server 的本机安全审计：账户/组/sudoers、SSH 有效配置与登录记录、监听端口与本地暴露面、防火墙后端与规则、SELinux/AppArmor 与内核安全参数、审计/日志可见性、包更新与待重启摘要、风险证据与加固建议；严格保持只读审计边界，不自动封禁账户、不改 SSH/防火墙/MAC/内核、不升级或重启、不远程扫描、不输出口令哈希/私钥/令牌。RHEL/SUSE 仅做能力探测，本轮只做静态实现与本地自检，不启动测试 VM、不执行动态测试。
+
+- **展示名**：`Linux安全审计.skill` / `LinuxSecurityAudit.skill`；slug `ops-linux-security-audit`。
+- **技能结构**（`OPSskill/linux/ops-linux-security-audit/SKILL.md`）：12 节；G0 环境/身份/权限/工具/边界、G1 账户/组/密码字段/sudoers、G2 SSH 有效配置/密钥元数据/登录记录、G3 监听端口与暴露面、G4 防火墙后端与规则收敛、G5 SELinux/AppArmor/内核安全参数/权限位线索、G6 审计日志/日志可见性/补丁与待重启、G7 交叉验证与高风险关联、G8 汇总/风险/门禁/报告。
+- **预算与截断**：整轮 90 秒、顶层探针 ≤60 条、统一 8 个状态与优先级；82 秒停止启动新探针、88 秒停止采样并进入汇总、90 秒硬截止；单命令/单组/证据/报告截断、采样和对象上限及脱敏规则见技能第 2 节。
+- **统一状态（8 个）**：正常 / 异常 / 不确定 / 未检查 / 无权限 / 不适用 / 工具缺失 / 超时或部分完成；汇总优先级为异常 > 无权限 > 工具缺失 > 超时或部分完成 > 未检查 > 不确定 > 正常。
+- **脱敏与边界**：账户、主机名、IP、SSH 指纹/密钥文件元数据、sudoers 用户、规则标识和日志中的敏感串以 `<redacted>` 输出；不读取口令哈希、私钥、令牌、环境密钥或无关用户数据；诊断阶段不添加/删除账户、不改 sudoers、不改 SSH/防火墙/MAC/内核、不升级或重启、不远程扫描。
+- **变更分级**：L0 仅只读取证；L1 仅 common 可接受的低影响、可逆配置调整；L2 非关键安全开关或单个非关键只读审计项的受控启用；L3 单账户/SSH/防火墙规则/服务暴露面的受控变更（按窗口与依赖执行）；L4 涉及 root/管理员组/sudoers、SSH 根登录/认证方式、防火墙后端或默认策略、SELinux/AppArmor 模式、内核安全参数、批量账户、远程管理面与任何不可逆操作。所有 >L0 走 `ops-change-safety` 三道闸门（核对校验 → 危险操作确认（先出变更单） → 人工最后授权），高危须带外控制台、可验证 VM 快照、原生备份与可取消延时回滚；备份位于 `/var/backups/ops-linux-security-audit/<UTC>-<ID>/`。
+- **常见误判**：技能第 9 节共 24 条，覆盖口令策略字段与有效性、SSH 配置文件与有效配置、登录失败次数与真实暴露、监听地址与可达性、防火墙后端与规则显示、UFW 激活与底层规则、SELinux/AppArmor 状态与配置文件、审计规则缺失、日志可见性与权限、补丁级别与 CVE、待重启内核与运行内核、权限位/SUID 线索、非 root 与部分可见性、容器内视图与宿主视图、服务监听与网络路径、时间线与日志时区、远程扫描边界、自动修复风险等。
+- **测试矩阵**：`docs/linux-security-audit-test-matrix.md`，T01–T12，覆盖 Ubuntu 24.04.3 Server 的干净基线、账户/组/sudoers、SSH 与登录记录、监听端口与暴露面、防火墙、SELinux/AppArmor、日志/更新/重启、交叉验证、权限与工具缺失、发行版边界、预算/截断/脱敏、L0–L4 门禁/备份/回滚/复验；尚未动态执行、不虚报 PASS。
+- **版本与计数**：`package.json` = `0.2.0-alpha.2`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；技能 37 份（common 4 / win 21 / linux 12），Windows 菜单 25、Linux 菜单 16、allskill 37。
+- **本地自检**：`tools/ops-verify.ps1` → **2453**；`tools/verify.ps1 -Boot` → **4/4**；`git diff --check` 通过；编码检查通过（.ps1 为 UTF-8 with BOM，文本类无 BOM + LF）。未执行 `git commit` / `git push`。
+- **范围约束**：未修改 `package.json`、`engines.dsh`、`tools/verify.ps1`、`tools/win-provenance.ps1` 与其他现有技能正文（仅 `ops-bug-triage` 补 Linux 安全审计分流）。
