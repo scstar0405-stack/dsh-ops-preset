@@ -1,6 +1,6 @@
 # dsh-ops-preset —— DSH 的「运维模式」预设
 
-[![release](https://img.shields.io/github/v/release/scstar0405-stack/dsh-ops-preset?include_prereleases&label=release)](https://github.com/scstar0405-stack/dsh-ops-preset/releases)
+[![release](https://img.shields.io/github/v/release/xlixseek/dsh-ops-preset?include_prereleases&label=release)](https://github.com/xlixseek/dsh-ops-preset/releases)
 [![changelog](https://img.shields.io/badge/changelog-CHANGELOG.md-lightgrey)](CHANGELOG.md)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-lightgrey)](#)
@@ -342,11 +342,11 @@
 
 ```powershell
 # 主预设（本仓库）
-git clone https://github.com/scstar0405-stack/dsh-ops-preset.git
+git clone https://github.com/xlixseek/dsh-ops-preset.git
 cd dsh-ops-preset
 
 # 可选的侧边栏胶囊（独立仓库，按需单独克隆）
-git clone https://github.com/scstar0405-stack/dsh-ops-preset-sidebar.git
+git clone https://github.com/xlixseek/dsh-ops-preset-sidebar.git
 ```
 
 两个仓库**完全独立**（`dsh-ops-preset` 与 `dsh-ops-preset/sidebar`），不用 Git submodule 关联：胶囊是可选件，克隆本仓库不需要它，也不要在本仓库里 `git submodule add` —— 胶囊只能以一条 file URL 行挂载，同插件两个加载来源会重复挂载（见下文「可选：侧边栏胶囊」）。
