@@ -79,6 +79,8 @@
 | 测试矩阵 | `docs/linux-security-audit-test-matrix.md` | Linux 安全审计独立测试矩阵（T01–T12；G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、备份/回滚/复验；静态实现，未执行动态测试） |
 | 技能（linux） | `OPSskill/linux/ops-linux-backup-recovery/SKILL.md` | Linux 备份与恢复（`Linux备份与恢复.skill` / `LinuxBackupRecovery.skill`，`ops-linux-backup-recovery`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.2；Ubuntu 24.04.3 Server 的备份任务与调度、目标/容量/保留、LVM/btrfs/ZFS 快照、归档/仓库与增量链、恢复就绪性、故障证据只读诊断；静态实现，动态测试未执行，RHEL/SUSE 仅能力探测 |
 | 测试矩阵 | `docs/linux-backup-recovery-test-matrix.md` | Linux 备份与恢复独立测试矩阵（T01–T12；G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、备份/回滚/复验；静态实现，未执行动态测试） |
+| 技能（win） | `OPSskill/win/ops-win-hyperv-triage/SKILL.md` | Windows Server Hyper-V 排障（`Windows Server Hyper-V 排障.skill` / `WindowsHyperVTriage.skill`，`ops-win-hyperv-triage`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.2；Windows Server 2022/2025 的 Hyper-V 宿主机/虚拟机、检查点/VHDX/AVHDX、虚拟交换机/网络、Integration Services 与资源限额只读诊断，区分 Server Core/Desktop Experience；Server 2016/2019 与 Win10/11 客户端仅能力探测，VMware/VirtualBox、K8s/k3s/LXC 与客体深度排障不纳入首批；静态实现，动态测试未执行 |
+| 测试矩阵 | `docs/win-hyperv-triage-test-matrix.md` | Windows Server 2022/2025 Hyper-V 排障独立测试矩阵（T01–T12；G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、Hyper-V 原生导出/回滚/复验；静态实现，未执行动态测试） |
 | 安装器 | `tools/install-preset.ps1` | 装包 + 并入 `dsh.profile.bundles` + dump-config 自检 |
 | 名字解析检查 | `tools/check-preset.mjs` | 逐个 `resolve(<name>/package.json)` |
 | 三段自检 | `tools/verify.ps1` | 名字解析 / 组合层 / 冷启动（`-Boot`） |
@@ -136,7 +138,7 @@ plugin-selftest: 49 项全部通过
 全部通过。
 ```
 
-内容自检（`tools/ops-verify.ps1`，当前断言数 **2664**）：`== 全部通过：2664 项检查`。
+内容自检（`tools/ops-verify.ps1`，当前断言数 **2766**）：`== 全部通过：2766 项检查`。
 
 安装器端到端（从零，profile 不存在；`-DshHome` 指向一次性目录以免污染真实 profile）：
 
@@ -708,3 +710,21 @@ powershell -ExecutionPolicy Bypass -File <repo>\tools\install-preset.ps1 `
 - **版本与计数**：`package.json` = `0.2.0-alpha.2`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；技能 39 份（common 4 / win 22 / linux 13），Windows 菜单 26、Linux 菜单 17、allskill 39。
 - **本地自检**：`tools/ops-verify.ps1` → **2664**；`tools/verify.ps1 -Boot` → **4/4**；`git diff --check` 通过；编码检查通过（.ps1 为 UTF-8 with BOM，文本类无 BOM + LF）。未执行 `git commit` / `git push`。
 - **范围约束**：未修改 `package.json`、`engines.dsh`、`tools/verify.ps1`、`tools/win-provenance.ps1` 与其他现有技能正文（仅 `ops-bug-triage` 补 Linux 备份与恢复分流）。
+
+---
+
+## Windows Server Hyper-V 排障（阶段 4，2026-12-23）
+
+2026-12-23 启动静态实现，范围为 Windows Server 2022/2025 的 Hyper-V 宿主机与虚拟机：Hyper-V 角色与管理服务、VM 清单与运行状态、Generation/启动失败、检查点与 VHDX/AVHDX 链、虚拟交换机与网卡、CPU/内存/NUMA 资源、Integration Services/Heartbeat、Hyper-V 事件与 Worker 的只读诊断，区分 Server Core 与 Desktop Experience；Windows Server 2016/2019 与 Win10/11 客户端 Hyper-V 仅能力探测，VMware/VirtualBox、K8s/k3s/LXC 与客体操作系统整体深度排障不在首批。本轮只做静态实现与本地自检，不启动测试 VM、不执行动态测试。
+
+- **展示名**：`Windows Server Hyper-V 排障.skill` / `WindowsHyperVTriage.skill`；slug `ops-win-hyperv-triage`。
+- **技能结构**（`OPSskill/win/ops-win-hyperv-triage/SKILL.md`）：12 节；G0 操作系统/Hyper-V 角色/权限/适用性、G1 Hyper-V 角色/宿主机管理与工作进程健康、G2 VM 清单/运行状态/Generation/版本/启动失败、G3 虚拟磁盘/AVHDX/检查点链/容量、G4 虚拟交换机/VM 网卡/VLAN/端口 ACL/上行链路、G5 CPU/内存/动态内存/NUMA/宿主争用、G6 Integration Services/Heartbeat/时间同步/事件、G7 交叉验证与补证、G8 汇总/盲区/报告与停止。
+- **预算与截断**：整轮 90 秒、顶层探针 ≤60 条、统一 8 个状态与优先级；82 秒停止启动新探针、88 秒停止采样并进入汇总、90 秒硬截止；单命令/单组/证据/报告截断、采样和对象上限及脱敏规则见技能第 2 节。
+- **统一状态（8 个）**：正常 / 异常 / 不确定 / 未检查 / 无权限 / 不适用 / 工具缺失 / 超时或部分完成；汇总优先级为异常 > 无权限 > 工具缺失 > 超时或部分完成 > 未检查 > 不确定 > 正常。
+- **脱敏与边界**：主机名、VM 名、路径、SMB 名称、IP、GUID、VHDX 路径、事件消息载荷中的敏感串以 `<redacted>` 输出；不输出口令、私钥、令牌或磁盘内容；诊断阶段不改 VM 配置、不启停 VM、不删除/合并检查点、不改虚拟交换机、不重启 vmms。
+- **变更分级**：L0 仅只读取证；L1 仅 common 可接受的低影响、可逆配置调整；L2 单个非关键 VM 的受控优雅启停/重启；L3 单 VM 配置、资源、检查点元数据或单块虚拟网卡的受控变更；L4 涉及宿主重启、vmms/vmcompute 重启、管理 vSwitch/上行链路、集群/CSV/存储池、删除 VM/VHD/检查点链、合并检查点、安装/卸载 Hyper-V 角色、批量启停、生产 VM 导出/迁移/在线重启或任何不可逆操作。所有 >L0 走 `ops-change-safety` 三道闸门（核对校验 → 危险操作确认（先出变更单） → 人工最后授权），高危须带外控制台、可验证 VM 快照、Hyper-V 原生导出/检查点备份与可取消延时回滚；备份位于 `%ProgramData%\ops-win-hyperv-triage\backups\<UTC>-<ID>\`。
+- **常见误判**：技能第 9 节共 24 条，覆盖宿主服务健康与 VM 状态、VM 运行不代表应用正常、检查点与备份的差异、检查点链与 AVHDX 影响、动态 VHDX 膨胀与磁盘容量、虚拟交换机端口与外部网络连通、VLAN/端口 ACL、Server Core 无 GUI 工具差异、Hyper-V 管理器与 PowerShell 版本差异、集成服务与心跳状态、时间同步与时区、事件日志与 Hyper-V-Worker/VMMS/VMCompute 通道、CPU/内存/动态内存/低内存线索、NUMA/宿主争用、Guest 与宿主视角、存储与 CSV、集群与独立主机边界、Win10/11 客户端 Hyper-V 限制等。
+- **测试矩阵**：`docs/win-hyperv-triage-test-matrix.md`，T01–T12，覆盖 Windows Server 2022/2025 的干净基线、Hyper-V 角色与宿主服务、VM 清单/状态/启动失败、检查点/VHDX/AVHDX、虚拟交换机/网络、资源/集成服务/事件、故障注入与恢复、Server Core/Desktop Experience 边界、权限/工具缺失、预算/截断/脱敏、L0–L4 门禁/备份/回滚/复验；尚未动态执行、不虚报 PASS。
+- **版本与计数**：`package.json` = `0.2.0-alpha.2`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；技能 40 份（common 4 / win 23 / linux 13），Windows 菜单 27、Linux 菜单 17、allskill 40。
+- **本地自检**：`tools/ops-verify.ps1` → **2766**；`tools/verify.ps1 -Boot` → **4/4**；`git diff --check` 通过；编码检查通过（.ps1 为 UTF-8 with BOM，文本类无 BOM + LF）。未执行 `git commit` / `git push`。
+- **范围约束**：未修改 `package.json`、`engines.dsh`、`tools/verify.ps1`、`tools/win-provenance.ps1` 与其他现有技能正文（仅 `ops-bug-triage` 补 Windows Server Hyper-V 排障分流）。

@@ -267,13 +267,13 @@ $menuNeedles = @(
   @{ Label = '人设：quick triage 双语触发词'; Test = { param($t) ($t -match 'QuickTriage\.skill') -and ($t -match 'quick triage') } },
   @{ Label = '人设：英文下加载边界不放松'; Test = { param($t) $t -match '不因换成英文就放松' } },
   @{ Label = '人设：slug+后缀混写按 slug 命中'; Test = { param($t) $t -match 'slug 加后缀的混写时，按 slug 命中' } },
-  @{ Label = '人设：OS 自动路由（Windows 出 common+win）'; Test = { param($t) ($t -match 'Windows → 菜单只出 `common \+ win`') -and ($t -match '`common \+ win`（26 份）') } },
+  @{ Label = '人设：OS 自动路由（Windows 出 common+win）'; Test = { param($t) ($t -match 'Windows → 菜单只出 `common \+ win`') -and ($t -match '`common \+ win`（27 份）') } },
   @{ Label = '人设：OS 自动路由（Linux 出 common+linux）'; Test = { param($t) ($t -match 'Linux → 只出 `common \+ linux`') -and ($t -match '`common \+ linux`（17 份）') } },
   @{ Label = '人设：OS 判定依据含 tool-bash / tool-pwsh'; Test = { param($t) ($t -match '`tool-bash` 可用而 `tool-pwsh` 被禁用') -and ($t -match '`tool-pwsh` 可用而 `tool-bash` 被禁用') } },
   @{ Label = '人设：判不出 OS 时先问一句，不许猜'; Test = { param($t) $t -match '当前是 Windows 还是 Linux' -and $t -match '不许猜' } },
   @{ Label = '人设：手动呼出 linuxskill'; Test = { param($t) ($t -match '`linuxskill` / `呼出 linuxskill`') -and ($t -match '当前为 Linux 技能视图') } },
   @{ Label = '人设：手动呼出 winskill'; Test = { param($t) ($t -match '`winskill` / `呼出 winskill`') -and ($t -match '当前为 Windows 技能视图') } },
-  @{ Label = '人设：手动呼出 allskill / 全部技能'; Test = { param($t) ($t -match '`allskill` / `全部技能`') -and ($t -match '输出全部 39 份') } },
+  @{ Label = '人设：手动呼出 allskill / 全部技能'; Test = { param($t) ($t -match '`allskill` / `全部技能`') -and ($t -match '输出全部 40 份') } },
   @{ Label = '人设：跨平台视图中同功能带平台标记'; Test = { param($t) ($t -match '`快速巡检-Windows\.skill`') -and ($t -match '`快速巡检-Linux\.skill`') } },
   @{ Label = '人设：手动视图只对当前会话有效'; Test = { param($t) $t -match '视图只对当前会话有效' } },
   @{ Label = '人设：系统盘清理技能进菜单（中英名 + 锚点）'; Test = { param($t) ($t -match '系统盘清理\.skill') -and ($t -match 'SysDiskClean\.skill') -and ($t -match 'ops-win-sysdisk-clean') } },
@@ -309,6 +309,7 @@ $menuNeedles = @(
   @{ Label = '人设：Linux 安全审计的加载边界与只读口径'; Test = { param($t) ($t -match 'ops-linux-security-audit') -and ($t -match 'Linux安全审计\.skill') -and ($t -match 'LinuxSecurityAudit\.skill') -and ($t -match 'Ubuntu 24\.04\.3 Server') -and ($t -match '总预算 90 秒') -and ($t -match '顶层探针 ≤60') -and ($t -match '8 个状态') -and ($t -match '24 条常见误判') -and ($t -match '<redacted>') -and ($t -match 'L1–L4') -and ($t -match '三道闸门') -and ($t -match '带外控制台') -and ($t -match 'VM 快照') -and ($t -match '延时回滚') } },
   @{ Label = '人设：Linux 备份与恢复的加载边界与只读口径'; Test = { param($t) ($t -match 'ops-linux-backup-recovery') -and ($t -match 'Linux备份与恢复\.skill') -and ($t -match 'LinuxBackupRecovery\.skill') -and ($t -match 'Ubuntu 24\.04\.3 Server') -and ($t -match 'G0–G8') -and ($t -match '总预算 90 秒') -and ($t -match '顶层探针 ≤60') -and ($t -match '8 个状态') -and ($t -match '24 条常见误判') -and ($t -match '<redacted>') -and ($t -match 'L1–L4') -and ($t -match '三道闸门') -and ($t -match '带外控制台') -and ($t -match 'VM 快照') -and ($t -match '延时回滚') } },
   @{ Label = '人设：Windows Server 故障转移群集排障的加载边界与恢复口径'; Test = { param($t) ($t -match 'ops-win-cluster-triage') -and ($t -match 'Windows Server 故障转移群集排障\.skill') -and ($t -match 'WindowsFailoverClusterTriage\.skill') -and ($t -match 'Windows Server 2022/2025') -and ($t -match 'Server Core') -and ($t -match 'Desktop Experience') -and ($t -match 'G0–G8') -and ($t -match '总预算 90 秒') -and ($t -match '顶层探针 ≤60') -and ($t -match '统一 8 个状态') -and ($t -match '24 条常见误判') -and ($t -match '<redacted>') -and ($t -match 'L1–L4') -and ($t -match '三道闸门') -and ($t -match '带外控制台') -and ($t -match '可验证 VM 快照') -and ($t -match '延时回滚') } },
+  @{ Label = '人设：Windows Server Hyper-V 排障的加载边界与恢复口径'; Test = { param($t) ($t -match 'ops-win-hyperv-triage') -and ($t -match 'Windows Server Hyper-V 排障\.skill') -and ($t -match 'WindowsHyperVTriage\.skill') -and ($t -match 'Hyper-V 宿主机') -and ($t -match 'Windows Server 2022/2025') -and ($t -match 'Server Core') -and ($t -match 'Desktop Experience') -and ($t -match 'G0–G8') -and ($t -match '总预算 90 秒') -and ($t -match '顶层探针 ≤60') -and ($t -match '统一 8 个状态') -and ($t -match '24 条常见误判') -and ($t -match '<redacted>') -and ($t -match 'L1–L4') -and ($t -match '三道闸门') -and ($t -match '带外控制台') -and ($t -match '可验证 VM 快照') -and ($t -match 'Hyper-V 原生导出') -and ($t -match '延时回滚') } },
   @{ Label = '人设：另一平台技能不进菜单也不主动加载'; Test = { param($t) $t -match '不进菜单、也不主动加载' } }
 )
 foreach ($m in $menuNeedles) {
@@ -353,6 +354,7 @@ $menuMap = @(
   @{ Slug = 'ops-win-server-triage'; Zh = 'Windows Server 专项排障.skill'; En = 'WindowsServerTriage.skill' },
   @{ Slug = 'ops-win-backup-recovery'; Zh = 'Windows备份与恢复.skill'; En = 'WindowsBackupRecovery.skill' },
   @{ Slug = 'ops-win-cluster-triage'; Zh = 'Windows Server 故障转移群集排障.skill'; En = 'WindowsFailoverClusterTriage.skill' },
+  @{ Slug = 'ops-win-hyperv-triage'; Zh = 'Windows Server Hyper-V 排障.skill'; En = 'WindowsHyperVTriage.skill' },
   @{ Slug = 'ops-change-safety';       Zh = '变更护栏.skill';     En = 'ChangeGuard.skill' },
   @{ Slug = 'ops-incident-report';     Zh = '事件报告.skill';     En = 'IncidentReport.skill' },
   @{ Slug = 'ops-bug-triage';          Zh = 'Bug反馈.skill';      En = 'BugReport.skill' },
@@ -365,7 +367,7 @@ foreach ($m in $menuMap) {
     '中文名、英文名、括号锚点缺任何一处都会让菜单路由有歧义'
 }
 
-# ── 5. 三十九份技能的完整性（common 4 / win 22 / linux 13） ──────────────────
+# ── 5. 四十份技能的完整性（common 4 / win 23 / linux 13） ──────────────────
 $skillSpec = @(
   @{ Name = 'ops-change-safety'; Dir = 'common'; MinBytes = 9000; Needles = @(
       '先定级', '回滚模板集', '批量变更', 'pnputil', 'nft list ruleset', 'systemctl revert',
@@ -659,6 +661,16 @@ $skillSpec = @(
       'pre-win-cluster-triage', 'docs/win-cluster-triage-test-matrix.md',
       'ops-change-safety', 'ops-win-host-triage', 'ops-win-quick-triage',
       'Hyper-V', 'SQL Server', 'Exchange', '<redacted>') }
+  @{ Name = 'ops-win-hyperv-triage'; Dir = 'win'; MinBytes = 30000; Needles = @(
+      'Windows Server Hyper-V 排障', 'G0–G8', 'G0', 'G8', '正常', '异常', '不确定', '未检查',
+      '无权限', '不适用', '工具缺失', '超时或部分完成', '90 秒', '60 条', '8 个统一状态',
+      'L0', 'L1', 'L2', 'L3', 'L4', '三道闸门', '核对校验', '危险操作确认', '人工最后授权',
+      '带外控制台', '延时回滚', 'VM 快照', '回滚', '复验', '常见误判', '24 条',
+      'Windows Server 2022/2025', 'Server Core', 'Desktop Experience', 'Hyper-V', 'VMMS',
+      'VHDX', 'AVHDX', 'vSwitch', 'Get-VM', 'Get-VHD', 'Get-VMSwitch', 'Get-VMNetworkAdapter',
+      'Get-VMSnapshot', 'Get-VMIntegrationService', 'Heartbeat', 'Integration Services',
+      'pre-win-hyperv-triage', 'docs/win-hyperv-triage-test-matrix.md',
+      'ops-change-safety', 'ops-win-host-triage', 'ops-win-quick-triage', '<redacted>') }
   @{ Name = 'ops-tool-selfcheck'; Dir = 'common'; MinBytes = 4000; Needles = @(
       '工具自检', 'ops_tool_snapshot', 'settings/tool-selfcheck.json', 'L0',
       'session-start', 'menu', 'after-compaction', 'task-gap', 'manual',
@@ -668,7 +680,7 @@ $skillSpec = @(
 )
 
 $skillsRoot = Join-Path $BundleRoot 'OPSskill'
-$platExpect = @{ common = 4; win = 22; linux = 13 }
+$platExpect = @{ common = 4; win = 23; linux = 13 }
 foreach ($plat in 'common','win','linux') {
   $platDir = Join-Path $skillsRoot $plat
   Check ("OPSskill/{0} 存在" -f $plat) (Test-Path $platDir) $platDir
@@ -679,7 +691,7 @@ foreach ($plat in 'common','win','linux') {
 }
 $strayDirs = @(Get-ChildItem $skillsRoot -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -notin 'common','win','linux' })
 Check 'OPSskill 根下没有遗留的扁平技能目录（只保留 common/win/linux）' ($strayDirs.Count -eq 0) (($strayDirs | ForEach-Object Name) -join ',')
-Check ("技能总数 = 39（当前 {0}）" -f (@($skillSpec).Count)) (@($skillSpec).Count -eq 39)
+Check ("技能总数 = 40（当前 {0}）" -f (@($skillSpec).Count)) (@($skillSpec).Count -eq 40)
 
 foreach ($s in $skillSpec) {
   $name = $s.Name
@@ -1070,6 +1082,34 @@ if (Test-Path $linuxBackupSkillPath) {
   Check 'Linux 备份与恢复常见误判恰为 24 条' ($linuxBackupMisjudgments -eq 24) ("实际 {0} 条" -f $linuxBackupMisjudgments)
 }
 
+# ── 5e13. Windows Server Hyper-V 排障测试矩阵（Windows Server 2022/2025） ───
+$winHyperVDocPath = Join-Path $BundleRoot 'docs\win-hyperv-triage-test-matrix.md'
+$winHyperVSkillPath = Join-Path $BundleRoot 'OPSskill\win\ops-win-hyperv-triage\SKILL.md'
+Check 'docs/win-hyperv-triage-test-matrix.md 存在' (Test-Path $winHyperVDocPath) $winHyperVDocPath
+if (Test-Path $winHyperVDocPath) {
+  $winHyperVDoc = [IO.File]::ReadAllText($winHyperVDocPath, [Text.Encoding]::UTF8)
+  Check 'Windows Server Hyper-V 排障测试矩阵 ≥ 12000 B' ((Get-Item $winHyperVDocPath).Length -ge 12000) ("实际 {0} B" -f (Get-Item $winHyperVDocPath).Length)
+  foreach ($n in @(
+      'Windows Server 2022/2025', 'Server Core', 'Desktop Experience', 'Hyper-V', 'vmms', 'vmcompute',
+      'VHDX', 'AVHDX', 'vSwitch', 'Get-VM', 'Get-VHD', 'Get-VMSwitch', 'Get-VMNetworkAdapter',
+      'Heartbeat', 'Integration Services', 'G0–G8', 'T01–T12', '8 个统一状态', 'L0–L4', '三道闸门',
+      '带外控制台', '延时回滚', '快照', '回滚', '复验', '24 条', '工具缺失', '无权限', '不适用',
+      '未检查', '超时或部分完成', '<redacted>', 'T01', 'T12', 'pre-win-hyperv-triage', '未执行'
+  )) {
+    Check ("Windows Server Hyper-V 排障测试矩阵含「{0}」" -f $n) ($winHyperVDoc.Contains($n))
+  }
+}
+if (Test-Path $winHyperVSkillPath) {
+  $winHyperVSkill = [IO.File]::ReadAllText($winHyperVSkillPath, [Text.Encoding]::UTF8)
+  Check 'Windows Server Hyper-V 排障 SKILL 引用独立测试矩阵' ($winHyperVSkill.Contains('docs/win-hyperv-triage-test-matrix.md'))
+  Check 'Windows Server Hyper-V 排障 SKILL 含 pre-win-hyperv-triage 快照标识' ($winHyperVSkill.Contains('pre-win-hyperv-triage'))
+  Check 'Windows Server Hyper-V 排障 SKILL 含 ops-win-quick-triage 分流' ($winHyperVSkill.Contains('ops-win-quick-triage'))
+  Check 'Windows Server Hyper-V 排障 SKILL 含 VM 快照措辞' ($winHyperVSkill.Contains('VM 快照'))
+  $winHyperVSection9 = [regex]::Match($winHyperVSkill, '(?ms)^## 9\..*?(?=^## 10\.)').Value
+  $winHyperVMisjudgments = [regex]::Matches($winHyperVSection9, '(?m)^\d+\. ').Count
+  Check 'Windows Server Hyper-V 排障常见误判恰为 24 条' ($winHyperVMisjudgments -eq 24) ("实际 {0} 条" -f $winHyperVMisjudgments)
+}
+
 # ── 5f. Windows 服务管理测试矩阵（Windows 10/11 / Server 2022/2025 隔离 VM） ─
 $winSvcDocPath = Join-Path $BundleRoot 'docs\win-service-manager-test-matrix.md'
 $winSvcSkillPath = Join-Path $BundleRoot 'OPSskill\win\ops-win-service-manager\SKILL.md'
@@ -1313,7 +1353,7 @@ Check '旧的 skills 目录已移除（技能只保留一处，避免重复发�
 foreach ($legacy in 'ops-host-triage','ops-quick-triage') {
   Check ("旧的扁平技能目录 OPSskill/{0} 已移除" -f $legacy) (-not (Test-Path (Join-Path $opsSkillRoot $legacy)))
 }
-Check '每个平台根下都有 SKILL.md（无一漏写）' (@(Get-ChildItem $opsSkillRoot -Recurse -Filter 'SKILL.md' -File -ErrorAction SilentlyContinue).Count -eq 39)
+Check '每个平台根下都有 SKILL.md（无一漏写）' (@(Get-ChildItem $opsSkillRoot -Recurse -Filter 'SKILL.md' -File -ErrorAction SilentlyContinue).Count -eq 40)
 # ── 7. 与破甲（dsh-purge）共存的文档口径 ─────────────────────────────────
 $readmePath = Join-Path $BundleRoot 'README.md'
 Check 'README.md 存在' (Test-Path $readmePath) $readmePath
