@@ -370,9 +370,9 @@ timeout 8s journalctl -k -b --since '24 hours ago' -n 200 --no-pager
 
 ## 12. 测试摘要与引用
 
-- 对应独立矩阵：`docs/linux-storage-manager-test-matrix.md`（T01–T12，本轮静态阶段，动态验证未执行；动态验证前从隔离 Ubuntu 24.04.3 Server VM 快照 `pre-linux-storage-manager` 恢复）。
+- 对应独立矩阵：`docs/linux-storage-manager-test-matrix.md`（T01–T12；已在 Ubuntu 24.04.3 LTS（内核 6.8.0-155-generic）干净快照上完成只读快速回归（45 探针 / 2,414 ms，无权限与缺失组件均正确落入统一状态；截断、脱敏与超时收敛验证通过），T01–T12 全量动态矩阵尚未执行；全量动态验证前从隔离 Ubuntu 24.04.3 Server VM 快照 `pre-linux-storage-manager` 恢复）。
 - 参考路径：路线图 `C:\Users\ASUS\Desktop\dsh-ops-preset-windows-linux-gap-roadmap.md:156,465-468`；`README.md:96`；`docs/HANDOFF.md:54-55,570-584`；`docs/RECOVERY_CONTEXT.md:99,137,149`；`tools/ops-verify.ps1:271,276,304,313-344,355-582,585,596,768-792,1037`。
-- 静态验收：新增技能与矩阵、同步 7 个文件、更新自检计数与 5e6 断言；验证技能结构/计数/菜单/路由/编码；运行 `tools\ops-verify.ps1` 与 `tools\verify.ps1 -Boot`。动态测试仍为**未执行**，不虚报 PASS。
+- 静态验收：新增技能与矩阵、同步 7 个文件、更新自检计数与 5e6 断言；验证技能结构/计数/菜单/路由/编码；运行 `tools\ops-verify.ps1` 与 `tools\verify.ps1 -Boot`。已在 Ubuntu 24.04.3 LTS（内核 6.8.0-155-generic）干净快照上完成只读快速回归（45 探针 / 2,414 ms，无权限与缺失组件均正确落入统一状态；截断、脱敏与超时收敛验证通过），T01–T12 全量动态矩阵尚未执行，不虚报 PASS。
 - 基线：Ubuntu 24.04.3 Server（`ubuntu-24.04.3-live-server-amd64.iso`）；RHEL/SUSE 仅作能力探测与后续适配。
 
 ---
@@ -417,4 +417,4 @@ G0 → G1 → G2 → G3 → G4 → G5 → G6 → G7 → G8。单命令 ≤8 秒�
 
 ---
 
-*本技能为 `dsh-ops-preset` Linux 存储管理只读技能，静态阶段完成；动态测试未执行。*
+*本技能为 `dsh-ops-preset` Linux 存储管理只读技能，静态阶段完成；已在 Ubuntu 24.04.3 LTS（内核 6.8.0-155-generic）干净快照上完成只读快速回归（45 探针 / 2,414 ms，无权限与缺失组件均正确落入统一状态；截断、脱敏与超时收敛验证通过），T01–T12 全量动态矩阵尚未执行。*

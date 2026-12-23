@@ -377,7 +377,7 @@ timeout 3s bash -c 'journalctl --since=-24h -n 200 --no-pager 2>/dev/null | grep
 - **时间**：`timedatectl`、`/etc/timezone`、`/etc/localtime`、`/etc/systemd/timesyncd.conf` 的存在性；只读时间状态，不更改时区、时钟或 NTP。cron 与 systemd 默认的本地时间/UTC 语义有差别，报告写清时区和下一次理论触发时间。
 - **已知默认 timer 的边界**：Ubuntu 的 `apt-daily.timer`、`apt-daily-upgrade.timer`、`fstrim.timer`、`logrotate.timer`、`man-db.timer` 等是否存在因镜像与安装方式而异；必须从实际 `list-timers --all` 与 unit 文件取证，不能按记忆列举后当作本机事实。
 - **RHEL/SUSE**：仅做能力探测（是否存在 `crond`、`/etc/cron.d`、`/var/spool/cron`、journal/journalctl、systemd timer 等）；不把 Debian 的 `/etc/default/cron`、cron 服务名或包管理命令当作已证实的事实，适配留待后续基线与动态矩阵。
-- **动态测试**：T01–T12 见 `docs/linux-scheduler-test-matrix.md`；当前静态阶段**未启动测试 VM、未执行 T01–T12**，不得声称通过。
+- **动态测试**：T01–T12 见 `docs/linux-scheduler-test-matrix.md`；已在 Ubuntu 24.04.3 LTS（内核 6.8.0-155-generic）干净快照上完成只读快速回归（45 探针 / 2,414 ms，无权限与缺失组件均正确落入统一状态；截断、脱敏与超时收敛验证通过），并如实标注“T01–T12 全量动态矩阵尚未执行”，不得将快速回归或静态文档声称全量通过。
 
 ---
 
@@ -403,7 +403,7 @@ timeout 3s bash -c 'journalctl --since=-24h -n 200 --no-pager 2>/dev/null | grep
 ## 12. 测试摘要与引用
 
 - 独立矩阵：`docs/linux-scheduler-test-matrix.md`，T01–T12 覆盖：干净基线与 12 节；cron 语法/用户与系统格式；systemd timer 日历/持久化/随机延迟；身份/环境/工作目录/脚本权限；高危确认与变更提案；时间/时区/时钟/休眠；历史/日志/失败链；重复/重叠/漏跑；非 root/无权限/工具缺失；RHEL/SUSE 能力探测边界；90 秒/60 探针/截断；24 条误判与 L0–L4/备份/回滚/复验反例。每项都必须在隔离 VM 的 `pre-linux-scheduler` 快照上执行后才能填入结果。
-- 当前**仅静态实现**：未启动测试 VM、未执行任何动态用例，不得虚构 T01–T12 的 PASS；报告只能写“静态自检通过/动态未执行”，直到有独立测试记录。
+- 当前状态：已在 Ubuntu 24.04.3 LTS（内核 6.8.0-155-generic）干净快照上完成只读快速回归（45 探针 / 2,414 ms，无权限与缺失组件均正确落入统一状态；截断、脱敏与超时收敛验证通过），并如实标注“T01–T12 全量动态矩阵尚未执行”；不得虚构 T01–T12 的 PASS，全量矩阵仍需独立测试记录。
 - 测试输出、快照名称、时间、宿主/账号脱敏与失败记录都写入矩阵第 8 节，不把本技能正文当作动态证据。
 - 修订原则：先保持只读优先、可解释、可回滚；对未验证的平台/服务只写能力探测与边界，不新增未经验证的调度规则。
 
@@ -497,4 +497,4 @@ G0 → G1 → G2/G3/G4（按用户目标先聚焦）→ G5 → G6 → G7 → G8�
 - 是否在读到任何调度命令或 timer/service 时先脱敏，不泄露密钥与用户数据？
 - 是否没有执行任务、启动/停止服务、改文件、改时间、清日志或删除队列？
 - 任何变更是否都已停在 L 级提案、三道闸门、备份/回滚/复验与人工授权之前？
-- 是否明确标注 T01–T12 动态未执行，未把静态文件当实测证据？
+- 是否明确标注 T01–T12 全量动态矩阵尚未执行，未把快速回归或静态文件当全量实测证据？

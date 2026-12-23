@@ -401,7 +401,7 @@ Gx: 主状态=异常/不确定/未检查/无权限/不适用/工具缺失/超时
 ## 12. 测试摘要与引用
 
 - **独立测试矩阵**：`docs/linux-perf-triage-test-matrix.md`（T01–T12），覆盖 Ubuntu 24.04.3 Server 上的基线、CPU 满载、内存/swap/OOM、I/O/D 状态、PSI/工具缺失降级、采样与 PID 复用、cgroup/容器、非 root 权限、截断超时、误判交叉、交叉验证、门禁/备份/回滚/复验；每用例必须有隔离 VM、前置快照、清理条件和恢复验收。
-- **当前状态**：静态实现完成；动态实测未执行。当前没有启动测试 VM；Ubuntu 24.04.3 Server 是计划基线，T01–T12 的执行记录须在真实隔离 VM 中回填；Windows、macOS 不在本技能范围，其它 Linux 发行版标「后续验证」。
+- **当前状态**：静态实现完成；已在 Ubuntu 24.04.3 LTS（内核 6.8.0-155-generic）干净快照上完成只读快速回归（45 探针 / 2,414 ms，无权限与缺失组件均正确落入统一状态；截断、脱敏与超时收敛验证通过），并如实标注“T01–T12 全量动态矩阵尚未执行”。Ubuntu 24.04.3 Server 是首批基线，T01–T12 的执行记录须在真实隔离 VM 中回填；Windows、macOS 不在本技能范围，其它 Linux 发行版标「后续验证」。
 - **测试标签**：计划使用 `pre-linux-perf-triage` 等隔离快照/回滚标记，不把测试 VM 当作生产机；压测仅在隔离环境、有上限、有清理和恢复检查时执行。本技能自身不自动启动虚拟机或安装压测工具。
 - **关键依赖与入口**：本技能通过 `ops-change-safety` 进入任何写操作；与 quick-triage、host-triage、service-manager、disk-clean、net-rescue、incident-report 的接口见第 11 节。
 - **变更台账**：所有命令草稿的阈值与采样口径以本文件第 2–4 节为准；若计划日志、测试矩阵或本文件出现不一致，以本文件已审阅版本为准并记录到开发日志，避免在生产主机上试错。
@@ -423,6 +423,6 @@ timeout 4s bash -c 'ps -eo pid,ppid,stat,pcpu,pmem,rss,etimes,comm --sort=-rss |
 timeout 4s bash -c 'journalctl -k --since "-24h" --no-pager -p warning 2>/dev/null | tail -n 100'
 ```
 
-**骨架不是保证**：`vmstat` 的真实样本数、输出截断、权限和 `rc` 由 runner 记录；没有 PSI、工具缺失或样本不足时按第 2 节的状态规则处理。最后更新：0.2.0-alpha.2 基线；本技能 29 份技能中的 Linux 第 6 项（Windows 视图 23、Linux 视图 10、allskill 29）。
+**骨架不是保证**：`vmstat` 的真实样本数、输出截断、权限和 `rc` 由 runner 记录；没有 PSI、工具缺失或样本不足时按第 2 节的状态规则处理。最后更新：0.2.0-alpha.2 基线；本技能 40 份技能中的 Linux 第 6 项（common 4 / win 23 / linux 13；Windows 视图 27、Linux 视图 17、allskill 40）。
 
 
