@@ -6,7 +6,7 @@
 - 排除：第三方备份产品的完整恢复、Exchange/SQL Server 应用恢复、云备份控制台、BitLocker 密钥找回、远程扫描与真实恢复执行
 - 当前测试资产：**只有 Windows 10 Enterprise LTSC 2019 隔离 VM；没有 Windows 11 镜像，也没有 Windows Server 2022/2025 VM**
 - 本阶段状态：**静态实现；独立测试矩阵已建立；动态测试尚未执行，不填 PASS**
-- 当前版本 `0.2.0-alpha.2`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`
+- 当前版本 `0.2.0-alpha.2`；`engines.dsh` 保持 `>=0.2.2-rc.5 <=0.3.0-rc.5`
 
 ## 1. 测试目标与硬边界
 

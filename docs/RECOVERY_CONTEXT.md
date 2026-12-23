@@ -29,7 +29,7 @@
 1. 迭代期统一用 `<X.Y.Z>-alpha.<N>`，`<N>` 为纯数字、从 1 起、每次改动只递增 1，点号不可省；当前为 `0.2.0-alpha.2`。
 2. 确认正式版时去掉后缀，直接写 `<X.Y.Z>`；不再使用 `rc` / `beta` 通道（历史 `0.1.0-rc.1`、`0.1.0-rc.2` 等仅作旧记录保留）。
 3. 改版本必须同步 `package.json` 的 `version` 与 `CHANGELOG.md` 顶部条目，`tools/ops-verify.ps1` 会校验二者一致；不要硬编码单一版本断言，保持规则正则。
-4. `package.json` 不加 `exports`；版本升级不自动改动 `engines.dsh`，`0.2.0-alpha.2` 仍保持 `>=0.2.2-rc.5 <0.3.0`。
+4. `package.json` 不加 `exports`；版本升级不自动改动 `engines.dsh`。当前声明为 `>=0.2.2-rc.5 <=0.3.0-rc.5`（保留 0.2.2-rc.5 下限，上限锁定在已实测的 0.3.0-rc.5；实际已验证 DSH `0.2.2-rc.5` 与 `0.3.0-rc.5`，DSH `0.3.0` 正式版尚未验证，当前不宣称兼容）。
 5. 仓库文本类文件必须 UTF-8 无 BOM + LF，`.ps1` 必须 UTF-8 with BOM + CRLF；详见 `AGENTS.md` 与 `tools/ops-verify.ps1` 的编码分区。
 
 ---
@@ -154,7 +154,7 @@ OPSskill/
 |---|---|
 | `verify.ps1` | 冷启动/启动验证，支持 `-Boot`；自动探测运行时，可用 `-DshRoot` / `-DshBin` / `-Node` 覆盖 |
 | `install-preset.ps1` | 把预设装进指定 profile（默认 `desktop`；会触发插件重载、刷新会话）；含旧包名迁移逻辑 |
-| `ops-verify.ps1` | 全量内容自检（当前断言数 **2766** 项，含技能/菜单/测试矩阵/编码检查） |
+| `ops-verify.ps1` | 全量内容自检（当前断言数 **2776** 项，含技能/菜单/测试矩阵/编码检查） |
 | `check-preset.mjs` | `npm run check` / `verify` 的校验入口 |
 | `archive-host-info.ps1` | `host_info-*.md` → Word/PDF 归档。Word COM 导出必须 **15 秒超时强杀 + 无头浏览器降级**（实测 Word COM 会挂死 40–79 秒无产物） |
 | `md2docx.py` | Markdown → docx（`python-docx`），保持代码块排版与源 `.md` 校验 |

@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "dsh": ">=0.2.2-rc.5 <0.3.0"
+    "dsh": ">=0.2.2-rc.5 <=0.3.0-rc.5"
   },
   "description": "运维模式预设（dsh-ops-preset）的插件设置卡：在 DSH 插件设置页里切换沟通深度四档、重看首次声明。",
   "main": "lib/index.js",

@@ -111,20 +111,26 @@ if (-not $installed) { Fail '安装本地包失败（见上面的 pnpm 输出）
 
 # 1.5) 内容刷新：file: 依赖在 pnpm 里按版本号判定，内容改了但版本没改时它照样报
 #      "Already up to date"，装进去的还是旧拷贝。所以比 (版本号 + 指纹)，不一致就
-#      删目录 + `pnpm install --force` 重铺。指纹 = patch 文件大小 + OPSskill/tools 下
-#      每个文件的「相对路径:字节数」按名排序；改 bundle 时同时升版本是更稳的做法。
+#      删目录 + `pnpm install --force` 重铺。指纹 = package.json 的 files 清单中
+#      每个发布文件的「相对路径:字节数:SHA256」按名排序；改 bundle 时同时升版本是更稳的做法。
+function Get-FileFingerprintLine([string]$root, [System.IO.FileInfo]$file) {
+  $rel = $file.FullName.Substring($root.Length).TrimStart('\', '/')
+  $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
+  return ("$rel=" + $file.Length + ':' + $hash)
+}
 function Get-BundleFingerprint([string]$root) {
   $parts = @()
-  $patch = Join-Path $root 'cordis.patch.yml'
-  if (Test-Path $patch) { $parts += ('cordis.patch.yml=' + (Get-Item $patch).Length) }
-  # 只扫随包发布的目录：docs 不在 package.json 的 files 里，装完不会出现在副本中，
-  # 把它计入指纹会让指纹永远对不上。
-  foreach ($sub in 'OPSskill', 'tools', 'ui') {
+  # package.json 决定安装入口与版本约束；README/CHANGELOG 也在 files 清单里。
+  foreach ($name in 'package.json', 'cordis.patch.yml', 'README.md', 'CHANGELOG.md') {
+    $p = Join-Path $root $name
+    if (Test-Path $p) { $parts += Get-FileFingerprintLine $root (Get-Item -LiteralPath $p) }
+  }
+  # 只扫随包发布的目录：package.json 的 files 同时包含 lib、settings、docs 与 ui。
+  foreach ($sub in 'OPSskill', 'tools', 'ui', 'lib', 'settings', 'docs') {
     $dir = Join-Path $root $sub
     if (-not (Test-Path $dir)) { continue }
-    Get-ChildItem $dir -Recurse -File | Sort-Object FullName | ForEach-Object {
-      $rel = $_.FullName.Substring($root.Length).TrimStart('\', '/')
-      $parts += ("$rel=" + $_.Length)
+    Get-ChildItem -LiteralPath $dir -Recurse -File | Sort-Object FullName | ForEach-Object {
+      $parts += Get-FileFingerprintLine $root $_
     }
   }
   return ($parts -join ';')

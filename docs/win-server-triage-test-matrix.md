@@ -5,7 +5,7 @@
 - 首批角色分支：AD DS、DNS Server、DHCP、Group Policy、IIS、RDS；不覆盖 Windows 10/11 桌面、Kubernetes/k3s、Linux 容器、Exchange、SQL Server 或远程扫描
 - 当前测试资产：**只有 Windows 10 Enterprise LTSC 2019 隔离 VM；没有 Windows Server 2022/2025 VM，也没有 Windows 11 镜像**
 - 本阶段状态：**静态实现完成、独立测试矩阵已建立；动态测试尚未执行，不填 PASS**
-- 当前版本 `0.2.0-alpha.2`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；当前没有 `v0.2.0-alpha.1` 发行版/Tag
+- 当前版本 `0.2.0-alpha.2`；`engines.dsh` 保持 `>=0.2.2-rc.5 <=0.3.0-rc.5`；当前没有 `v0.2.0-alpha.1` 发行版/Tag
 
 ## 1. 测试目标与硬边界
 

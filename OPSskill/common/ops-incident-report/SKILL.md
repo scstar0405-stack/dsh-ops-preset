@@ -118,6 +118,7 @@ $ <命令>
 
 - **源文件必须保留**：`.md` 是证据本体，归档只是副本。转换脚本只读源文件、只往 `reports/archive/` 写新文件，禁止「转完删 md」「用归档覆盖原文」。
 - 命名沿用源标识：`reports/archive/<TAG>-<YYYY-MM-DD>.docx` 与 `.pdf`（由 `host_info-<TAG>-<YYYY-MM-DD>.md` 推出）；`reports/` 下其它报告用 `<文件名>-<YYYY-MM-DD>.docx`，日期取归档当日，方便和源文件对上。
-- 一键命令：`powershell -ExecutionPolicy Bypass -File tools\archive-host-info.ps1 -Source 'reports\<文件>.md'`（`-Format docx` 只出 Word，`-DryRun` 先看计划）。链路是 `tools\md2docx.py`（python-docx）+ Word COM 导出 PDF；Word 缺失时只出 docx 并写明跳过原因。
+- 下文的 `<包根>` 指安装后的 `dsh-ops-preset` 包根：从技能基目录 `OPSskill/common/ops-incident-report` 上溯三级即包根，旧宿主取 `<profile>\node_modules\dsh-ops-preset`。命令不依赖当前工作目录。
+- 一键命令：`powershell -ExecutionPolicy Bypass -File <包根>/tools/archive-host-info.ps1 -Source 'reports\<文件>.md'`（`-Format docx` 只出 Word，`-DryRun` 先看计划）。链路是 `<包根>/tools/md2docx.py`（python-docx）+ Word COM 导出 PDF；Word 缺失时只出 docx 并写明跳过原因。
 - 归档里必须原样保留：命令整段（围栏代码块不换行改写）、原始输出、表格表头、`<TAG>`/token/占位符。发现有「美化」过的地方，按证据污染处理。
 - 归档属于输出整理（L1 输出动作，目标仅 `reports/archive/`）：不清旧归档、不对目录递归处理、不改源文件；脚本会核对源文件 SHA256 前后一致。

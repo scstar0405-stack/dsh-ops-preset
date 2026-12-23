@@ -1,10 +1,124 @@
 // 校验 ops preset bundle 里每个插件名都能在当前 payload 运行时树里解析到。
 import { createRequire } from 'node:module'
 import { existsSync, readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const dshPkgDir = process.argv[2] // <payload>\resources\app\dsh\node_modules\@deepseek-ai\dsh
-const patchFile = process.argv[3]
+const scriptRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+
+function usage() {
+  console.log('用法: node tools/check-preset.mjs [<dsh 包目录>] [cordis.patch.yml]')
+  console.log('      node tools/check-preset.mjs --dsh <dsh 包目录> [--patch <cordis.patch.yml>]')
+  console.log('      不给参数时从 DSH_ROOT、当前目录/仓库上层的 node_modules 或常见安装布局自动探测。')
+}
+
+let dshArg = ''
+let patchArg = ''
+const argv = process.argv.slice(2)
+for (let index = 0; index < argv.length; index += 1) {
+  const arg = argv[index]
+  if (arg === '--help' || arg === '-h') {
+    usage()
+    process.exit(0)
+  }
+  if (arg === '--dsh' || arg === '-d') {
+    dshArg = argv[++index] ?? ''
+    continue
+  }
+  if (arg === '--patch' || arg === '-p') {
+    patchArg = argv[++index] ?? ''
+    continue
+  }
+  if (arg.startsWith('-')) {
+    console.error(`未知参数: ${arg}`)
+    usage()
+    process.exit(2)
+  }
+  if (!dshArg) dshArg = arg
+  else if (!patchArg) patchArg = arg
+  else {
+    console.error(`多余的参数: ${arg}`)
+    usage()
+    process.exit(2)
+  }
+}
+
+function packageNameAt(dir) {
+  try {
+    return JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')).name ?? ''
+  } catch {
+    return ''
+  }
+}
+
+function dshPackageDir(candidate) {
+  if (!candidate) return ''
+  const root = resolve(candidate)
+  const probes = [
+    root,
+    join(root, 'resources', 'app', 'dsh', 'node_modules', '@deepseek-ai', 'dsh'),
+    join(root, 'node_modules', '@deepseek-ai', 'dsh'),
+    join(root, 'resources', 'app', 'dsh'),
+  ]
+  for (const probe of probes) {
+    if (packageNameAt(probe) === '@deepseek-ai/dsh') return probe
+  }
+  return ''
+}
+
+function searchUp(start) {
+  let dir = resolve(start)
+  for (;;) {
+    for (const probe of [
+      join(dir, 'node_modules', '@deepseek-ai', 'dsh'),
+      join(dir, 'resources', 'app', 'dsh', 'node_modules', '@deepseek-ai', 'dsh'),
+    ]) {
+      if (packageNameAt(probe) === '@deepseek-ai/dsh') return probe
+    }
+    const parent = dirname(dir)
+    if (parent === dir) return ''
+    dir = parent
+  }
+}
+
+function discoverDshPackageDir() {
+  if (dshArg) {
+    const resolved = dshPackageDir(dshArg)
+    if (resolved) return resolved
+    console.error(`指定的 DSH 包目录无效: ${dshArg}`)
+    process.exit(2)
+  }
+  if (process.env.DSH_ROOT) {
+    const resolved = dshPackageDir(process.env.DSH_ROOT)
+    if (resolved) return resolved
+    console.error(`DSH_ROOT 指向的目录里找不到 @deepseek-ai/dsh: ${process.env.DSH_ROOT}`)
+    process.exit(2)
+  }
+  for (const start of [scriptRoot, process.cwd()]) {
+    const found = searchUp(start)
+    if (found) return found
+  }
+  const installCandidates = []
+  if (process.env.LOCALAPPDATA) installCandidates.push(join(process.env.LOCALAPPDATA, 'Programs', 'DeepSeek Harness'))
+  if (process.env.ProgramFiles) installCandidates.push(join(process.env.ProgramFiles, 'DeepSeek Harness'))
+  for (const candidate of installCandidates) {
+    const found = dshPackageDir(candidate)
+    if (found) return found
+  }
+  return ''
+}
+
+const dshPkgDir = discoverDshPackageDir()
+if (!dshPkgDir) {
+  console.error('找不到 @deepseek-ai/dsh 运行时：请显式传 <dsh 包目录>，或设置 DSH_ROOT，或把 DSH 包装在当前目录的 node_modules 里。')
+  usage()
+  process.exit(1)
+}
+const patchFile = resolve(patchArg || join(scriptRoot, 'cordis.patch.yml'))
+if (!existsSync(patchFile)) {
+  console.error(`找不到 patch 文件: ${patchFile}`)
+  process.exit(2)
+}
 const require_ = createRequire(join(dshPkgDir, 'package.json'))
 const runtimeVersion = JSON.parse(readFileSync(join(dshPkgDir, 'package.json'), 'utf8')).version ?? ''
 const runtimeParts = /^(\d+)\.(\d+)\./.exec(runtimeVersion)
@@ -85,7 +199,7 @@ for (const name of unique) {
   }
 }
 
-console.log(`checked ${unique.length} names (dsh ${runtimeVersion || 'unknown'})`)
+console.log(`checked ${unique.length} names (dsh ${runtimeVersion || 'unknown'} @ ${dshPkgDir})`)
 if (optional.length) console.log(`optional (guarded, absent in this runtime): ${optional.join(', ')}`)
 if (missing.length) {
   console.log('MISSING:')

@@ -4,11 +4,12 @@
 #   powershell -ExecutionPolicy Bypass -File tools\verify.ps1
 #   powershell -ExecutionPolicy Bypass -File tools\verify.ps1 -DshRoot '<DSH 安装目录>'
 #   powershell -ExecutionPolicy Bypass -File tools\verify.ps1 -DshRoot '<便携版根>' -Boot
+#   powershell -ExecutionPolicy Bypass -File tools\verify.ps1 -DshRoot '<npm 工作区根>' -Boot
 #
-# -DshRoot 指向任意一份 dsh 运行时根（便携 payload 根，或已安装版根，例如 <DSH 安装目录>）。
+# -DshRoot 指向任意一份 dsh 运行时根（便携 payload 根、已安装版根，或含 node_modules 的 npm 工作区根）。
 # 不传时依次探测：$env:DSH_ROOT → 正在运行的 DSH 进程 → 常见安装位置；都不命中就用 -Node / -DshBin。
-#   便携 payload：<root>\resources\app\dsh\node_modules\@deepseek-ai\dsh\lib\bin.js
-#   已安装版同上（安装版也是 resources\app 布局），node 则取 <root>\resources\runtime\...\node.exe。
+#   便携/已安装版：<root>\resources\app\dsh\node_modules\@deepseek-ai\dsh\lib\bin.js
+#   npm 布局：<root>\node_modules\@deepseek-ai\dsh\lib\bin.js；node 缺省时取当前 PATH 上的 node。
 # 全部通过时退出码 0，任何一步失败退出码 1。
 
 [CmdletBinding()]
@@ -59,8 +60,16 @@ function Resolve-DshRoot {
 }
 
 $DshRoot = Resolve-DshRoot $DshRoot
-if (-not $Node -and $DshRoot) { $Node = Join-Path $DshRoot 'resources\runtime\primary-runtime\dependencies\node\bin\node.exe' }
-if (-not $DshBin -and $DshRoot) { $DshBin = Join-Path $DshRoot 'resources\app\dsh\node_modules\@deepseek-ai\dsh\lib\bin.js' }
+# 探测根时同时接受桌面/便携布局与 npm 布局（<root>\node_modules\@deepseek-ai\dsh）。
+$desktopBin = if ($DshRoot) { Join-Path $DshRoot 'resources\app\dsh\node_modules\@deepseek-ai\dsh\lib\bin.js' } else { '' }
+$npmBin = if ($DshRoot) { Join-Path $DshRoot 'node_modules\@deepseek-ai\dsh\lib\bin.js' } else { '' }
+if (-not $Node -and $DshRoot) {
+  $desktopNode = Join-Path $DshRoot 'resources\runtime\primary-runtime\dependencies\node\bin\node.exe'
+  if (Test-Path $desktopNode) { $Node = $desktopNode }
+  elseif (Get-Command node -CommandType Application -ErrorAction SilentlyContinue) { $Node = (Get-Command node -CommandType Application).Source }
+}
+if (-not $DshBin -and $desktopBin -and (Test-Path $desktopBin)) { $DshBin = $desktopBin }
+elseif (-not $DshBin -and $npmBin -and (Test-Path $npmBin)) { $DshBin = $npmBin }
 $dshPkgDir = if ($DshBin) { Split-Path -Parent (Split-Path -Parent $DshBin) } else { '' }
 
 if (-not $DshBin) {

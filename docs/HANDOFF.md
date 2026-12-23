@@ -7,8 +7,8 @@
 
 - 仓库根：`<repo>`（独立 git 仓库）
 - 前身：作者另一个私有仓库中的初版（包名曾为 `@dsh-ops/preset`，属历史名，已改名到 `dsh-ops-preset`）
-- 版本：`0.2.0-alpha.2`（阶段 2 基线为 `0.2.0-alpha.1`，当前无 `v0.2.0-alpha.1` 发行版/Tag；预发布编号，规则见 CHANGELOG 末尾「版本号规范」），自检基线 DSH `0.2.2-rc.5`，兼容实测 DSH `0.3.0-rc.2`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`
-- 一句话：给 DSH 加「运维模式」的**纯声明式 profile bundle**，原生 dsh 与 dsh-move 便携版通用。
+- 版本：`0.2.0-alpha.2`（阶段 2 基线为 `0.2.0-alpha.1`，当前无 `v0.2.0-alpha.1` 发行版/Tag；预发布编号，规则见 CHANGELOG 末尾「版本号规范」），自检基线 DSH `0.2.2-rc.5`，兼容实测 DSH `0.3.0-rc.5`；`engines.dsh` 声明 `>=0.2.2-rc.5 <=0.3.0-rc.5`。实际已验证版本为 DSH `0.2.2-rc.5` 与 `0.3.0-rc.5`；DSH `0.3.0` 正式版尚未验证，当前不宣称兼容
+- 一句话：给 DSH 加「运维模式」的 **声明式 patch + 轻量运行时 profile bundle**，原生 dsh 与 dsh-move 便携版通用。
 
 ---
 
@@ -81,9 +81,9 @@
 | 测试矩阵 | `docs/linux-backup-recovery-test-matrix.md` | Linux 备份与恢复独立测试矩阵（T01–T12；G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、备份/回滚/复验；静态实现，未执行动态测试） |
 | 技能（win） | `OPSskill/win/ops-win-hyperv-triage/SKILL.md` | Windows Server Hyper-V 排障（`Windows Server Hyper-V 排障.skill` / `WindowsHyperVTriage.skill`，`ops-win-hyperv-triage`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.2；Windows Server 2022/2025 的 Hyper-V 宿主机/虚拟机、检查点/VHDX/AVHDX、虚拟交换机/网络、Integration Services 与资源限额只读诊断，区分 Server Core/Desktop Experience；Server 2016/2019 与 Win10/11 客户端仅能力探测，VMware/VirtualBox、K8s/k3s/LXC 与客体深度排障不纳入首批；静态实现，动态测试未执行 |
 | 测试矩阵 | `docs/win-hyperv-triage-test-matrix.md` | Windows Server 2022/2025 Hyper-V 排障独立测试矩阵（T01–T12；G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、Hyper-V 原生导出/回滚/复验；静态实现，未执行动态测试） |
-| 安装器 | `tools/install-preset.ps1` | 装包 + 并入 `dsh.profile.bundles` + dump-config 自检 |
-| 名字解析检查 | `tools/check-preset.mjs` | 逐个 `resolve(<name>/package.json)` |
-| 三段自检 | `tools/verify.ps1` | 名字解析 / 组合层 / 冷启动（`-Boot`） |
+| 安装器 | `tools/install-preset.ps1` | 装包 + 指纹刷新 + 单独安装 UI 包 + 并入 `dsh.profile.bundles` + dump-config 自检 |
+| 名字解析检查 | `tools/check-preset.mjs` | 逐个 `resolve(<name>/package.json)`；无参数时自动探测运行时 |
+| 四段自检 | `tools/verify.ps1` | 名字解析 / 插件设置行运行时自检 / 组合层 / 冷启动（`-Boot`） |
 | 诊断脱敏器 | `tools/redact-diag.ps1` | 用户名 / 路径 / IP / 域名 / Token / 账号一次过替换，`-SelfTest` 21 项，拒绝覆盖输入 |
 | 机制笔记 | `docs/design-notes.md` | 预设链路、加工具/加技能/加子模式的方法、版本漂移清单 |
 | 沟通深度契约 | `settings/comm-depth.json` | 四档 id / 中文名 / UI 文案 / 策略 / 切换口令 / 读取优先级 / 许愿式收敛 / 闸门继承 |
@@ -91,7 +91,7 @@
 
 模式本身：`id: ops`、显示名 **运维模式**、`order: 30`（排在标准/PTC/极简/创造之后）。
 
-**首次公告与输入框快捷胶囊（alpha.19）**：`ui/lib/client.js` 在 `conversation.input.left` 注册会话级组件（0.2.2-rc.5 与 0.3.0-rc2 槽位名一致），仅当 `agentPreset === 'ops'` 且主视图可见时显示。未确认公告时用 portal 弹窗内嵌四档单选，确认后一次写齐 5 个设置字段（确认标记最后写）；已确认后显示「沟通深度：\<档位\>」胶囊，位于工作区策略与模型选择器之间，点击四档菜单快捷切换只写 `communicationLevel` + `acceptedLevelLabel`。`ops-prefs` 通过 `systemPrompt.context` 动态注入当前档位，下一轮对话即按新档位响应。插件详情页 `plugins.item` 卡片保留四档切换、重看声明与重置首次引导入口。
+**首次公告与输入框快捷胶囊（alpha.19）**：`ui/lib/client.js` 在 `conversation.input.left` 注册会话级组件（0.2.2-rc.5 与 0.3.0-rc.5 槽位名一致），仅当 `agentPreset === 'ops'` 且主视图可见时显示。未确认公告时用 portal 弹窗内嵌四档单选，确认后一次写齐 5 个设置字段（确认标记最后写）；已确认后显示「沟通深度：\<档位\>」胶囊，位于工作区策略与模型选择器之间，点击四档菜单快捷切换只写 `communicationLevel` + `acceptedLevelLabel`。`ops-prefs` 通过 `systemPrompt.context` 动态注入当前档位，下一轮对话即按新档位响应。插件详情页 `plugins.item` 卡片保留四档切换、重看声明与重置首次引导入口。
 
 **人设八条**（`persona.config.prefix`）：先取证后动手；只读优先；变更三步（备份或记录原值 → 执行 → 复验，复验要给命令与期望输出）；命令可复制（单行、参数完整、注明主机与 shell）；结论结构化（现状 → 根因或假设+验证方法 → 已执行 → 验证结果 → 下一步）；不猜环境（盘符/服务名/端口/路径先查；跨主机用 `HOST_A`/`HOST_B` + 替换清单）；危险操作（格式化、清库、批量重启、删账号、改防火墙默认策略、注册表批量改写）先给完整命令+影响面+回滚再等「执行」；中文回答但命令/日志保原文。
 
@@ -105,7 +105,7 @@
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File <repo>\tools\verify.ps1 -Boot
-# 或：-DshRoot '<DSH 安装目录>'   -DshBin '<...>\dsh\lib\bin.js'   -Node '<...>\node.exe'
+# 或：-DshRoot '<DSH 安装目录 / 含 node_modules 的 npm 工作区根>'   -DshBin '<...>\dsh\lib\bin.js'   -Node '<...>\node.exe'
 ```
 
 实测输出形状（版本号/大小随迭代变化，形状稳定）：
@@ -118,14 +118,17 @@ powershell -ExecutionPolicy Bypass -File <repo>\tools\verify.ps1 -Boot
   PASS  cordis.patch.yml → <repo>\cordis.patch.yml
 
 == 1/4 插件名解析（每个 name 必须能在运行时树里找到）
-checked 31 names
+checked 33 names (dsh 0.3.0-rc.5 @ <dsh 包目录>)
 all plugin names resolve in the payload runtime
   PASS  全部插件名解析成功
 
-== 2/4 运行时自检（lib/prefs.js 真跑一遍：注册、读写设置、重置）
-plugin-selftest: 49 项全部通过
+== 2/4 运行时自检（lib/prefs.js 与 lib/toolcheck.js 各真跑一遍）
+plugin-selftest: 55 项全部通过
   PASS  插件设置行运行时自检通过
   PASS  诊断脱敏脚本自检通过（21 项）
+  PASS  设置卡 bundle 装载契约通过（plugins.item / configForms / summary）
+toolcheck-selftest: 63 项全部通过
+  PASS  工具自检行运行时自检通过（ops_tool_snapshot / 契约对照 / 缺口三态）
 
 == 3/4 组合层（--patch 叠加后 dump-config 必须出现 preset-ops）
   PASS  dump-config 出现 preset-ops
@@ -138,7 +141,7 @@ plugin-selftest: 49 项全部通过
 全部通过。
 ```
 
-内容自检（`tools/ops-verify.ps1`，当前断言数 **2766**）：`== 全部通过：2766 项检查`。
+内容自检（`tools/ops-verify.ps1`，当前断言数 **2776**）：`== 全部通过：2776 项检查`。
 
 安装器端到端（从零，profile 不存在；`-DshHome` 指向一次性目录以免污染真实 profile）：
 
@@ -241,7 +244,7 @@ powershell -ExecutionPolicy Bypass -File <repo>\tools\install-preset.ps1 `
 
 按「用户价值 / 改到哪一层」排序，括号里是影响面：
 
-0. ~~沟通深度阶段二~~（**已完成，见下「首次弹窗与设置持久化（0.1.1-alpha.10）」**）：首次加载弹窗按 `settings/comm-depth.json` 的 `tiers[].uiIntro` 展示四档并让用户选一次，选择写入 `opsPreset.communicationDepth` 持久化；阶段三再与侧边栏胶囊联动展示当前档位。契约已在阶段一定稿（`docs/comm-depth.md`），**不要再改键名与枚举**。
+0. ~~沟通深度阶段二~~（**已完成，见下「首次弹窗与设置持久化（0.1.1-alpha.10）」**）：首次加载弹窗按 `settings/comm-depth.json` 的 `tiers[].uiIntro` 展示四档并让用户选一次，选择写入 `ops-prefs` 的 `communicationLevel` 持久化；阶段三再与侧边栏胶囊联动展示当前档位。契约已在阶段一定稿（`docs/comm-depth.md`），**不要再改枚举**。
 1. **真正在 GUI 里验收**（bundle）：把模式装进 `desktop` profile → 下拉出现「运维模式」→ 跑一轮真任务看人设是否生效。**最该先做，因为没有 GUI 验收就只是静态自检。**
 2. **危险命令拦截**（bundle + 一个 hook 插件，`~150 行`）：在 tool 执行前匹配 `format`/`rm -rf`/`DROP TABLE`/`shutdown` 等模式，命中则要求显式确认。纯插件层可做（`packages/host/tool` 的执行钩子），与预设一起装。
 3. **审计留痕**（插件，`~200 行`）：把每次工具调用写成 `audit.jsonl`（时间/主机/命令/退出码/是否只读），放 `<DSH_HOME>\ops\audit.jsonl`，再加一个 `tool-ops-audit` 查询工具。运维场景的硬需求。
@@ -249,7 +252,7 @@ powershell -ExecutionPolicy Bypass -File <repo>\tools\install-preset.ps1 `
 5. **技能扩充**（bundle）：K8s/容器排障、数据库（MySQL/PG/SQLServer）巡检、网络设备（交换机/防火墙 CLI）、Windows AD/组策略、备份恢复演练。每份都是 `OPSskill/<id>/SKILL.md`，无代码风险。
 6. **子模式**（bundle）：`巡检模式`（纯只读、默认出报告）/ `值班模式`（只做分诊，不改动）——同一条 `insert` 复制、裁剪 `plugins` 即可。
 7. **凭据托管**（插件 + 平台差异）：目前 `~/.dsh` 明文，运维口令不建议存。涉及 DPAPI/Keychain 封装，工作量大，优先级看用户。
-8. **上游正式 `0.3.0` 联动**（bundle）：已适配并实测 `0.3.0-rc.2`，正式版发布后按 `docs/design-notes.md` §6 清单复检插件名、字段与动态工具，再把 `engines.dsh` 上限放宽；`apply_patch` 工具是否要在运维模式里打开需要单独决定（现在是刻意关闭）。
+8. **上游后续版本联动**（bundle）：阶段 1 已完成并实测 `0.2.2-rc.5` 与 `0.3.0-rc.5`（加载、40 份技能、工具自检、安装/卸载链路与 Web UI），`engines.dsh` 现为 `>=0.2.2-rc.5 <=0.3.0-rc.5`；DSH `0.3.0` 正式版与 `0.4.0` 发布后按 `docs/design-notes.md` §6 清单复检插件名、字段与动态工具。`apply_patch` 工具是否要在运维模式里打开需要单独决定（现在是刻意关闭）。
 
 需要用户先回答的问题：
 
@@ -265,7 +268,7 @@ powershell -ExecutionPolicy Bypass -File <repo>\tools\install-preset.ps1 `
 
 ## 沟通深度四档（0.1.1-alpha.9）
 
-四档（未识 / 识途 / 驭术 / 通玄）已在 `persona.prefix` 落地，契约在 `settings/comm-depth.json`，说明在 `docs/comm-depth.md`。要点：`opsPreset.communicationDepth` 单键、四枚举、默认 `level_1_weishi`、未配置/读不到/值不认识一律兜底未识；口头切换只活当前会话、不写设置。四档只改表达层，L0–L4 与三道闸门原文未动。「许愿式提示词」= 缺对象/范围/时间窗/期望结果任一项，处理方式是 1 组 2~4 个大白话选择题、一次推进一步、末尾留「不确定 / 都不是」出口，L0 只读取证先查再问。`ops-verify.ps1` 第 8 分区（四档契约与落点）与第 9 分区（`.ps1` 带 BOM、文本类无 BOM + LF）会拦回归。
+四档（未识 / 识途 / 驭术 / 通玄）已在 `persona.prefix` 落地，契约在 `settings/comm-depth.json`，说明在 `docs/comm-depth.md`。要点：设置行 `ops-prefs` 的 `communicationLevel` 字段、四枚举、默认 `level_1_weishi`、未配置/读不到/值不认识一律兜底未识；口头切换只活当前会话、不写设置。四档只改表达层，L0–L4 与三道闸门原文未动。「许愿式提示词」= 缺对象/范围/时间窗/期望结果任一项，处理方式是 1 组 2~4 个大白话选择题、一次推进一步、末尾留「不确定 / 都不是」出口，L0 只读取证先查再问。`ops-verify.ps1` 第 8 分区（四档契约与落点）与第 9 分区（`.ps1` 带 BOM、文本类无 BOM + LF）会拦回归。
 
 ## 首次弹窗与设置持久化（0.1.1-alpha.10）
 
@@ -351,9 +354,9 @@ powershell -ExecutionPolicy Bypass -File <repo>\tools\install-preset.ps1 `
 
 这一轮补的是「预设写的工具名 ≠ 宿主真挂了那个工具」这件事。以前两种错法：把没挂的工具当有（编命令、编输出），或者一上来把可选工具的缺口全列一遍（刷屏且没行动价值）。
 
-1. **契约是单一数据源**：`settings/tool-selfcheck.json` —— 13 分类（每组带 `degrade` 改用什么 / `fix` 怎么补）、40 个工具条目（`level` = `required`｜`optional`，`platform` = `any`｜`win32`｜`posix`）、`excluded` 两条（`apply_patch`、`interrupt_agent`，**有意关闭 ≠ 缺口**）。平台过滤后固定契约 Windows / Linux 各 38 项；0.3.0 的 `cua_run_code` 标 `dynamic: true`，仅在当前 agent 真实挂载时进入分母（39 项）。
+1. **契约是单一数据源**：`settings/tool-selfcheck.json` —— 13 分类（每组带 `degrade` 改用什么 / `fix` 怎么补）、40 个工具条目（`level` = `required`｜`optional`，`platform` = `any`｜`win32`｜`posix`）、`excluded` 两条（`apply_patch`、`interrupt_agent`，**有意关闭 ≠ 缺口**）。平台过滤后固定契约 Windows / Linux 各 38 项；0.3.0-rc.5 的 `cua_run_code` 标 `dynamic: true`，仅在当前 agent 真实挂载时进入分母（39 项）。
 2. **判定是纯函数**：`lib/toolcheck-core.js`（零 import）—— `planExpectations` / `compareToolset` / `signatureOf` / `badgeText` / `noticeText` / `menuText`；三态 `verdict`：`ok`（齐全）/ `degraded`（缺可选，给替代）/ `blocked`（缺必用，或 `need` 点名的工具不在）。话术全在这一个文件里，避免 persona 与技能各说一套。
-3. **入口刻意不做设置**：`lib/toolcheck.js`（patch 条目 `ops-toolcheck`，`inject: ['tools']`）用 `exec.agent` 作查看作用域读取宿主工具注册表（0.3.0 `getAll(scope)`；0.2.2 `definitions(scope)` / `schemas(scope)`）与契约文件，注册只读工具 `ops_tool_snapshot`（`reason`：`session-start` / `first-turn` / `menu` / `after-compaction` / `task-gap` / `manual`，`need` 点名本步要用的工具）。**不给它写 `Config`**：要「记住上次快照」就得经 `configEditor` 写 profile patch，而核对本身是只读动作；压缩前后同一进程，签名按 agent 对象存入 `WeakMap`，无 agent 时退回进程级签名。拿不到注册表时抛可读原因，不静默返回空清单。
+3. **入口刻意不做设置**：`lib/toolcheck.js`（patch 条目 `ops-toolcheck`，`inject: ['tools']`）用 `exec.agent` 作查看作用域读取宿主工具注册表（0.3.0-rc.5 `getAll(scope)`；0.2.2-rc.5 `definitions(scope)` / `schemas(scope)`）与契约文件，注册只读工具 `ops_tool_snapshot`（`reason`：`session-start` / `first-turn` / `menu` / `after-compaction` / `task-gap` / `manual`，`need` 点名本步要用的工具）。**不给它写 `Config`**：要「记住上次快照」就得经 `configEditor` 写 profile patch，而核对本身是只读动作；压缩前后同一进程，签名按 agent 对象存入 `WeakMap`，无 agent 时退回进程级签名。拿不到注册表时抛可读原因，不静默返回空清单。
 4. **四时机**：① 新会话起手（含首句就是唤出菜单 / 换档 / 换语言）先核对，把 `工具 已核检 N/M` 并进首条角标，**无任务目标时只报 `missingRequired`**；② 上下文压缩后复检，正文第一句必须写「已重新核对当前工具集」并点出增减；③ 菜单 / `toolcheck` 出全表（末尾固定「表里可用的工具才允许写进结论」）；④ 某一步真要用的工具不在才提醒。
 5. **缺口只有两条分支**：能降级 → 说清缺什么、换成 `degrade` 给的替代（现有只读命令 / 换工具 / 请用户贴输出）继续；不能降级 → 说清卡在哪一步、怎么补（取 `fix`）。`available` 里没有的工具不许写进结论。
 

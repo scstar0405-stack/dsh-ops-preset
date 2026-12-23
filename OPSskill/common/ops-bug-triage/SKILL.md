@@ -40,6 +40,8 @@ description: 'Use when the ops preset itself misbehaves — a plugin row fails t
 
 按顺序采，每项都记「值 + 取自哪条命令」。采不到就记「未验证 + 原因」。
 
+口径：文中的 `<pkg>` 指安装后的 `dsh-ops-preset` 包根。当前 DSH 的 `skill` 工具会返回技能基目录（位于 `OPSskill/common/<技能名>`），从基目录上溯三级即包根；旧宿主取 `<profile>\node_modules\dsh-ops-preset`。命令里的脚本路径先按包根拼成绝对路径，不依赖当前工作目录。
+
 1. **插件版本号**：读安装副本的 `package.json` 的 `version`，并与 `CHANGELOG.md` 顶部条目比对（不一致本身就是一条 Bug）。命令：`Get-Content <pkg>\package.json -Raw | ConvertFrom-Json | Select version`（Windows）/ `node -p "require('<pkg>/package.json').version"`（两端通用）。
 2. **包名与安装位置**：`name` 必须是 `dsh-ops-preset`；位置只记「相对 profile 的 `node_modules/dsh-ops-preset`」，**绝对路径一律不进报告**（只写 `<INSTALL_DIR>`）。
 3. **当前沟通深度档位**：优先调 `ops_prefs_status`；工具不可用时读设置行的 `communicationLevel`（`level_1_weishi` / `level_2_shitu` / `level_3_yushu` / `level_4_tongxuan`），并换成中文 `未识 / 识途 / 驭术 / 通玄` 写进报告。读不到就写「未配置 → 兜底未识」。
@@ -98,7 +100,7 @@ description: 'Use when the ops preset itself misbehaves — a plugin row fails t
 - **作者邮箱例外**：`xlixseek@gmail.com` 是报告要发往的地址，脱敏流水线必须**保护**它（先换成内部占位符，脱敏完再还原），不能被第 8 条吃掉。
 - **不允许「部分脱敏」**：同一份报告里出现 `<USER>` 的同时又露出真实用户名，比完全不脱敏更糟——那说明规则漏了变体。发现漏网就把输入重跑一遍，不要手改一处交差。
 
-用脚本跑，不靠肉眼：`tools/redact-diag.ps1`（`-InFile` 原始上下文 / `-OutFile reports/bug_report-<TAG>-<YYYY-MM-DD>.md` / `-SelfTest` 自检）。脚本只读输入文件、只写输出文件，不改输入；同一行里多条命中按上表顺序替换；结束时打印每条规则命中的条数，便于核对。
+用脚本跑，不靠肉眼：`<pkg>/tools/redact-diag.ps1`（`-InFile` 原始上下文 / `-OutFile reports/bug_report-<TAG>-<YYYY-MM-DD>.md` / `-SelfTest` 自检）。脚本只读输入文件、只写输出文件，不改输入；同一行里多条命中按上表顺序替换；结束时打印每条规则命中的条数，便于核对。
 
 报告模板（**逐字用这五段标题**，缺段就算不合格）：
 

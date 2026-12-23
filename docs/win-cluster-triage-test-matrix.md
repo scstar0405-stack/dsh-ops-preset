@@ -6,7 +6,7 @@
 - 排除范围：Windows 10/11 桌面、Windows Server 2019 及更早版本（仅能力探测）、Hyper-V/SQL Server/Exchange 应用级恢复、SAN/RAID/固件、Azure/VMware/Linux 集群、Kubernetes、远程大范围扫描
 - 当前测试资产：**没有 Windows Server 2022/2025 双节点群集 VM**；只有 Windows 10 Enterprise LTSC 2019 隔离环境用于历史 Windows 桌面测试，不能代替本矩阵
 - 本阶段状态：**静态实现；T01–T12 为待执行草案；动态测试未执行，不填 PASS**
-- 当前版本：`0.2.0-alpha.2`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`
+- 当前版本：`0.2.0-alpha.2`；`engines.dsh` 保持 `>=0.2.2-rc.5 <=0.3.0-rc.5`
 
 ## 1. 测试目标与硬边界
 

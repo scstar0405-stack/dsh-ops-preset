@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "contract": "dsh-ops-preset/communication-depth",
-  "settingsKey": "opsPreset.communicationDepth",
-  "legacyKeys": ["ops.communicationDepth"],
+  "settingsRow": "ops-prefs",
+  "settingsField": "communicationLevel",
   "defaultTier": "level_1_weishi",
   "resolutionOrder": [
     "turn_override",
@@ -13,8 +13,9 @@
   "resolutionNotes": [
     "turn_override：本轮用户显式指定（含自然语言口令、选择项、设置面板改动）。",
     "session_override：本会话内用户此前口头切过的档位，仅存活于当前会话，不写设置。",
-    "settings：插件设置中的当前档位，跨会话持久。",
+    "settings：插件设置行 ops-prefs 的 communicationLevel 字段中的当前档位，跨会话持久。",
     "default：以上都拿不到时兜底为 level_1_weishi（未识）。",
+    "旧键回退：没有旧键兼容读取；ops-prefs 的 communicationLevel 是唯一持久化入口。",
     "值不在 tiers[].id 之内视为无效：整值丢弃并回落 default，不做近似档猜测。"
   ],
   "guardInheritance": {

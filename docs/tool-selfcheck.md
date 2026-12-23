@@ -25,7 +25,7 @@
 
 平台过滤：Windows 上 `bash` 不参与核对，Linux 上 `pwsh` 不参与，所以两边固定契约的 `expectedTotal` 相同（当前各 38）。分母只描述「本次核检范围」，不是「你本该有这么多工具」。
 
-**0.3.0 的动态 CUA**：`cua_run_code` 在契约里标为 `dynamic: true`。只有宿主开启 `ui-cua.enabled` 且当前会话不是 `ptc` 预设（`ops` 属于这种）时，agent 作用域才会真实挂载它；此时分母加一变为 39；固定契约工具全部可用时角标显示 `39/39`，宿主没有提供可选 office 工具时按真实可用数显示（例如 `36/39`），不会把可选缺口误判为必用缺口。压缩复检按 agent 签名能报出新增/减少，任务缺口使用专门的桌面手动降级与 `ui-cua.enabled` 修复文案。未挂载时不进分母、不算缺口，菜单里显示「按需（当前未挂载）」，`0.2.2-rc.5` 下仍保持 `38/38`。
+**0.3.0-rc.5 的动态 CUA**：`cua_run_code` 在契约里标为 `dynamic: true`。只有宿主开启 `ui-cua.enabled` 且当前会话不是 `ptc` 预设（`ops` 属于这种）时，agent 作用域才会真实挂载它；此时分母加一变为 39；固定契约工具全部可用时角标显示 `39/39`，宿主没有提供可选 office 工具时按真实可用数显示（例如 `36/39`），不会把可选缺口误判为必用缺口。压缩复检按 agent 签名能报出新增/减少，任务缺口使用专门的桌面手动降级与 `ui-cua.enabled` 修复文案。未挂载时不进分母、不算缺口，菜单里显示「按需（当前未挂载）」，`0.2.2-rc.5` 下仍保持 `38/38`。
 
 ## 判定：`lib/toolcheck-core.js`
 
@@ -47,7 +47,7 @@
 | `reason` | `session-start` / `first-turn` / `menu` / `after-compaction` / `task-gap` / `manual` | 决定提示强度的口径 |
 | `need` | `string[]` | 只在这几个工具上判定，用于「这一步要用的工具在不在」 |
 
-工具只读两样东西：宿主注册表（`0.3.0-rc2` 用 `getAll(scope)`；`0.2.2-rc5` 用 `definitions(scope)` / `schemas(scope)`），以及 `settings/tool-selfcheck.json`。`execute(args, exec)` 把 `exec.agent` 传给查询；不传作用域只能看到全局工具，会漏掉 `cua_run_code` 这类 agent 级动态工具。签名用 `WeakMap` 按 agent 对象分别保存，避免多个会话互相把「与上次相比新增/减少」串线；拿不到 agent 时退回进程级签名。**不写配置**：核对不该为了记快照去写 profile patch。拿不到注册表时给可读原因，不静默返回空清单。
+工具只读两样东西：宿主注册表（`0.3.0-rc.5` 用 `getAll(scope)`；`0.2.2-rc.5` 用 `definitions(scope)` / `schemas(scope)`），以及 `settings/tool-selfcheck.json`。`execute(args, exec)` 把 `exec.agent` 传给查询；不传作用域只能看到全局工具，会漏掉 `cua_run_code` 这类 agent 级动态工具。签名用 `WeakMap` 按 agent 对象分别保存，避免多个会话互相把「与上次相比新增/减少」串线；拿不到 agent 时退回进程级签名。**不写配置**：核对不该为了记快照去写 profile patch。拿不到注册表时给可读原因，不静默返回空清单。
 
 ## 四个时机
 

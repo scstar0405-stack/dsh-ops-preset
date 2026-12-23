@@ -76,10 +76,10 @@ description: 'Use when the user asks what tools this session actually has or why
 ## 4. 契约维护（改 `settings/tool-selfcheck.json` 时）
 
 - 契约是**对照表**，不是断言：宿主少挂一个工具不代表预设坏了，`ops-verify.ps1` 也不会因为运行时缺工具而 FAIL。
-- 新增插件行时：先在运行时树里确认真实工具名，再往 `tools[]` 加一条（`name` / `label` / `category` / `level` / `platform`）。**不要凭印象写名字**——`read_image` 与 `read` 是两个工具，宿主注册表里长什么样就写什么样。只有宿主按会话动态下发、关闭时不应算缺口的工具才加 `"dynamic": true`（例如 0.3.0 起的 `cua_run_code`）。
-- 抓真实工具名的只读办法（不装任何东西）：
+- 新增插件行时：先在运行时树里确认真实工具名，再往 `tools[]` 加一条（`name` / `label` / `category` / `level` / `platform`）。**不要凭印象写名字**——`read_image` 与 `read` 是两个工具，宿主注册表里长什么样就写什么样。只有宿主按会话动态下发、关闭时不应算缺口的工具才加 `"dynamic": true`（例如 0.3.0-rc.5 实测的 `cua_run_code`）。
+- 抓真实工具名的只读办法（不装任何东西；下文的 `<包根>` 指安装后的 `dsh-ops-preset` 包根，从技能基目录 `OPSskill/common/ops-tool-selfcheck` 上溯三级）：
   ```js
-  // node tools/toolcheck-selftest.mjs 会顺带打印；也可直接扫包：
+  // node <包根>/tools/toolcheck-selftest.mjs 会顺带打印；也可直接扫包：
   // 对 <payload>/node_modules/@deepseek-ai/dsh-* 的 lib/index.js 匹配 defineTool({ name: "..." })
   ```
 - 被预设有意关闭的工具放 `excluded[]` 并写原因，别塞进 `tools[]` 当缺口。

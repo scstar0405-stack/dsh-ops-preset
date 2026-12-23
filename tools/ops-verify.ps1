@@ -199,6 +199,23 @@ $readmeVersionMatch = [regex]::Match($readmeRuleText, '(?m)^当前版本：\*\*`
 if ($readmeVersionMatch.Success) { $readmeVersion = $readmeVersionMatch.Groups[1].Value }
 Check 'README 当前版本与 package.json 一致' ($readmeVersion -eq $pkg.version) ("README {0} / package {1}" -f $readmeVersion, $pkg.version)
 
+# engines.dsh 必须与实测范围一致；下限保留 0.2.2-rc.5，上限锁在 0.3.0-rc.5。
+$expectedEngines = '>=0.2.2-rc.5 <=0.3.0-rc.5'
+Check 'package.json engines.dsh 已收紧为实测范围' ($pkg.engines.dsh -eq $expectedEngines) ([string]$pkg.engines.dsh)
+Check 'README 当前版本段声明 engines.dsh 实测范围' ($readmeRuleText.Contains($expectedEngines)) $expectedEngines
+Check 'README 明确只验证 0.2.2-rc.5 与 0.3.0-rc.5，且 0.3.0 正式版未验证' ($readmeRuleText.Contains('实际已验证版本只包括 DSH `0.2.2-rc.5` 与 DSH `0.3.0-rc.5`；DSH `0.3.0` 正式版尚未验证，当前不宣称兼容')) 'README 必须明确已验证版本，不得提前宣称 0.3.0 正式版兼容'
+$legacyOpenEngines = '>=0.2.2-rc.5 ' + '<0.4.0-0'
+Check 'README 不再保留旧超宽 engines 范围' (-not $readmeRuleText.Contains($legacyOpenEngines)) 'README 残留旧超宽范围'
+$handoffRulePath = Join-Path $BundleRoot 'docs\HANDOFF.md'
+$handoffRuleText = ''
+if (Test-Path $handoffRulePath) { $handoffRuleText = [IO.File]::ReadAllText($handoffRulePath, [Text.Encoding]::UTF8) }
+Check 'HANDOFF 当前版本段声明 engines.dsh 实测范围' ($handoffRuleText.Contains($expectedEngines)) $expectedEngines
+Check 'HANDOFF 明确只验证 0.2.2-rc.5 与 0.3.0-rc.5，且 0.3.0 正式版未验证' ($handoffRuleText.Contains('实际已验证版本为 DSH `0.2.2-rc.5` 与 `0.3.0-rc.5`；DSH `0.3.0` 正式版尚未验证，当前不宣称兼容')) 'HANDOFF 必须明确已验证版本，不得提前宣称 0.3.0 正式版兼容'
+$recoveryRulePath = Join-Path $BundleRoot 'docs\RECOVERY_CONTEXT.md'
+$recoveryRuleText = ''
+if (Test-Path $recoveryRulePath) { $recoveryRuleText = [IO.File]::ReadAllText($recoveryRulePath, [Text.Encoding]::UTF8) }
+Check 'RECOVERY_CONTEXT 当前声明 engines.dsh 实测范围与未验证 0.3.0 正式版' ($recoveryRuleText.Contains($expectedEngines) -and $recoveryRuleText.Contains('DSH `0.3.0` 正式版尚未验证，当前不宣称兼容')) 'RECOVERY_CONTEXT 版本范围说明不完整'
+
 # ── 4. 人设的判定口径（这些句子丢了，模式就退化成聊天） ──────────────────
 $personaNeedles = @(
   { param($t) $t -match '分级用固定口径' },
@@ -1380,7 +1397,9 @@ if (Test-Path $depthJsonPath) {
   Check 'comm-depth.json 可解析为 JSON' ($null -ne $depthJson)
   if ($null -ne $depthJson) {
     Check 'comm-depth.json 的 schemaVersion 为 1' ($depthJson.schemaVersion -eq 1) ([string]$depthJson.schemaVersion)
-    Check 'comm-depth.json 的主键为 opsPreset.communicationDepth' ($depthJson.settingsKey -eq 'opsPreset.communicationDepth') ([string]$depthJson.settingsKey)
+    Check 'comm-depth.json 的设置行是 ops-prefs' ($depthJson.settingsRow -eq 'ops-prefs') ([string]$depthJson.settingsRow)
+    Check 'comm-depth.json 的设置字段是 communicationLevel' ($depthJson.settingsField -eq 'communicationLevel') ([string]$depthJson.settingsField)
+    Check 'comm-depth.json 不再声明旧键回退' ($null -eq $depthJson.legacyKeys) ([string]$depthJson.legacyKeys)
     Check 'comm-depth.json 默认档位为 level_1_weishi' ($depthJson.defaultTier -eq 'level_1_weishi') ([string]$depthJson.defaultTier)
     Check 'comm-depth.json 读取优先级含 default 兜底' ((@($depthJson.resolutionOrder) -join ',') -eq 'turn_override,session_override,settings,default') (@($depthJson.resolutionOrder) -join ',')
 
@@ -1408,7 +1427,7 @@ if (Test-Path $depthJsonPath) {
 
 $depthPatchNeedles = @(
   '沟通深度四档（只改表达方式，不改安全闸门）',
-  'opsPreset.communicationDepth',
+  '设置行 `ops-prefs` 的 `communicationLevel`',
   'level_1_weishi', 'level_2_shitu', 'level_3_yushu', 'level_4_tongxuan',
   '档位一 · 未识', '档位二 · 识途', '档位三 · 驭术', '档位四 · 通玄',
   '许愿式提示词收敛',
@@ -1427,7 +1446,7 @@ Check 'persona.suffix 声明四档不削弱三道闸门' ($patch.Contains('低�
 
 if (Test-Path $depthDocPath) {
   $depthDoc = [IO.File]::ReadAllText($depthDocPath, [Text.Encoding]::UTF8)
-  $depthDocNeedles = @($depthTierIds) + @($depthTierLabels) + @('opsPreset.communicationDepth', '许愿式', '选择题', '不写设置', '三道闸门', '阶段二')
+  $depthDocNeedles = @($depthTierIds) + @($depthTierLabels) + @('ops-prefs', 'communicationLevel', '旧键回退', '许愿式', '选择题', '不写设置', '三道闸门', '阶段二')
   $depthDocMissing = @($depthDocNeedles | Where-Object { -not $depthDoc.Contains($_) })
   Check 'docs/comm-depth.md 覆盖四档 id / 中文名 / 契约键名 / 收敛与闸门口径' ($depthDocMissing.Count -eq 0) (($depthDocMissing | Select-Object -First 6) -join ' | ')
 }
@@ -1474,7 +1493,7 @@ if (Test-Path $prefsJsPath) {
   Check 'lib/prefs.js 写不进去时给得出可读原因' ($prefsJs.Contains('设置无法保存'))
   $noLocalPath = -not ($prefsJs.Contains(('H:' + '\DSH')) -or $prefsJs.Contains(('C:' + '\Users\')) -or $prefsJs.Contains(('E:' + '\Deepseek')))
   Check 'lib/prefs.js 不硬编码本机路径（配置位置交给 configEditor）' $noLocalPath
-  Check 'lib/prefs.js 不写旧键名 opsPreset.communicationDepth（只作只读对照）' (-not $prefsJs.Contains('opsPreset.communicationDepth'))
+  Check 'lib/prefs.js 不读写旧键（无 communicationDepth / legacyKeys）' (-not $prefsJs.Contains('communicationDepth') -and -not $prefsJs.Contains('legacyKeys'))
   # 声明改版后旧用户必须再看到一次弹窗：版本号要出现在文案契约里并参与比较。
   $versionMatch = [regex]::Match($prefsJs, 'DISCLAIMER_VERSION = (\d+)')
   Check 'lib/prefs.js 声明声明版本常量' $versionMatch.Success
@@ -1586,6 +1605,8 @@ if (Test-Path $uiPkgPath) {
   Check '设置卡包声明 exports["./client"]（客户端 bundle 发现的硬条件）' ($uiPkg.Contains('"./client"') -and $uiPkg.Contains('"./lib/client.js"'))
   Check '设置卡包声明 dsh.client.platform = web' ($uiPkg.Contains('"platform": "web"'))
   Check '设置卡包不给自己再挂 bundle 声明（它只是 UI，不是 preset）' (-not $uiPkg.Contains('"bundle"'))
+  $uiPkgJson = $uiPkg | ConvertFrom-Json
+  Check '设置卡 package.json engines.dsh 已收紧为实测范围' ($uiPkgJson.engines.dsh -eq $expectedEngines) ([string]$uiPkgJson.engines.dsh)
 }
 
 if (Test-Path $uiClientPath) {
