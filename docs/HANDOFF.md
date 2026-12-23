@@ -77,6 +77,8 @@
 | 测试矩阵 | `docs/win-cluster-triage-test-matrix.md` | Windows Server 2022/2025 WSFC 故障转移群集排障独立测试矩阵（T01–T12；G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、远程/快照恢复；静态实现，未执行动态测试） |
 | 技能（linux） | `OPSskill/linux/ops-linux-security-audit/SKILL.md` | Linux 安全审计（`Linux安全审计.skill` / `LinuxSecurityAudit.skill`，`ops-linux-security-audit`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.2；Ubuntu 24.04.3 Server 的账户/组/sudoers、SSH、监听端口、防火墙、SELinux/AppArmor、审计日志、补丁与待重启只读审计；静态实现，动态测试未执行，RHEL/SUSE 仅能力探测 |
 | 测试矩阵 | `docs/linux-security-audit-test-matrix.md` | Linux 安全审计独立测试矩阵（T01–T12；G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、备份/回滚/复验；静态实现，未执行动态测试） |
+| 技能（linux） | `OPSskill/linux/ops-linux-backup-recovery/SKILL.md` | Linux 备份与恢复（`Linux备份与恢复.skill` / `LinuxBackupRecovery.skill`，`ops-linux-backup-recovery`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.2；Ubuntu 24.04.3 Server 的备份任务与调度、目标/容量/保留、LVM/btrfs/ZFS 快照、归档/仓库与增量链、恢复就绪性、故障证据只读诊断；静态实现，动态测试未执行，RHEL/SUSE 仅能力探测 |
+| 测试矩阵 | `docs/linux-backup-recovery-test-matrix.md` | Linux 备份与恢复独立测试矩阵（T01–T12；G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、备份/回滚/复验；静态实现，未执行动态测试） |
 | 安装器 | `tools/install-preset.ps1` | 装包 + 并入 `dsh.profile.bundles` + dump-config 自检 |
 | 名字解析检查 | `tools/check-preset.mjs` | 逐个 `resolve(<name>/package.json)` |
 | 三段自检 | `tools/verify.ps1` | 名字解析 / 组合层 / 冷启动（`-Boot`） |
@@ -134,7 +136,7 @@ plugin-selftest: 49 项全部通过
 全部通过。
 ```
 
-内容自检（`tools/ops-verify.ps1`，当前断言数 **2565**）：`== 全部通过：2565 项检查`。
+内容自检（`tools/ops-verify.ps1`，当前断言数 **2664**）：`== 全部通过：2664 项检查`。
 
 安装器端到端（从零，profile 不存在；`-DshHome` 指向一次性目录以免污染真实 profile）：
 
@@ -688,3 +690,21 @@ powershell -ExecutionPolicy Bypass -File <repo>\tools\install-preset.ps1 `
 - **版本与计数**：`package.json` = `0.2.0-alpha.2`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；技能 38 份（common 4 / win 22 / linux 12），Windows 菜单 26、Linux 菜单 16、allskill 38。
 - **本地自检**：`tools/ops-verify.ps1` → **2565**；`tools/verify.ps1 -Boot` → **4/4**；`git diff --check` 通过；编码检查通过（.ps1 为 UTF-8 with BOM，文本类无 BOM + LF）。未执行 `git commit` / `git push`。
 - **范围约束**：未修改 `package.json`、`engines.dsh`、`tools/verify.ps1`、`tools/win-provenance.ps1` 与其他现有技能正文（仅 `ops-bug-triage` 补 Windows Server 故障转移群集排障分流）。
+
+---
+
+## Linux 备份与恢复（阶段 4，2026-12-23）
+
+2026-12-23 启动静态实现，范围为 Ubuntu 24.04.3 Server 的备份任务与调度、备份目标容量与保留、LVM/btrfs/ZFS 快照、归档/仓库与增量链、恢复就绪性及故障证据只读诊断；RHEL/SUSE 仅能力探测，严格保持只读取证边界，实际恢复、删除备份或快照、修改保留或加密策略属于高风险提案。本轮只做静态实现与本地自检，不启动测试 VM、不执行动态测试。
+
+- **展示名**：`Linux备份与恢复.skill` / `LinuxBackupRecovery.skill`；slug `ops-linux-backup-recovery`。
+- **技能结构**（`OPSskill/linux/ops-linux-backup-recovery/SKILL.md`）：12 节；G0 环境/权限/工具/边界、G1 备份任务与调度配置、G2 目标/容量/保留、G3 LVM/btrfs/ZFS 快照、G4 归档/仓库与增量链、G5 恢复就绪性、G6 日志与任务失败证据、G7 交叉验证、G8 汇总/脱敏/报告与停止。
+- **预算与截断**：整轮 90 秒、顶层探针 ≤60 条、统一 8 个状态与优先级；82 秒停止启动新探针、88 秒停止采样并进入汇总、90 秒硬截止；单命令/单组/证据/报告截断、采样和对象上限及脱敏规则见技能第 2 节。
+- **统一状态（8 个）**：正常 / 异常 / 不确定 / 未检查 / 无权限 / 不适用 / 工具缺失 / 超时或部分完成；汇总优先级为异常 > 无权限 > 工具缺失 > 超时或部分完成 > 未检查 > 不确定 > 正常。
+- **脱敏与边界**：备份路径、目标地址、账户、快照名称、凭据与敏感串以 `<redacted>` 输出；不输出口令、私钥、令牌；诊断阶段不执行恢复、不删除备份或快照、不改保留/加密策略。
+- **变更分级**：L0 仅只读取证；L1 仅 common 可接受的低影响、可逆配置调整；L2 单个非关键备份任务的受控启停；L3 非关键保留、目标或快照元数据的受控变更；L4 涉及实际恢复、删除备份/快照、加密/保留策略、关键数据或任何不可逆操作。所有 >L0 走 `ops-change-safety` 三道闸门（核对校验 → 危险操作确认（先出变更单） → 人工最后授权），高危须带外控制台、可验证 VM 快照、独立备份与可取消延时回滚；备份位于 `/var/backups/ops-linux-backup-recovery/<UTC>-<ID>/`。
+- **常见误判**：技能第 9 节共 24 条，覆盖“有备份任务=可恢复”、文件存在与可读、快照存在与数据一致、增量链完整与最新备份、仓库加密与密钥可用性、权限隐藏与盲区、目标全/不可写、任务成功但无产物、保留策略与候选对象、跨文件系统、远程目标不可达、时间与时区、只读挂载、归档解包与磁盘空间、元数据恢复与数据恢复、Oracle/VM 虚拟机磁盘排除、非原生格式、日志时间线、执行身份、调度器与 backup 状态、误把快照当备份、恢复演练覆盖、权限/工具缺失、脱敏与凭据等。
+- **测试矩阵**：`docs/linux-backup-recovery-test-matrix.md`，T01–T12，覆盖 Ubuntu 24.04.3 Server 的干净基线、备份任务与调度、目标容量/保留、LVM/btrfs/ZFS 快照、归档/仓库与增量链、恢复就绪性、故障注入、权限/工具缺失、预算/截断/脱敏、L0–L4 门禁/备份/回滚/复验；尚未动态执行、不虚报 PASS。
+- **版本与计数**：`package.json` = `0.2.0-alpha.2`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；技能 39 份（common 4 / win 22 / linux 13），Windows 菜单 26、Linux 菜单 17、allskill 39。
+- **本地自检**：`tools/ops-verify.ps1` → **2664**；`tools/verify.ps1 -Boot` → **4/4**；`git diff --check` 通过；编码检查通过（.ps1 为 UTF-8 with BOM，文本类无 BOM + LF）。未执行 `git commit` / `git push`。
+- **范围约束**：未修改 `package.json`、`engines.dsh`、`tools/verify.ps1`、`tools/win-provenance.ps1` 与其他现有技能正文（仅 `ops-bug-triage` 补 Linux 备份与恢复分流）。
