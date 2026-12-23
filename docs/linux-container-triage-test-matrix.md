@@ -2,11 +2,11 @@
 
 > 对应技能：`OPSskill/linux/ops-linux-container-triage/SKILL.md`（`Linux容器排障.skill` / `LinuxContainerTriage.skill`，slug `ops-linux-container-triage`）
 >
-> 版本基线：`0.2.0-alpha.2` · 目标系统：**Ubuntu 24.04.3 Server**（`ubuntu-24.04.3-live-server-amd64.iso`）· 首批范围：Docker/Podman 运行时、容器健康/重启、镜像/卷、网络、日志与资源限额 · 当前阶段：静态实现，**未执行动态测试**
+> 版本基线：`0.2.0-alpha.2` · 目标系统：**Ubuntu 24.04.3 Server**（`ubuntu-24.04.3-live-server-amd64.iso`）· 首批范围：Docker/Podman 运行时、容器健康/重启、镜像/卷、网络、日志与资源限额 · 当前阶段：静态实现 + 2026-12-23 隔离 Ubuntu 24.04.3 Server 动态验证（T07 OOM 子场景部分阻塞；见第 8 节）
 >
-> 当前技能计数口径（静态实现完成后）：34 份 = common 4 / win 19 / linux 11；Windows 视图 23、Linux 视图 15、allskill 34。
+> 当前技能计数口径（静态实现与 2026-12-23 动态同步核对后）：40 份 = common 4 / win 23 / linux 13；Windows 视图 27、Linux 视图 17、allskill 40。
 
-本矩阵定义容器排障技能在隔离环境中的 T01–T12 验证。当前只提交静态测试设计，不执行任何容器/卷/网络写操作，不启动测试 VM。测试全过程遵循 12 节技能的 G0–G8、总预算 **90 秒**、顶层探针 **≤60** 条、**8 个统一状态**、L0–L4 风险分级、三道闸门、带外控制台、可验证快照、延时回滚与 `<redacted>` 脱敏规则。24 条误判的静态核对项见技能第 9 节及 T12。
+本矩阵定义容器排障技能在隔离环境中的 T01–T12 验证。静态设计规则继续用于后续复跑；2026-12-23 已按用户单独授权在隔离 Ubuntu 24.04.3 Server VM 完成动态验证（含隔离夹具；结果与限制见第 8 节）。测试全过程遵循 12 节技能的 G0–G8、总预算 **90 秒**、顶层探针 **≤60** 条、**8 个统一状态**、L0–L4 风险分级、三道闸门、带外控制台、可验证快照、延时回滚与 `<redacted>` 脱敏规则。24 条误判的静态核对项见技能第 9 节及 T12。
 
 ## 1. 目标与边界
 
@@ -14,7 +14,7 @@
 - 只验证 L0 只读取证、证据分级、变更提案与门禁；不把真实业务容器、真实业务卷、业务数据、生产镜像仓库凭据或生产账号带入测试。
 - 明确区分宿主视角（`ss`、`/proc`、cgroup、`journalctl`）与容器内视角；本批次不把 `docker exec` 作为只读诊断探针。
 - 首批不覆盖 Kubernetes/k3s/LXC、Windows 容器及其他 Linux 发行版；RHEL/SUSE 只做工具、服务、socket 与命令能力探测，不作为完整通过依据。
-- 本轮所有 T 用例状态均为**未执行**；动态测试结果只能由后续授权的隔离 VM 运行回填，不以静态矩阵推断 PASS。
+- 2026-12-23 的 T01–T12 已按用户授权执行并回填（T07 OOM 子场景**未执行**/BLOCKED）；未覆盖或未验证子场景不得以静态矩阵或局部结果推断 PASS。
 
 ## 2. 资产与前置
 
@@ -192,7 +192,7 @@
 ## 7. 快照与清理
 
 - 建议测试前快照：`pre-linux-container-triage-01`（干净无 runtime/无容器基线）、`-02`（Docker rootful/rootless）、`-03`（Podman rootless/rootful 与权限）、`-04`（cgroup/网络/挂载/日志/故障夹具）。
-- 每轮测试记录 VM 快照名、时间、测试夹具（容器短 ID、镜像 digest、网络、卷、cgroup 限额）、宿主 runtime 服务状态；测试结束优先恢复快照，经过验证后再清理容器/镜像/卷/网络。
+- 每轮测试记录 VM 快照名、时间、测试夹具（容器短 ID、镜像 digest、网络、卷、cgroup 限额）、宿主 runtime 服务状态；测试结束优先恢复快照，经过验证后再清理容器/镜像/卷/网络。2026-12-23 本轮按用户要求保留当前 VM 夹具、暂不回滚快照，待审阅后再清理或回滚。
 - 不在生产环境、不挂载真实业务数据、不向真实镜像 registry 推送；测试凭据仅用假值。
 - 禁止把 `docker system prune -a --volumes`、`docker rm -f`、`docker volume rm`、`docker image rm`、daemon 重启等破坏性动作当测试清理步骤；动态测试需要这些动作时，由 `ops-change-safety` 审批并保留快照和带外控制台。
 - 恢复后复核：运行时/daemon 状态、容器与卷无测试残留、宿主 cgroup/网络/防火墙/存储无残留、证据已脱敏并归档。
@@ -201,23 +201,23 @@
 
 | 编号 | 快照/VM | 运行日期 | 执行人 | 结果（PASS/FAIL/BLOCKED/NOT-RUN） | 证据链接 | 备注 |
 |---|---|---|---|---|---|---|
-| T01 | `pre-linux-container-triage-01` | 未执行 | — | **未执行** | — | 静态矩阵，等待后续 VM 授权 |
-| T02 | `pre-linux-container-triage-02` | 未执行 | — | **未执行** | — | 需 Docker/Podman/权限分支 |
-| T03 | `pre-linux-container-triage-04` | 未执行 | — | **未执行** | — | 需故障容器夹具 |
-| T04 | `pre-linux-container-triage-04` | 未执行 | — | **未执行** | — | 需多 tag/digest 镜像 |
-| T05 | `pre-linux-container-triage-04` | 未执行 | — | **未执行** | — | 需网络/端口/DNS 夹具 |
-| T06 | `pre-linux-container-triage-04` | 未执行 | — | **未执行** | — | 需卷/绑定挂载夹具 |
-| T07 | `pre-linux-container-triage-04` | 未执行 | — | **未执行** | — | 需 cgroup/OOM 夹具 |
-| T08 | `pre-linux-container-triage-04` | 未执行 | — | **未执行** | — | 需日志/healthcheck 夹具 |
-| T09 | `pre-linux-container-triage-02/03` | 未执行 | — | **未执行** | — | 需 rootless/非 root/脱敏夹具 |
-| T10 | `pre-linux-container-triage-01` | 未执行 | — | **未执行** | — | 需可选边界环境或静态标记 |
-| T11 | `pre-linux-container-triage-04` | 未执行 | — | **未执行** | — | 需大规模/慢命令/截断夹具 |
-| T12 | 全部快照 | 未执行 | — | **未执行** | — | 门禁/备份/回滚/24 条误判评审 |
+| T01 | pre-stage4-sec-container-20261223T1235（运行时安装前） | 2026-12-23 | 本地自动验证（用户授权） | PASS | ct_t01.out | 7 探针、246 ms；Docker/Podman 未安装，按“不适用/工具缺失”落状态 |
+| T02 | pre-stage4-runtime-fixtures-20261223T125751 / 夹具阶段 | 2026-12-23 | 本地自动验证（用户授权） | PASS | ct_t02_t10.out | Docker 29.1.3 rootful；Podman 4.9.3 rootless；非 root Docker 请求被拒绝，CLI 缺失分支真实 |
+| T03 | pre-stage4-runtime-fixtures-20261223T125751 / 夹具阶段 | 2026-12-23 | 本地自动验证（用户授权） | PASS | ct_t02_t10.out | exit0/exit1、RestartCount=3、运行态 healthy/unhealthy 已区分；停止后 `State.Health.Status` 可能滞留，按 D5 结合 running/exit/restart/health 日志判定 |
+| T04 | pre-stage4-runtime-fixtures-20261223T125751 / 夹具阶段 | 2026-12-23 | 本地自动验证（用户授权） | PASS | ct_t02_t10.out | tag1/tag2 同 ID/digest，variant 不同 digest，悬空计数 1；未 prune |
+| T05 | pre-stage4-runtime-fixtures-20261223T125751 / 夹具阶段 | 2026-12-23 | 本地自动验证（用户授权） | PASS | ct_t02_t10.out | bridge 映射 127.0.0.1:18080、宿主监听 1；自定义网络 IP 172.18.0.2；Docker 29.1.3 读取 Networks，旧 `.IPAddress` 报 map no entry（D4） |
+| T06 | pre-stage4-runtime-fixtures-20261223T125751 / 夹具阶段 | 2026-12-23 | 本地自动验证（用户授权） | PASS | ct_t02_t10.out | named volume、bind(ro)、匿名卷已取证；`--tmpfs` 仅在 `.HostConfig.Tmpfs`，不在 `.Mounts`（D6） |
+| T07 | pre-stage4-runtime-fixtures-20261223T125751 / 夹具阶段 | 2026-12-23 | 本地自动验证（用户授权） | BLOCKED（OOM 子场景未验证） | ct_t02_t10.out | 限额、stats、PIDs 已实测；busybox awk 在 12MiB 下约 5 分钟未 OOM，人为 kill 后 `OOMKilled=false`/exit 137；该子场景**未执行成功**，不记 PASS（D3） |
+| T08 | pre-stage4-runtime-fixtures-20261223T125751 / 夹具阶段 | 2026-12-23 | 本地自动验证（用户授权） | PASS | ct_t02_t10.out / ct_t09_rootless.out | 日志截尾与 `<redacted>`、空日志 0B、unhealthy health 日志、journal 可读；docker.service 时间未变 |
+| T09 | pre-stage4-runtime-fixtures-20261223T125751 / 夹具阶段 | 2026-12-23 | 本地自动验证（用户授权） | PASS | ct_t09_rootless.out | Docker socket 权限拒绝；rootless Podman 成功运行并脱敏假 secret；Config.User 为空；logdriver=json-file |
+| T10 | pre-stage4-runtime-fixtures-20261223T125751 / 夹具阶段 | 2026-12-23 | 本地自动验证（用户授权） | PASS | ct_t02_t10.out | 无 kubectl/k3s；存在 `/usr/sbin/lxc`（不纳入首批）；IPv6=false、firewalld/SELinux 缺失按范围/工具缺失 |
+| T11 | pre-stage4-runtime-fixtures-20261223T125751 / 夹具阶段 | 2026-12-23 | 本地自动验证（用户授权） | PASS | ct_t11.out / ct_t11_objcap.out | 60 探针截止；82/88/90 秒边界实测；真实 206 容器按 100 项上限保留 100、`truncated=true`；初版表头统计误差已补跑纠正（D7） |
+| T12 | 全部快照 | 2026-12-23 | 本地自动验证（用户授权） | PASS（表格式，未执行变更） | ct_t12.out | L2/L3/L4 容器/卷/网络提案文本与门禁字段齐全；容器/卷/网络数量和 `docker.service` 启动时间前后不变；未执行变更 |
 
-- 本静态阶段不填写动态版本、日期、证据链接或 PASS/FAIL；当前状态统一为未执行 / NOT-RUN。
-- 后续动态阶段必须记录真实 OS/runtime 版本、运行身份、时间、执行人、截图/命令证据链接与失败回归单；没有证据不得改为通过。
+- 2026-12-23 动态结果来自隔离 Ubuntu 24.04.3 Server VM（用户单独授权）。T07 OOM 子场景为 BLOCKED，仍保留未验证说明，不能把本轮记为全量 PASS。
+- 本轮按用户要求保留当前 VM 夹具与测试夹具（206+ 个容器、测试镜像、卷、网络、安全测试用户与 sudoers 文件），暂不回滚快照；审阅后再决定清理或恢复快照。
 - 本矩阵和技能同时约束：版本保持 `0.2.0-alpha.2`，`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`，不修改其他既有技能正文；工具自检最终以 `tools/ops-verify.ps1` 与 `tools/verify.ps1 -Boot` 的结果为准。
 
 ---
 
-*状态：静态矩阵草案（动态未执行）。所有 T01–T12 保持未执行；是否进入隔离 VM 动态测试由用户另行审阅授权。*
+*状态：静态矩阵草案 + 2026-12-23 隔离 Ubuntu 24.04.3 Server 动态验证（T01–T12 条件覆盖，T07 OOM 子场景未执行/BLOCKED）。动态证据与发现见 `H:\DSH\开发日志\dsh-ops-preset-阶段4实机动态验证-Ubuntu-P0安全审计与容器排障-2026-12-23_1340.md`。*

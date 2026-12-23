@@ -141,7 +141,7 @@ description: "Linux 容器排障（Ubuntu 24.04.3 Server 基线，`ubuntu-24.04.
 
 - **有界清单**：`timeout 8s docker ps -a --no-trunc --format '{{.ID}}\t{{.Names}}\t{{.Image}}\t{{.State}}\t{{.Status}}\t{{.Ports}}'`（可用短字段并截断）；Podman 对应 `podman ps -a --format`。Do not 输出全部环境；超过 200 行/100 项截断并标 `truncated=true`。
 - **定向 inspect**：只对候选容器读取 `State`、`Created`、`StartedAt`、`FinishedAt`、`RestartCount`、`ExitCode`、`OOMKilled`、`Health.Status`、`HostConfig.RestartPolicy`、`Image` 等必要字段；不输出完整 JSON/Env。
-- **状态解释**：`Up` 只是进程在运行；`Created`/`Exited`/`Dead`/`Restarting` 说明生命周期；`Status` 中的 `Up X (healthy/unhealthy/health: starting)`、`RestartCount`、创建/启动时间差异、退出码和 OOMKilled 要交叉读取。没有 healthcheck 时写「未检查/不适用」，不写健康。
+- **状态解释**：`Up` 只是进程在运行；`Created`/`Exited`/`Dead`/`Restarting` 说明生命周期；`Status` 中的 `Up X (healthy/unhealthy/health: starting)`、`RestartCount`、创建/启动时间差异、退出码和 OOMKilled 要交叉读取。没有 healthcheck 时写「未检查/不适用」，不写健康。**容器停止后 `State.Health.Status` 可能滞留上次检查结果（实测可显示 unhealthy）；健康判定必须先核对 `State.Running`/生命周期状态，再结合 `ExitCode`、`RestartCount`、`StartedAt`/`FinishedAt` 与 healthcheck 日志时间窗，不能把停止态的单字段当作运行期健康结论。**
 - **名称与身份**：容器短 ID、镜像 digest 和创建时间才是稳定标识；名称可复用，同名多实例要逐个记录。不要仅凭容器名推断业务/版本。
 
 ### G3 镜像、digest、层与存储用量
@@ -154,14 +154,14 @@ description: "Linux 容器排障（Ubuntu 24.04.3 Server 基线，`ubuntu-24.04.
 ### G4 网络、发布端口、IP、DNS 与可达性
 
 - **网络清单**：`docker network ls` 或 `podman network ls`；按目标做定向 `inspect`，只取已发现的网络/容器。
-- **容器网络字段**：inspect 的 `NetworkSettings.Networks` 中只取网络名、IP 前缀/别名（可脱敏）、gateway、端口映射（宿主 IP/端口、容器端口、协议）、network mode（bridge/host/none/custom）；容器 IP 不是宿主可路由地址。
+- **容器网络字段（Docker 29.1.3+）**：遍历 inspect 的 `NetworkSettings.Networks`，按网络名读取 `IPAddress`、`GlobalIPv6Address`、gateway、别名（IP 前缀/别名可脱敏），再取端口映射（宿主 IP/端口、容器端口、协议）与 network mode（bridge/host/none/custom）；容器 IP 不是宿主可路由地址。**不要依赖单一的 `.NetworkSettings.IPAddress`**：Docker 29.1.3 实测该字段可能报 `map has no entry for key "IPAddress"`；仅对缺少 `NetworkSettings.Networks` 的旧版本回退读取，并注明兼容字段来源。可用 `docker inspect --format '{{range $name, $net := .NetworkSettings.Networks}}{{$name}}={{or $net.IPAddress "<none>"}}{{"\n"}}{{end}}' <ID>` 遍历（Podman 对应命令同理）。
 - **宿主监听与发布**：`timeout 8s ss -lntup` 控制输出，核对 `127.0.0.1:port`、`0.0.0.0`/`[::]`、userland proxy、IPv6、NAT/防火墙；`docker ps` 的 PORTS 列只说明发布配置，不能单独证明宿主监听或应用监听。
 - **DNS**：只读取必要的 DNS 配置/测试线索（容器内测试需要只读命令与明确范围）；先区分 host 网络模式、自定义网络、宿主 DNS、服务名解析、`-p` 映射与防火墙；DNS/路由/防火墙修复交 `ops-linux-net-rescue`。
 - **边界**：本组不创建/删除网络，不修改 iptables/nftables、sysctl 或 DNS，不执行 `docker exec` 去“试一下端口”；必要时给出补证命令，不在诊断阶段改网络。
 
 ### G5 挂载、卷、可写层与宿主路径边界
 
-- **挂载字段**：定向 inspect 只取 `Mounts` 的 Type（bind/volume/tmpfs）、Name、Source、Destination、RW/ReadOnly、Propagation；Source 中的个人目录脱敏。必要时用 `findmnt -T <path>` 定向确认宿主挂载/文件系统，不做全量扫描。
+- **挂载字段**：定向 inspect 读取 `Mounts` 的 Type（bind/volume）、Name、Source、Destination、RW/ReadOnly、Propagation；Source 中的个人目录脱敏。**`--tmpfs` 在 Docker 29.1.3 实测不出现在 `.Mounts` 的模板输出中，必须单独读取 `.HostConfig.Tmpfs`（键为容器内路径、值摘要）确认，不能仅凭 Mounts 判无 tmpfs。** 必要时用 `findmnt -T <path>` 定向确认宿主挂载/文件系统，不做全量扫描。
 - **卷清单**：`docker volume ls` 或 Podman 列表；区分命名卷、匿名卷、绑定挂载、tmpfs 和共享卷。只看元数据，不读取卷中业务文件。
 - **持久化解释**：容器可写层在重建/删除后丢失；只有卷/绑定挂载可能保留数据；匿名卷可能随 `rm -v` 一并删除；容器内路径存在不等于宿主文件正确，权限、SELinux/AppArmor、只读、路径拼写和 namespace 都可能不同。
 - **边界**：不执行 `docker cp`、`docker exec` 写入、volume 删除、mount/umount、修改 fstab 或宿主挂载；数据清理交 `ops-linux-disk-clean`，宿主存储交 `ops-linux-storage-manager`。
@@ -194,6 +194,7 @@ description: "Linux 容器排障（Ubuntu 24.04.3 Server 基线，`ubuntu-24.04.
 ## 4. 判定与交叉验证规则
 
 - **至少两个独立证据**：容器「健康」需要状态 + healthcheck/实际探测；端口不通需要宿主监听 + 发布映射 + 容器网络 + 防火墙线索；OOM 需要状态/退出码 + cgroup `memory.events` 或内核证据，单看宿主 `free` 不足。
+- **停止态健康字段可能滞留**：容器停止后 `State.Health.Status` 可能是上次检查的残留值（实测可滞留 unhealthy）；判定运行期健康必须同时核对 `State.Running`/生命周期状态、`ExitCode`、`RestartCount`、`StartedAt`/`FinishedAt` 与 healthcheck 日志时间窗，不能把停止态的单字段当成当前健康结论。
 - **宿主视角与容器内视角必须分开**：宿主 `ss`/cgroup/`/proc`/`journalctl` 与容器内 `ps`/`ss`/`df`/`free` 不可混用；本技能 L0 不进入容器执行命令，需要容器内证据时只提出后续补证。
 - **稳定标识**：使用容器短 ID、镜像 digest、卷名、网络名、创建/启动时间；名称可复用，不能只凭 `Up`/容器名判定对象。
 - **运行时语义差异**：Docker Engine 与 Podman（rootful/rootless）在 daemon/socket、network backend、storage driver、cgroup、DNS 和服务命名上不同；某命令失败写「工具缺失/不适用/不确定」，不要当另一个 runtime 的结果。
@@ -279,7 +280,7 @@ description: "Linux 容器排障（Ubuntu 24.04.3 Server 基线，`ubuntu-24.04.
 19. 加入 docker 组只是方便查日志；docker/rootful socket 访问等同高权限，不能自动 sudo 或输出敏感 inspect。
 20. Podman 是 Docker 的别名；rootless/rootful、网络后端、存储路径、socket 与容器命名空间都不同。
 21. `docker logs` 为空就是应用没有日志；log driver 为 none/journald、轮转、时间范围、容器未启动、view 权限都会导致空输出。
-22. 健康检查失败一定是应用故障；healthcheck 命令缺失、curl 不存在、网络/DNS、超时或检查脚本配置错误也会失败。
+22. 健康检查失败一定是应用故障；healthcheck 命令缺失、curl 不存在、网络/DNS、超时或检查脚本配置错误也会失败；容器停止后 `State.Health.Status` 还可能滞留异常旧值，停止态单字段不等于运行期健康。
 23. 端口不通只查宿主防火墙；容器 network 模式、端口发布、容器内 DNS/监听、userland proxy、IPv4/IPv6 都要分别核对。
 24. 只要没看到“异常”日志就是正常，或把 systemd/k8s 容器与 Docker/Podman 容器混为一谈；日志盲区、驱动差异、Kubernetes/k3s、LXC 等未覆盖运行时要明确标“未检查/不适用”。
 
@@ -315,12 +316,12 @@ description: "Linux 容器排障（Ubuntu 24.04.3 Server 基线，`ubuntu-24.04.
 ## 12. 测试摘要、引用与验收计划
 
 - 测试矩阵：`docs/linux-container-triage-test-matrix.md`，沿用 8 节结构：目标与边界、资产与前置、T01–T12 总览、运行约定/记录、逐用例细节、失败判定、快照与清理、动态结果回填。
-- 基线：Ubuntu 24.04.3 Server；建议隔离 VM 快照名 `pre-linux-container-triage-01` 至 `pre-linux-container-triage-04`；本轮不启动 VM，T01–T12 全部标记**未执行**，不声称动态通过。
+- 基线：Ubuntu 24.04.3 Server；建议隔离 VM 快照名 `pre-linux-container-triage-01` 至 `pre-linux-container-triage-04`；2026-12-23 另获授权在隔离 Ubuntu 24.04.3 Server VM 上完成动态验证（T01–T12，T07 OOM 子场景**未执行**、部分阻塞；见测试矩阵第 8 节和动态验证日志），不将部分结果声称全量通过。
 - T01–T12 覆盖：干净基线/无 runtime、Docker/Podman 识别与权限、容器状态/健康/重启/退出、镜像/digest/存储、网络/端口/DNS、挂载/卷/可写层、cgroup/限额/OOM、日志/健康检查/runtime 服务、非 root/凭据脱敏、可选发行版/容器范围边界、预算/超时/截断/规模、风险门禁/备份回滚/复验和 24 条误判。
-- 静态验收：SKILL 12 节齐全；G0–G8 与 90 秒/60 探针表一致；8 个统一状态、L0–L4、三道闸门、带外控制台、快照、延时回滚、24 条误判齐全；测试矩阵引用和“未执行”标记一致。
-- 计数验收：34 份技能（common 4 / win 19 / linux 11；Windows 视图 23 / Linux 视图 15 / allskill 34）；`tools/ops-verify.ps1` 的菜单/`$menuMap`/`$skillSpec`/平台期望/总数/递归计数/5e7 矩阵断言及双自检通过。
+- 静态验收：SKILL 12 节齐全；G0–G8 与 90 秒/60 探针表一致；8 个统一状态、L0–L4、三道闸门、带外控制台、快照、延时回滚、24 条误判齐全；测试矩阵引用与“未执行/已执行”标记及动态结果一致。
+- 计数验收：40 份技能（common 4 / win 23 / linux 13；Windows 视图 27 / Linux 视图 17 / allskill 40）；`tools/ops-verify.ps1` 的菜单/`$menuMap`/`$skillSpec`/平台期望/总数/递归计数/矩阵断言及双自检通过。
 - 版本：保持 `0.2.0-alpha.2`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；不修改 `package.json`、`tools/verify.ps1`、`tools/win-provenance.ps1` 或其他既有技能正文。
-- 所有 T 用例的动态执行、容器/网络/卷夹具、快照和权限角色将在后续单独授权后补充；本静态阶段不运行 Docker/Podman 写命令，不启动测试 VM。
+- 2026-12-23 已授动态验证：安全审计 T01/T11/T12 通过，容器 T01–T12 按条件覆盖（T07 OOM 子场景 BLOCKED；T11 以 206 个容器实测 100 项对象截断）；隔离 VM 夹具/快照保留，后续按用户审阅结论处理。
 
 ---
 
@@ -332,8 +333,8 @@ description: "Linux 容器排障（Ubuntu 24.04.3 Server 基线，`ubuntu-24.04.
 - **G1**：`systemctl is-active docker containerd podman.socket podman.service 2>/dev/null || true`；`docker version --format '{{.Server.Version}}'`；`docker info --format '{{.ServerVersion}} {{.Driver}} {{.LoggingDriver}} {{.CgroupDriver}} {{.CgroupVersion}}'`；Podman 对应 `podman version`/`podman info --format` 的定向字段；受限 `journalctl`。
 - **G2**：`docker ps -a --format '{{.ID}}\t{{.Names}}\t{{.Image}}\t{{.State}}\t{{.Status}}\t{{.Ports}}'`（限制输出）；对确定容器执行 `docker inspect --format` 只取状态、时间、重启、退出、health、restart policy、image digest 等字段；Podman 对应。
 - **G3**：`docker image ls --digests`；`docker system df`（必要时 `-v` 但限制）；Podman 对应；不用 prune。
-- **G4**：`docker network ls`；定向 `docker network inspect --format` 与容器网络字段；宿主 `ss -lntup` 限定行数；不要输出容器 IP 全集和 secrets。
-- **G5**：定向 `docker inspect --format '{{json .Mounts}}'` 后只取类型/目标/只读摘要；`docker volume ls`；`findmnt -T` 定向宿主挂载。
+- **G4**：`docker network ls`；定向 `docker network inspect --format` 与容器网络字段（遍历 `.NetworkSettings.Networks` 取 IP/gateway/别名；旧版本缺少 Networks 时才回退 `.NetworkSettings.IPAddress` 并标注兼容）；宿主 `ss -lntup` 限定行数；不要输出容器 IP 全集和 secrets。
+- **G5**：定向 `docker inspect --format '{{json .Mounts}}'` 后只取类型/目标/只读摘要；同时读取 `.HostConfig.Tmpfs` 确认 `--tmpfs`（Docker 29.1.3 实测 `.Mounts` 不含 tmpfs）；`docker volume ls`；`findmnt -T` 定向宿主挂载。
 - **G6**：定向 `HostConfig` 的 memory/cpu/pids 字段；`docker stats --no-stream --no-trunc` 一次；按已确认 cgroup 路径读取有限 `memory.current`/`memory.max`/`memory.events`/`cpu.stat`/`pids.current`/`pids.max`。
 - **G7**：`docker logs --tail 80 --timestamps <ID>`（最多 3 个容器）；`journalctl -u docker -u containerd --since '-1 hour' -n 120`；`journalctl -k` 只取 OOM/overlay/network/storage 等限行摘要；只读 healthcheck 最近结果。
 - **G8**：不运行新对象探针；汇总状态、证据和边界。
@@ -402,4 +403,4 @@ description: "Linux 容器排障（Ubuntu 24.04.3 Server 基线，`ubuntu-24.04.
 
 ---
 
-*本技能以 Ubuntu 24.04.3 Server 为首批完整基线；所有写入、删除、重启、cgroup/网络/卷/镜像变更均按 L1–L4 与 `ops-change-safety` 三道闸门执行。T01–T12 静态未执行，动态结果另行回填 `docs/linux-container-triage-test-matrix.md`。*
+*本技能以 Ubuntu 24.04.3 Server 为首批完整基线；所有写入、删除、重启、cgroup/网络/卷/镜像变更均按 L1–L4 与 `ops-change-safety` 三道闸门执行。2026-12-23 已在隔离 VM 按授权执行 T01–T12 动态验证（T07 OOM 子场景未执行/BLOCKED），结果与限制回填 `docs/linux-container-triage-test-matrix.md` 第 8 节。*
