@@ -259,9 +259,9 @@ description: "Linux 备份与恢复（Ubuntu 24.04.3 Server 基线，`ubuntu-24.
 
 ## 12. 测试摘要、引用与验收计划
 
-- 当前阶段只做静态实现；独立测试矩阵位于 `docs/linux-backup-recovery-test-matrix.md`，覆盖 T01–T12，所有动态用例状态默认“未执行”。
-- 静态验收：12 节结构、G0–G8、90 秒/60 探针、8 个统一状态、L0–L4、三道闸门、24 条误判、截断/脱敏、备份/回滚/复验、菜单/文档计数 39 与 `tools/ops-verify.ps1` 断言；另运行 `tools/verify.ps1 -Boot`。
-- 动态测试需单独授权，在隔离 Ubuntu 24.04.3 Server VM 中进行，使用 `pre-linux-backup-recovery-01` 至 `-04` 等已验证快照；不在测试 VM 外操作真实备份数据。
+- 已完成 Ubuntu 24.04.3 Server 首轮实机动态验证（2026-12-24，隔离测试 VM，基础快照 `pre-stage4-sec-container-20261223T1235`）；T01–T12 的实测结果与限制已回填到独立测试矩阵 `docs/linux-backup-recovery-test-matrix.md` 第 8 节。实测摘要：T01 为 28 探针 / 1,028 ms；T11 的 60 探针上限、82/88/90 秒阈值与 `<redacted>` 脱敏通过；T12 为 104 ms 且三道闸门齐全；T02–T10 合计 54 探针 / 755 ms。工具缺失（restic、borg、duplicity、anacron、quota、zfs）、T04 btrfs/ZFS 未验证、T05/T06 仓库/增量链与实际恢复未执行、T07 缺少内核 I/O 证据判为“不确定”等均按实测标注；未执行实际恢复、删除或保留策略变更。
+- 本地自检：12 节结构、G0–G8、90 秒/60 探针、8 个统一状态、L0–L4、三道闸门、24 条误判、截断/脱敏、备份/回滚/复验、40 份技能计数（common 4 / win 23 / linux 13；Windows 视图 27、Linux 视图 17、allskill 40）与 `tools/ops-verify.ps1` 断言；另运行 `tools/verify.ps1 -Boot`。
+- 本轮动态测试在用户单独授权的隔离 Ubuntu 24.04.3 Server VM 中执行；使用基础快照 `pre-stage4-sec-container-20261223T1235`，夹具保留且未逐用例创建/恢复 `pre-linux-backup-recovery-01` 至 `-04` 检查点；后续复测按测试矩阵第 2 节的快照约定执行。动态证据保存在本地验证目录；未执行真实恢复，不在测试 VM 外操作真实备份数据。
 
 ---
 
