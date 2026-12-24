@@ -16,6 +16,23 @@ L0 取证包：全部命令只读、不改状态、不做无界遍历。按现�
 - 采样类（`vmstat`/`iostat`/`pidstat`）跑 3 次或 1,3 采样，单点无意义。
 - 只读证据也可能含敏感信息（`/etc/shadow` 只有哈希、私钥、token）。**不要 `cat` 全文贴进报告**，只记存在性与元数据；确需引用时打码。
 
+## 报告用脱敏过滤器（可执行）
+
+D2/D14 等输出在写入报告或粘贴聊天前先经过下列 `redact` 过滤；账号名/家目录另行替换为 `<acct-N>`/`<home>`，原始完整输出只留在本地受控目录，不直接贴出。
+
+```bash
+redact() {
+  sed -E \
+    -e 's/^([[:space:]]*)(Environment)=.*/\1\2=<redacted>/' \
+    -e 's/^([[:space:]]*)(User|Group)=.*/\1\2=<redacted>/' \
+    -e 's/^([[:space:]]*)(allowusers|allowgroups|denyusers|denygroups)[[:space:]].*/\1\2 <redacted>/' \
+    -e 's/(--?(password|passwd|pwd|token|secret|api[_-]?key)[= ]+)[^[:space:]]+/\1<redacted>/g' \
+    -e 's/(^|[[:space:]])(password|passwd|pwd|token|secret|api[_-]?key)=[^[:space:]]+/\1\2=<redacted>/g' \
+    -e 's|(Bearer[[:space:]]+)[A-Za-z0-9._~+/-]+=*|\1<redacted>|g' \
+    -e 's#(https?://)[^/@[:space:]]+@#\1<redacted>@#g'
+}
+```
+
 ---
 
 ## D1 身份与系统基线
@@ -39,10 +56,10 @@ systemctl --failed --no-pager
 systemctl list-units --type=service --state=running --no-pager | head -40
 systemctl list-units --type=service --all --no-pager | awk '$3=="loaded" && $4=="inactive"' | head -20
 systemctl list-timers --all --no-pager | head -20
-# 单个单元的真相：来源文件、真实 ExecStart、运行账号、最近状态
-systemctl cat UNIT.service | head -40
-systemctl show UNIT.service -p FragmentPath -p ExecStart -p User -p Group -p Restart -p ActiveEnterTimestamp -p NRestarts
-systemctl status UNIT.service --no-pager -l | head -20
+# 单个单元的真相：来源文件、真实 ExecStart、运行账号、最近状态（先执行上方 redact）
+systemctl cat UNIT.service 2>/dev/null | head -40 | redact
+systemctl show UNIT.service -p FragmentPath -p ExecStart -p User -p Group -p Restart -p ActiveEnterTimestamp -p NRestarts | redact
+systemctl status UNIT.service --no-pager -l | head -20 | redact
 ```
 
 判读：`failed` 单元是明确发现（中/高看影响面）；`enabled` 但 `inactive` 的服务是「本该在跑却没跑」；`NRestarts` 很大 = 反复崩；`ExecStart` 指向 `/tmp`、`/home`、`/var/tmp` 属来源可疑，先取证（`FragmentPath`、mtime、属主、包归属）再定性。
@@ -204,8 +221,8 @@ iptables -S 2>/dev/null | head -20; nft list chain inet filter input 2>/dev/null
 cat /etc/os-release | egrep '^(NAME|VERSION)'
 # Debian/Ubuntu
 apt-get -s upgrade 2>/dev/null | tail -5; ls /var/run/reboot-required 2>/dev/null && cat /var/run/reboot-required.pkgs 2>/dev/null | head
-# RHEL 系
-dnf -q check-update 2>/dev/null | tail -10; needs-restarting -r 2>/dev/null; dnf history | head -8
+# RHEL 系（--cacheonly 不刷新元数据，保持 L0 只读）
+dnf --cacheonly -q check-update 2>/dev/null | tail -10; needs-restarting -r 2>/dev/null; dnf --cacheonly -q history list 2>/dev/null | head -8
 rpm -qa --last 2>/dev/null | head -10
 dpkg -l | awk '/^ii/{print $2,$3}' | head -5
 # 第三方源与内核
@@ -214,24 +231,37 @@ rpm -qa kernel 2>/dev/null | sort -V | tail -3; dpkg -l 'linux-image-*' 2>/dev/n
 uname -r
 ```
 
-`apt-get -s upgrade` 带 `-s` 才是只读；不带就是真装。`reboot-required` 存在 = 补丁半装（内核/库已更新、进程仍在旧版本），能解释「刚打完补丁反而异常」。跑的内核版本比已装的最新内核旧很多，属低-中，记账。
+`apt-get -s upgrade` 带 `-s` 才是只读；不带就是真装。`reboot-required` 存在 = 补丁半装（内核/库已更新、进程仍在旧版本），能解释「刚打完补丁反而异常」。跑的内核版本比已装的最新内核旧很多，属低-中，记账。`dnf --cacheonly` 无缓存、无权限或工具缺失时写「未检查/无权限/工具缺失」，不自动刷新；DNF/RPM 与 ZYPP/RPM 的锁、仓库、更新和补丁明细深挖交 `ops-linux-package-manager`。
 
 ## D14 账号、权限与强制访问控制
 
 ```bash
-awk -F: '$3>=1000 && $3<65534 {print $1,$3,$6,$7}' /etc/passwd
-awk -F: '$2 ~ /^\$/ {print $1}' /etc/shadow 2>/dev/null | head
-getent group sudo wheel 2>/dev/null; grep -E '^(sudo|wheel)' /etc/group
+# 先执行上方 redact；账号名与家目录使用稳定占位符
+awk -F: '$3>=1000 && $3<65534 {print "acct-"$3, $3, ($6 ~ /^\/home\// ? "/home/<acct>" : $6), $7}' /etc/passwd | head -21
+# 密码状态只做计数：passwd -S 第 2 列（PS=已设、LK=锁定、NP=无密码）；不直接读 /etc/shadow
+getent passwd | awk -F: '$3>=1000 && $3<65534 {print $1}' | head -n 20 | while IFS= read -r u; do passwd -S "$u" 2>/dev/null; done | awk '{c[$2]++} END{for(k in c) print "status=" k, "count=" c[k]}'
+for g in sudo wheel; do getent group "$g" 2>/dev/null | awk -F: '{n=($4==""?0:split($4,a,",")); print $1 " member_count=" n}'; done
 visudo -c 2>/dev/null | head -3; ls -l /etc/sudoers.d/ 2>/dev/null
-sshd -T 2>/dev/null | egrep '^(permitrootlogin|passwordauthentication|pubkeyauthentication|port|allowusers)' 
-ls -l ~/.ssh 2>/dev/null; find /home -maxdepth 3 -name authorized_keys -mtime -30 2>/dev/null | head
+sshd -T 2>/dev/null | egrep '^(permitrootlogin|passwordauthentication|pubkeyauthentication|port|allowusers|allowgroups)' | redact
+ls -l ~/.ssh 2>/dev/null | head -20
+find /home -maxdepth 3 -name authorized_keys -mtime -30 2>/dev/null | sed -E 's#^/home/[^/]+/#/home/<acct>/#; s#^/root/#<home>/#' | head
 # SUID / 世界可写（限深限目录，不许 / 全盘）
 find /usr /bin /sbin -xdev -perm -4000 -type f 2>/dev/null | head -30
 find /etc /var/www -xdev -perm -o+w -type f 2>/dev/null | head -20
 getenforce 2>/dev/null; aa-status 2>/dev/null | head -5; sestatus 2>/dev/null | head -5
 ```
 
-`PermitRootLogin yes` + `PasswordAuthentication yes` + SSH 暴露在公网 = 高（爆破面）；`find` 一律带 `-xdev` 与限定目录，`/` 全盘 `find -perm` 属伪只读。SELinux/AppArmor 处于 `disabled`/未加载 = 主机层少一道约束（观察）。
+`PermitRootLogin yes` + `PasswordAuthentication yes` + SSH 暴露在公网 = 高（爆破面）；`find` 一律带 `-xdev` 与限定目录，`/` 全盘 `find -perm` 属伪只读。SELinux/AppArmor 处于 `disabled`/未加载 = 主机层少一道约束（观察）。D14 账号以 `acct-<uid>` 表示，密码状态只输出计数，不直接读取 `/etc/shadow`；无输出按无权限/工具缺失记录，不写正常。
+
+---
+
+## P1 主题深挖交接（入口层只给线索，不复制主责能力）
+
+- 性能/负载、CPU/内存/swap、I/O wait、PSI、OOM、cgroup 资源限额 → `ops-linux-perf-triage`
+- 软件包状态/仓库/锁/依赖/更新与补丁明细（含 DNF/RPM、ZYPP/RPM）→ `ops-linux-package-manager`
+- 进程身份/父子链、线程、cgroup→systemd unit 映射、信号控制风险 → `ops-linux-process-manager`
+- 账户/sudoers、SSH、登录记录、防火墙策略、SELinux/AppArmor、补丁基线 → `ops-linux-security-audit`
+- 网络连通性/防火墙修复、服务生命周期、磁盘容量/清理、存储健康、容器运行时、定时任务、备份恢复仍按既有分工转交 `ops-linux-net-rescue` / `ops-linux-service-manager` / `ops-linux-disk-clean` / `ops-linux-storage-manager` / `ops-linux-container-triage` / `ops-linux-scheduler` / `ops-linux-backup-recovery`。
 
 ---
 
@@ -249,7 +279,7 @@ getenforce 2>/dev/null; aa-status 2>/dev/null | head -5; sestatus 2>/dev/null | 
 
 ## 盲区与假设
 
-- 非 root 时先声明，再给替代读法：`ss -p` 无进程名 → 用 `lsof -i -P -n`（若无）或记 PID 从 `/proc` 反查；`/var/log/secure` 读不到 → 用 `journalctl -u sshd`；`/etc/shadow` 读不到 → 只记「不可读」。
+- 非 root 时先声明，再给替代读法：`ss -p` 无进程名 → 用 `lsof -i -P -n`（若无）或记 PID 从 `/proc` 反查；`/var/log/secure` 读不到 → 用 `journalctl -u sshd`；D14 的 `passwd -S` 读不到时写「无权限/工具缺失」，不直接读取 `/etc/shadow`。
 - 容器内：`dmesg`/`/proc/meminfo`/`systemctl` 往往是宿主裁剪视图，结论要标注「容器视角」，不得直接当宿主结论。
 - 每条推断写反证条件：「若 X 成立，则 Y 命令应输出 Z；不是 Z 就作废」。
 - 「未验证」写清：没查什么、为什么没查、补查的最小命令。
@@ -288,7 +318,7 @@ schedule_create(
 
 ## 证据落盘
 
-单文件 `host_info-<TAG>-<YYYY-MM-DD>.md`：① 主机与时间（含时区、是否容器）② 每条命令 + 原始输出 ③ 分级发现（引用上表某行）④ 盲区 ⑤ 下一步。命令必须可整段复制重跑。
+单文件 `host_info-<TAG>-<YYYY-MM-DD>.md`：① 主机与时间（含时区、是否容器）② 每条命令 + 脱敏后的关键输出（原始输出只存本地受控 raw 目录）③ 分级发现（引用上表某行）④ 盲区 ⑤ 下一步。命令必须可整段复制重跑。
 
 >200 行的输出：正文只留判定行 + 总条数，全量另存 `reports/raw-<TAG>-<YYYY-MM-DD>/<序号>.txt`。
 

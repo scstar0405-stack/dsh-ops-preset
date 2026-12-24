@@ -532,11 +532,16 @@ $skillSpec = @(
       'Linux 主机 14 维', 'D14', 'systemctl --failed', 'ss -lntup', 'journalctl', 'nft list ruleset',
       'df -i', 'oom-kill', '/var/crash', 'lsmod', '判定阈值与分级', '盲区与假设',
       'L0 只读', '免授权', '无界遍历', 'find /', '伪只读',
-      'host_info-<TAG>-<YYYY-MM-DD>.md', 'schedule_create', 'FREQ=DAILY') }
+      'host_info-<TAG>-<YYYY-MM-DD>.md', 'schedule_create', 'FREQ=DAILY',
+      '报告用脱敏过滤器', 'redact()', '| redact', 'dnf --cacheonly -q check-update',
+      'P1 主题深挖交接', 'ops-linux-perf-triage', 'ops-linux-package-manager',
+      'ops-linux-process-manager', 'ops-linux-security-audit') }
   @{ Name = 'ops-linux-quick-triage'; Dir = 'linux'; MinBytes = 6000; Needles = @(
       '5 组探针', 'host_info-LINUX-QUICK', 'dmesg', 'oom-kill', '/var/crash',
       'journalctl -p err', 'systemctl --failed', 'ss -tulnp', 'nft list ruleset',
-      '分级', '按需加载', '不主动', 'L0', '伪只读', 'find /') }
+      '分级', '按需加载', '不主动', 'L0', '伪只读', 'find /',
+      'P1 深挖交接', 'ops-linux-perf-triage', 'ops-linux-package-manager',
+      'ops-linux-process-manager', 'ops-linux-security-audit') }
   @{ Name = 'ops-linux-net-rescue'; Dir = 'linux'; MinBytes = 18000; Needles = @(
       'Linux 网络急救', 'G0–G8', 'G0', 'G8', '正常', '异常', '不确定', '未检查',
       '无权限', '不适用', '工具缺失', '超时或部分完成', '90 秒', '60 条',
@@ -609,7 +614,10 @@ $skillSpec = @(
       'Ubuntu 24.04.3 Server', 'ubuntu-24.04.3-live-server-amd64.iso',
       'apt-get update', 'apt-get install', 'apt-cache', 'dpkg --audit', 'dpkg-query', 'NO_PUBKEY',
       'pre-linux-package-manager', 'docs/linux-package-manager-test-matrix.md', 'ops-change-safety',
-      'ops-linux-host-triage', 'ops-linux-quick-triage', '<redacted>') }
+      'ops-linux-host-triage', 'ops-linux-quick-triage', '<redacted>',
+      'DNF/RPM 只读分支', 'ZYPP/RPM 只读分支', '--cacheonly', '--no-refresh',
+      'dnf --cacheonly -q check-update', 'dnf5', 'zypper --no-refresh',
+      'updateinfo', 'advisory', 'list-patches', '静态设计', 'T01–T14') }
   @{ Name = 'ops-linux-scheduler'; Dir = 'linux'; MinBytes = 40000; Needles = @(
       'Linux 定时任务管家', 'G0–G8', 'G0', 'G8', '正常', '异常', '不确定', '未检查',
       '无权限', '不适用', '工具缺失', '超时或部分完成', '90 秒', '60 条', '8 个统一状态',
@@ -670,7 +678,8 @@ $skillSpec = @(
       'Ubuntu 24.04.3 Server', 'sudoers', 'SSH', 'ufw', 'nftables', 'iptables',
       'SELinux', 'AppArmor', 'auditd', 'sshd -T', 'lastb',
       'pre-linux-security-audit', 'docs/linux-security-audit-test-matrix.md',
-      'ops-change-safety', 'ops-linux-host-triage', 'ops-linux-quick-triage', '<redacted>') }
+      'ops-change-safety', 'ops-linux-host-triage', 'ops-linux-quick-triage', '<redacted>',
+      '非 systemd 边界', 'RHEL/SUSE 的补丁明细', 'ops-linux-package-manager', 'T01–T13') }
   @{ Name = 'ops-linux-backup-recovery'; Dir = 'linux'; MinBytes = 30000; Needles = @(
       'Linux 备份与恢复', 'G0–G8', 'G0', 'G8', '正常', '异常', '不确定', '未检查',
       '无权限', '不适用', '工具缺失', '超时或部分完成', '90 秒', '60', '8 个统一状态',
@@ -884,12 +893,13 @@ if (Test-Path $pkgMgrDocPath) {
   $pkgMgrDoc = [IO.File]::ReadAllText($pkgMgrDocPath, [Text.Encoding]::UTF8)
   Check 'Linux 软件包管家测试矩阵 ≥ 12000 B' ((Get-Item $pkgMgrDocPath).Length -ge 12000) ("实际 {0} B" -f (Get-Item $pkgMgrDocPath).Length)
   foreach ($n in @(
-      'Ubuntu 24.04.3 Server', 'ubuntu-24.04.3-live-server-amd64.iso', 'G0–G8', 'T01–T12',
+      'Ubuntu 24.04.3 Server', 'ubuntu-24.04.3-live-server-amd64.iso', 'G0–G8', 'T01–T14',
       '8 个统一状态', 'L0–L4', '三道闸门', '带外控制台', '快照', '回滚', '复验',
       '24 条', '工具缺失', '无权限', '不适用', '未检查', '超时或部分完成',
-      '<redacted>', 'T01', 'T12', 'pre-linux-package-manager', '恢复', '脱敏', '未执行',
+      '<redacted>', 'T01', 'T12', 'T13', 'T14', 'pre-linux-package-manager', '恢复', '脱敏', '未执行',
       'apt-get update', 'apt-get install', 'apt-cache', 'dpkg --audit', 'dpkg-query', 'NO_PUBKEY',
-      'pin', 'hold', 'autoremove', 'half-configured'
+      'pin', 'hold', 'autoremove', 'half-configured',
+      'dnf --cacheonly', 'zypper --no-refresh', '静态设计', 'DNF/RPM', 'ZYPP/RPM'
   )) {
     Check ("Linux 软件包管家测试矩阵含「{0}」" -f $n) ($pkgMgrDoc.Contains($n))
   }
@@ -900,6 +910,25 @@ if (Test-Path $pkgMgrSkillPath) {
   $pkgMgrSection9 = [regex]::Match($pkgMgrSkill, '(?ms)^## 9\..*?(?=^## 10\.)').Value
   $pkgMgrMisjudgments = [regex]::Matches($pkgMgrSection9, '(?m)^\d+\. ').Count
   Check 'Linux 软件包管家常见误判恰为 24 条' ($pkgMgrMisjudgments -eq 24) ("实际 {0} 条" -f $pkgMgrMisjudgments)
+  Check 'Linux 软件包管家含 DNF/RPM 与 ZYPP/RPM 只读分支' ($pkgMgrSkill.Contains('DNF/RPM 只读分支') -and $pkgMgrSkill.Contains('ZYPP/RPM 只读分支'))
+  Check 'Linux 软件包管家分支含 cache-only 与 no-refresh' ($pkgMgrSkill.Contains('--cacheonly') -and $pkgMgrSkill.Contains('--no-refresh') -and $pkgMgrSkill.Contains('dnf5') -and $pkgMgrSkill.Contains('rpm -q'))
+  Check 'Linux 软件包管家分支限定静态设计与待 VM 验证' ($pkgMgrSkill.Contains('静态设计') -and $pkgMgrSkill.Contains('待对应发行版 VM 验证'))
+}
+
+# ── 5e4b. Linux 入口技能 P1 交接与只读脱敏修正 ──────────────────────────────
+$linuxHostTriageSkillPath = Join-Path $BundleRoot 'OPSskill\linux\ops-linux-host-triage\SKILL.md'
+$linuxQuickTriageSkillPath = Join-Path $BundleRoot 'OPSskill\linux\ops-linux-quick-triage\SKILL.md'
+if (Test-Path $linuxHostTriageSkillPath) {
+  $linuxHostTriageSkill = [IO.File]::ReadAllText($linuxHostTriageSkillPath, [Text.Encoding]::UTF8)
+  Check 'Linux 主机分诊 D13 使用 cache-only dnf 查询' ($linuxHostTriageSkill.Contains('dnf --cacheonly -q check-update'))
+  Check 'Linux 主机分诊不含无缓存限定的 dnf check-update' (-not [regex]::IsMatch($linuxHostTriageSkill, '(?m)^dnf\s+-q\s+check-update'))
+  Check 'Linux 主机分诊 D2/D14 含可执行 redact 与 passwd -S' ($linuxHostTriageSkill.Contains('redact()') -and $linuxHostTriageSkill.Contains('| redact') -and $linuxHostTriageSkill.Contains('passwd -S'))
+  Check 'Linux 主机分诊 D14 不直接读 /etc/shadow 原命令' (-not $linuxHostTriageSkill.Contains('awk -F: ''$2 ~ /^\$/ {print $1}'' /etc/shadow'))
+  Check 'Linux 主机分诊含四项 P1 深挖交接' ($linuxHostTriageSkill.Contains('ops-linux-perf-triage') -and $linuxHostTriageSkill.Contains('ops-linux-package-manager') -and $linuxHostTriageSkill.Contains('ops-linux-process-manager') -and $linuxHostTriageSkill.Contains('ops-linux-security-audit'))
+}
+if (Test-Path $linuxQuickTriageSkillPath) {
+  $linuxQuickTriageSkill = [IO.File]::ReadAllText($linuxQuickTriageSkillPath, [Text.Encoding]::UTF8)
+  Check 'Linux 快检含四项 P1 深挖交接' ($linuxQuickTriageSkill.Contains('ops-linux-perf-triage') -and $linuxQuickTriageSkill.Contains('ops-linux-package-manager') -and $linuxQuickTriageSkill.Contains('ops-linux-process-manager') -and $linuxQuickTriageSkill.Contains('ops-linux-security-audit'))
 }
 
 # ── 5e5. Linux 定时任务管家测试矩阵（Ubuntu 24.04.3 Server） ─────────────────
@@ -1045,10 +1074,11 @@ if (Test-Path $linuxSecDocPath) {
   Check 'Linux 安全审计测试矩阵 ≥ 12000 B' ((Get-Item $linuxSecDocPath).Length -ge 12000) ("实际 {0} B" -f (Get-Item $linuxSecDocPath).Length)
   foreach ($n in @(
       'Ubuntu 24.04.3 Server', 'sudoers', 'SSH', 'ufw', 'nftables', 'SELinux', 'AppArmor',
-      'auditd', 'G0–G8', 'T01–T12', '8 个统一状态', 'L0–L4', '三道闸门', '带外控制台',
+      'auditd', 'G0–G8', 'T01–T13', '8 个统一状态', 'L0–L4', '三道闸门', '带外控制台',
       '延时回滚', 'VM 快照', '回滚', '复验', '24 条', '工具缺失', '无权限', '不适用',
-      '未检查', '超时或部分完成', '<redacted>', 'T01', 'T12', 'pre-linux-security-audit',
-      '恢复', '脱敏', '未执行', 'ss -lntup', 'sshd -T', 'lastb'
+      '未检查', '超时或部分完成', '<redacted>', 'T01', 'T12', 'T13', 'pre-linux-security-audit',
+      '恢复', '脱敏', '未执行', 'ss -lntup', 'sshd -T', 'lastb',
+      '非 systemd', 'ops-linux-package-manager', '静态设计'
   )) {
     Check ("Linux 安全审计测试矩阵含「{0}」" -f $n) ($linuxSecDoc.Contains($n))
   }
@@ -1062,6 +1092,7 @@ if (Test-Path $linuxSecSkillPath) {
   $linuxSecSection9 = [regex]::Match($linuxSecSkill, '(?ms)^## 9\..*?(?=^## 10\.)').Value
   $linuxSecMisjudgments = [regex]::Matches($linuxSecSection9, '(?m)^\d+\. ').Count
   Check 'Linux 安全审计常见误判恰为 24 条' ($linuxSecMisjudgments -eq 24) ("实际 {0} 条" -f $linuxSecMisjudgments)
+  Check 'Linux 安全审计含非 systemd 边界与 RHEL/SUSE 补丁交接' ($linuxSecSkill.Contains('非 systemd 边界') -and $linuxSecSkill.Contains('RHEL/SUSE 的补丁明细') -and $linuxSecSkill.Contains('ops-linux-package-manager'))
 }
 
 # ── 5e11. Windows Server 故障转移群集排障测试矩阵（Windows Server 2022/2025） ─

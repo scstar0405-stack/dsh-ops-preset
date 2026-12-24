@@ -1,20 +1,20 @@
 ---
 name: ops-linux-package-manager
-description: "Linux 软件包管家（Ubuntu 24.04.3 Server 基线）：面向 Linux 主机的 apt/dpkg 软件包事务锁、包数据库与半配置状态、仓库/密钥信任、依赖闭包、版本/架构/pin、更新历史、内核/重启影响与安装/升级/降级/卸载前门禁；按 G0–G8、90 秒总预算、60 条顶层探针、8 个统一状态执行；任何软件包安装/升级/降级/卸载、元数据刷新、hold/pin、仓库或密钥、锁修复与重启动作都按 L1–L4 与三道闸门处理，固定带外控制台、可验证 VM 快照与可取消延时回滚。仅在用户点名 Linux软件包管家.skill / LinuxPackageManager.skill / ops-linux-package-manager，或遇到 apt/dpkg 锁、包数据库损坏、半配置、源/签名、依赖冲突、版本/pin 或更新/升级风险时加载正文。"
+description: "Linux 软件包管家（Ubuntu 24.04.3 Server 首批验证基线；RHEL/Fedora/Rocky 的 dnf/rpm 与 SUSE/openSUSE 的 zypper/rpm 只读分支为静态设计、待对应 VM 验证）：面向 Linux 主机的软件包事务锁、包数据库与半配置状态、仓库/密钥信任、依赖闭包、版本/架构/pin、更新历史、内核/重启影响与安装/升级/降级/卸载前门禁；按 G0–G8、90 秒总预算、60 条顶层探针、8 个统一状态执行；任何软件包安装/升级/降级/卸载、元数据刷新、hold/pin、仓库或密钥、锁修复与重启动作都按 L1–L4 与三道闸门处理，固定带外控制台、可验证 VM 快照与可取消延时回滚。仅在用户点名 Linux软件包管家.skill / LinuxPackageManager.skill / ops-linux-package-manager，或遇到 apt/dpkg 锁、包数据库损坏、半配置、源/签名、依赖冲突、版本/pin、更新/升级风险，或 dnf/rpm、zypper/rpm 的包状态/仓库/锁/可更新查询问题时加载正文。"
 ---
 
 # Linux 软件包管家（ops-linux-package-manager）
 
 ## 这是什么
 
-这是一份 **Linux 主机软件包事务、仓库与依赖状态的只读取证和变更前评估技能**，首批完整基线为 **Ubuntu 24.04.3 Server（apt + dpkg）**。它回答「这次安装/升级/降级/删除为什么失败、谁持有锁、包数据库是否完整、依赖闭包会动到哪些包、候选版本和 pin 从哪里来、仓库和签名是否可信、上次事务与当前状态是否一致、是否安装了新内核但还没重启，以及动手前必须备份、回滚和复验什么」。它只把任何写入或重启作为按 L1–L4 分级的提案交给人来授权。
+这是一份 **Linux 主机软件包事务、仓库与依赖状态的只读取证和变更前评估技能**，首批完整动态基线为 **Ubuntu 24.04.3 Server（apt + dpkg）**；DNF/RPM 与 ZYPP/RPM 的只读分支见 §3.2/§3.3（当前为静态设计，待对应发行版 VM 验证）。它回答「这次安装/升级/降级/删除为什么失败、谁持有锁、包数据库是否完整、依赖闭包会动到哪些包、候选版本和 pin 从哪里来、仓库和签名是否可信、上次事务与当前状态是否一致、是否安装了新内核但还没重启，以及动手前必须备份、回滚和复验什么」。它只把任何写入或重启作为按 L1–L4 分级的提案交给人来授权。
 
 - **加载即 L0**：`apt-cache policy/depends/rdepends`、`dpkg-query`、`dpkg --audit`、`grep /etc/apt/sources.list*`、日志尾部、`systemctl show`、`journalctl` 等只读查询与报告生成免再次确认；所有命令都必须带超时、数量上限和脱敏。
 - **`apt-get update` 不是 L0**：它刷新 `/var/lib/apt/lists` 并可能与后台自动更新竞争；本技能在诊断阶段只读取现有缓存和元数据，不改仓库索引、不清缓存、不运行真实安装。
 - **以完整状态和版本为准**：`dpkg -l` 的首字母、包名或单个版本号不足以证明状态；判定使用 `Package + Architecture + Version + 完整 Status + 来源/候选（如有）`，半配置、配置保留和未安装必须分开。
 - **先证据后归因**：锁文件存在不等于事务正在运行，`apt-get update` 失败不等于包损坏，未满足依赖不等于某个仓库单独损坏，安装新内核包不等于正在运行的内核已改变；至少两个独立证据交叉验证。
 - **仓库与信任不自动修复**：不自动 `apt-get update`、不自动导入签名 key、不修改 `signed-by`、不执行 `rm` 删除锁、不 sudo 提权。源/密钥、pin 与 `apt.conf.d` 的变更属于 >L0，走 `ops-change-safety`。
-- **不跨发行版套命令**：Ubuntu 是完整基线；dnf/rpm、zypper/rpm 只做发行版适配与能力探测分支，检测到 RPM 系发行版时不把 apt/dpkg 命令当作证据，也不把未验证命令写成通用结论。
+- **不跨发行版套命令**：先按 G0 的 `ID`/`ID_LIKE` 选择 apt/dpkg、dnf/rpm 或 zypper/rpm 分支；Ubuntu/Debian 是完整动态基线，DNF/RPM 与 ZYPP/RPM 按 §3.2/§3.3 执行实际只读查询（当前为静态设计，待对应发行版 VM 验证）。RPM 系上不把 apt/dpkg 命令当证据，也不把未验证分支写成完整结论。
 - **变更不自动执行**：包安装/升级/降级/卸载、批量 `autoremove`、`dpkg --configure -a`、仓库/密钥、锁修复、强制参数、系统升级和重启都只是 L2–L4 提案，默认停在待确认状态。
 - **无证据不写正常**：无权限、工具缺失、超时或部分完成、未检查、不适用和不确定必须单独保留；空输出不能当作「没有问题」。
 
@@ -43,7 +43,7 @@ description: "Linux 软件包管家（Ubuntu 24.04.3 Server 基线）：面向 L
 
 **判定顺序**：先 G0（发行版、包管理器、工具和权限），再 G1（事务锁与活跃进程），G2 看源/信任/pin，G3 看包数据库和完整状态，G4 看依赖闭包/候选/关键包，G5 查历史与错误日志，G6 看自动更新、hold/pin、内核重启，G7 交叉验证和影响，最后 G8 汇总。**单个组不足以给结论**；包状态数据库与日志冲突、锁状态不清、跨发行版或关键包风险时，写「不确定」或「不适用」，不要用猜测填空。
 
-**没有发现异常的成立条件**：G0 已确认 Ubuntu/Debian 的 apt/dpkg 基线和工具可用；G1 无活跃事务或已说明陈旧锁；G2 源与信任元数据可读且没有签名错误线索；G3 `dpkg --audit`、完整包状态和必要检查已读；G4 对目标包的依赖/候选已核对（目标存在时）；G5 在目标涉及失败时已检查可用日志；G6 内核/重启状态已核对；G7 证据无冲突；每个「不适用」都有原因（例如 RPM 系分支、无 systemd、无缓存日志）。少一项只能写「未发现异常线索」，不得写成「系统软件包没有问题」。
+**没有发现异常的成立条件**：G0 已确认适用发行版分支（APT/DNF/ZYPP）、对应工具与权限；G1 无活跃事务或已说明陈旧锁；G2 该分支的仓库/源与信任元数据可读且没有签名错误线索；G3 该分支的完整包状态和必要检查已读（APT 为 dpkg 状态/audit/check，RPM 系为 rpm 查询与缓存查询）；G4 对目标包的依赖/候选已核对（目标存在时）；G5 在目标涉及失败时已检查可用日志；G6 内核/重启/更新状态已核对；G7 证据无冲突；每个「不适用」都有原因（例如无该分支、无 systemd、无缓存日志）。少一项只能写「未发现异常线索」，不得写成「系统软件包没有问题」。
 
 ---
 
@@ -101,18 +101,20 @@ description: "Linux 软件包管家（Ubuntu 24.04.3 Server 基线）：面向 L
 | 采样 | 默认 3 个样本；最多 5 个样本或 5 秒 |
 | 时间预算 | 90 秒 / 60 条顶层探针；82 秒后停止启动新探针，88 秒后停止采样 |
 
-**脱敏规则**：输出、报告与错误摘要使用 `<redacted>`，必要时用稳定占位符（如 `<repo-host-A>`、`<user-A>`、`<proxy-A>`）并记录映射但不外泄。需要脱敏的内容包括主机名、用户名/UID 映射、IP/MAC、带凭据的仓库 URL、代理账号/口令、完整日志中的令牌或签名参数、用户指定的敏感仓库名。**不读取** `/etc/apt/auth.conf*`、`/etc/apt/auth.conf.d/*`、私钥、`/etc/shadow`、浏览器/会话 cookie、shell history 或无关账户数据；不复制密钥环文件内容到报告。包的 `Package`/`Architecture`/`Version`/`Status`、仓库标签、`Signed-By` 路径与必要的公钥指纹可保留用于诊断；需要控制时必须同时显示包名、架构、版本和完整状态。命令行若包含账号、口令或令牌，仅保留脱敏后的必要字段。
+**脱敏规则**：输出、报告与错误摘要使用 `<redacted>`，必要时用稳定占位符（如 `<repo-host-A>`、`<user-A>`、`<proxy-A>`）并记录映射但不外泄。需要脱敏的内容包括主机名、用户名/UID 映射、IP/MAC、带凭据的仓库 URL、代理账号/口令、完整日志中的令牌或签名参数、用户指定的敏感仓库名。**不读取** `/etc/apt/auth.conf*`、`/etc/apt/auth.conf.d/*`、私钥、`/etc/shadow`、浏览器/会话 cookie、shell history 或无关账户数据；不复制密钥环文件内容到报告。包的 `Package`/`Architecture`/`Version`/`Status`、仓库标签、`Signed-By` 路径与必要的公钥指纹可保留用于诊断；需要控制时必须同时显示包名、架构、版本和完整状态。命令行若包含账号、口令或令牌，仅保留脱敏后的必要字段。DNF/RPM 与 ZYPP/RPM 分支还须对仓库文件中的 URL userinfo、代理凭据、令牌和订阅信息脱敏；不读取 `/etc/zypp/credentials.*`、DNF 仓库认证配置或订阅令牌。
 
 ---
 
 ## 3. G0–G8 只读取证组
 
+> 以下 G0–G8 的命令示例以 Ubuntu/Debian 的 APT 完整基线为主；DNF/RPM 与 ZYPP/RPM 分支的实际只读骨架见 §3.2/§3.3，使用同一套 8 状态、90 秒/60 探针、截断、脱敏与 L0–L4 分级。
+
 ### G0 发行版、包管理器、权限、工具、范围
 
 - 系统与时间：`timeout 2s bash -c 'date -Ins; id; uname -sr; cat /etc/os-release'`。
-- 发行版/包管理器判定：读取 `ID`、`ID_LIKE`、`VERSION_ID` 与 `uname -r`；确认 `/etc/debian_version` 是否存在；用 `command -v apt-get apt-cache dpkg dpkg-query apt-mark dnf rpm zypper rpm rpm2cpio` 记录工具存在性。
-- **首批完整基线仅 Ubuntu 24.04.3 Server（apt + dpkg）**。非 Ubuntu/Debian 系统只记录 `dnf/rpm` 或 `zypper/rpm` 的能力探测结果与 `不适配`/后续验证状态，不运行 apt/dpkg 命令；不要混用两个包管理器。
-- 只读工具：`apt-cache`、`dpkg-query`、`dpkg --audit`、`dpkg --verify`（有界目标）、`apt-get -s`（仅模拟）、`apt-mark showauto|showmanual|showhold`、`systemctl`、`journalctl`、`timeout`、`fuser`、`lsof`、`stat`、`find`（仅限已知小目录和 `-maxdepth`）。工具缺失要在 G0 和最终状态中保留。
+- 发行版/包管理器判定：读取 `ID`、`ID_LIKE`、`VERSION_ID` 与 `uname -r`；确认 `/etc/debian_version` 是否存在；用 `command -v apt-get apt-cache dpkg dpkg-query apt-mark dnf dnf5 rpm rpmdb zypper rpm2cpio needs-restarting` 记录工具存在性。
+- 按 `/etc/os-release` 选择分支：Ubuntu/Debian 走 APT（完整动态基线）；RHEL/Fedora/Rocky/Alma 等走 DNF/RPM（§3.2）；SUSE/openSUSE 走 ZYPP/RPM（§3.3）；未知发行版只记录能力探测，不运行任一包管理器命令。不要混用两个包管理器；当前 DNF/RPM 与 ZYPP/RPM 分支为静态设计，待对应发行版 VM 验证。
+- 只读工具：`apt-cache`、`dpkg-query`、`dpkg --audit`、`dpkg --verify`（有界目标）、`apt-get -s`（仅模拟）、`apt-mark showauto|showmanual|showhold`、`systemctl`、`journalctl`、`timeout`、`fuser`、`lsof`、`stat`、`find`（仅限已知小目录和 `-maxdepth`）。DNF/RPM 与 ZYPP/RPM 分支只使用 §3.2/§3.3 的缓存/不刷新只读命令。工具缺失要在 G0 和最终状态中保留。
 - 目标来源：确认 `TARGET_PKG` 是用户显式给出的包名；包名必须完整精确，不用通配符替代目标。若用户只说「apt 坏了」，不猜目标包，先按事务/数据库组取证并写清目标未指定。
 - 只读边界：本组不写文件、不调用 `sudo`、不执行 `apt-get update`/`install`/`upgrade`/`remove`/`autoremove`/`clean`，不读仓库认证文件。
 
@@ -195,7 +197,7 @@ description: "Linux 软件包管家（Ubuntu 24.04.3 Server 基线）：面向 L
 - 输出脱敏报告与「需要确认的变更提案」；剩余预算不足或已到 82/88 秒阈值时停止启动新探针。
 - 本组保持系统状态不变，不执行安装/升级/删除/更新/锁修复/重启。
 
-### 3.1 常用只读骨架
+### 3.1 APT 常用只读骨架（Ubuntu/Debian 基线）
 
 ```bash
 # 每行均应由 runner 单独计时与截断；仅作为参考
@@ -217,6 +219,36 @@ timeout 3s bash -c 'dpkg-query -W -f="${Package}\t${Status}\n" "linux-image-*" 2
 
 **骨架不是保证**：需要根据 G0 的权限、发行版和工具可用性调整；输出截断、rc 和真实样本数由 runner 记录；没有 apt/dpkg/dnf/zypper、systemd、journalctl 或 `needrestart` 时按状态规则处理，不得伪造；**绝不执行 `apt-get update`、`apt-get install`、`dpkg --configure` 或任何锁删除**。
 
+### 3.2 DNF/RPM 只读分支（静态设计，待对应发行版 VM 验证）
+
+**适用范围与硬边界**：G0 判定为 Fedora/RHEL/CentOS/Rocky/Alma 等 RPM 系且 `rpm` 可用时按本节执行；`dnf` 或 `dnf5` 仅用于本地缓存与包状态的只读查询。所有命令带 `timeout`、行数上限并落入第 2 节 8 状态；任何安装/升级/降级/卸载、`makecache`/元数据刷新、repo/key 变更、rpmdb 修复和锁删除都不是 L0。**不得为绕过无缓存而自动刷新**。
+
+- **G0**：`timeout 2s bash -c 'command -v dnf dnf5 rpm rpmdb; rpm --version | head -1; dnf --version 2>/dev/null | head -1'`；记录实际是 DNF4 还是 DNF5，同一台主机只用一个分支，不混写两者错误。
+- **G1 锁与活跃进程（存在≠活跃）**：只读锁元数据 `timeout 2s stat -c '%n %s %a %U:%G %y' /var/cache/dnf/metadata_lock.pid /var/cache/dnf/download_lock.pid /var/lib/dnf/rpmdb_lock.pid /var/lib/rpm/.rpm.lock /var/run/yum.pid 2>/dev/null | head -n 20`；活跃进程 `timeout 3s ps -eo pid,ppid,user,stat,etimes,comm | awk 'NR==1 || $6 ~ /^(dnf|dnf5|yum|rpm|rpmkeys|packagekitd|microdnf)$/' | head -n 41`。不杀进程、不删锁；有锁但无活跃进程只写「不确定/可能陈旧」。发现活跃 dnf/rpm 事务时，G2–G5 的 dnf 查询先不启动，只保留 `rpm -q`、锁/进程/日志只读证据并写方向 B。
+- **G2 仓库与缓存状态**：`timeout 8s dnf --cacheonly -q repolist --enabled 2>&1 | head -n 81`；`timeout 2s stat -c '%n %y' /var/cache/dnf /var/cache/dnf/repodata 2>/dev/null | head -n 20`。DNF5 用 `dnf5 --cacheonly -q repolist --enabled`。无缓存或缓存过期写 `未检查(reason=cache_missing_or_stale)`，继续做 `rpm -q`，不自动 `makecache`/刷新。信任只读检查：`timeout 2s bash -c "grep -HnE '^(enabled|gpgcheck|repo_gpgcheck|sslverify)=' /etc/yum.repos.d/*.repo 2>/dev/null | head -n 60"`（不输出 baseurl/凭据）与 `timeout 2s rpm -q gpg-pubkey 2>/dev/null | head -n 21`；记录配置与公钥存在，不单凭 `gpgcheck=0` 判异常，需与 G5 日志交叉。
+- **G3 已装包状态**：对 `TARGET_PKG`（最多 20 个）逐一执行 `timeout 3s rpm -q --qf '%{NAME}|%{EPOCHNUM}:%{VERSION}-%{RELEASE}|%{ARCH}|%{INSTALLTIME:date}' "$PKG" 2>&1 | head -n 21`。`rpm -q` rc=1 且明确未安装时写「未安装/不适用」；rc=1 伴随权限、rpmdb 或其他错误时写「无权限/不确定」，不混同。包身份保留 `NAME+epoch:version-release+arch` 与安装时间。
+- **G4 可更新查询、依赖与候选（只读缓存）**：`timeout 12s dnf --cacheonly -q check-update 2>&1 | head -n 41`；有目标包时加目标参数（最多 20 个）。`rc=100` 表示有可用更新，`rc=0` 表示无可用更新；其他 rc 按 stderr 和 G0 工具状态收敛为无权限/工具缺失/超时/不确定或缓存缺失，不能自动刷新。DNF5 用 `dnf5 --cacheonly -q check-upgrade`，不支持时写「工具/命令不支持」。依赖/候选查询：`timeout 4s bash -c 'rpm -q --requires "$PKG" 2>/dev/null | head -n 41'` 与 `timeout 8s dnf --cacheonly -q list --showduplicates "$PKG" 2>&1 | head -n 41`；缓存不可用或截断时分别记未检查/超时或部分完成，不自动刷新。
+- **G5 补丁摘要、历史与日志（供安全审计交接）**：DNF4 `timeout 12s dnf --cacheonly -q updateinfo list --security 2>&1 | head -n 41`；DNF5 `timeout 12s dnf5 --cacheonly -q advisory list --available --security 2>&1 | head -n 41`。无安全元数据缓存、命令不支持或仓库未提供 updateinfo 时写「未检查/不适用」并保留原因，不把空输出写成「无漏洞」。`timeout 4s dnf --cacheonly -q history list 2>&1 | head -n 21`；DNF5 按 `dnf5 history list` 读取，不支持时记「工具/命令不支持」。日志只做有界只读尾部，例如 `timeout 2s bash -c 'tail -n 80 /var/log/dnf.log /var/log/dnf.rpm.log /var/log/yum.log 2>/dev/null'`；不存在/无权限分别记录。
+- **G6 自动更新、内核与重启**：若 systemd 可用，只读 `systemctl show dnf-automatic.timer dnf-automatic-install.timer -p Id,LoadState,ActiveState,NextElapseUSecRealtime`（不存在记不适用）；`timeout 5s needs-restarting -r 2>&1 | head -n 20`（工具缺失记工具缺失）；`timeout 3s bash -c 'rpm -q "kernel*" 2>/dev/null | head -n 21'` 与 `uname -r` 交叉。
+- **G7/G8**：至少用「rpm 包状态 + 缓存更新查询 + 仓库/锁/日志中的一条」交叉验证；缓存缺失/过期、包未安装、repo 未注册或订阅错误分别保留为未检查/无权限/不确定，不能据此形成「软件包系统正常」的结论。报告沿用第 8 节模板并注明 DNF/RPM 分支与静态验证状态。
+- **统一收敛**：工具不存在→工具缺失；权限拒绝/非 root 读锁失败→无权限；`timeout` 124/137→超时或部分完成；cache-only 无缓存/元数据过期→未检查(reason=cache_missing_or_stale)；`rc=100` 仅是「有可用更新」的查询结果；`rc=1` 且 stderr 表明未安装→未安装/不适用；其它 stderr 不得凭 rc 猜结论。
+- **变更边界**：本分支不执行 `dnf install/upgrade/remove/autoremove`、`dnf makecache`、`dnf --refresh` 或任何 repo/key/rpmdb 写操作；安装/升级/回滚门禁与 APT 相同，遵守第 5–7 节 L1–L4、三道闸门、备份/快照和精确版本回滚。仓库 URL、代理凭据、令牌与订阅信息按第 2.3 节脱敏。
+
+### 3.3 ZYPP/RPM 只读分支（静态设计，待对应发行版 VM 验证）
+
+**适用范围与硬边界**：G0 判定 SUSE/openSUSE（`ID`/`ID_LIKE` 含 suse）且 `zypper`、`rpm` 可用时使用；所有 zypper 查询必须带 `--no-refresh` 与 `--non-interactive`，不得执行 `zypper refresh/install/update/dup/patch/rm`。RPM 状态用 `rpm -q`；仅读本地缓存，不自动刷新，命令带 `timeout` 与行数上限。
+
+- **G0**：`timeout 2s bash -c 'command -v zypper rpm rpmdb; zypper --version 2>/dev/null | head -1; rpm --version | head -1'`；记录 SLES、openSUSE Leap/Tumbleweed 或 MicroOS/transactional-update 变体。MicroOS/transactional-update 主机不在本分支完整范围，记「不适用/需专门事务系统验证」，不执行 zypper 写命令。
+- **G1 锁与活跃进程**：`timeout 2s stat -c '%n %s %a %U:%G %y' /run/zypp.pid /var/run/zypp.pid 2>/dev/null | head -n 10`；`timeout 3s ps -eo pid,ppid,user,stat,etimes,comm | awk 'NR==1 || $6 ~ /^(zypper|zypp|yast|yast2|packagekitd|rpm|rpmkeys|transactional-update)$/' | head -n 41`。有锁无进程只写不确定，不删 `/run/zypp.pid`。
+- **G2 仓库与缓存状态**：`timeout 10s zypper --no-refresh --non-interactive -q repos 2>&1 | head -n 61`；`timeout 2s stat -c '%n %y' /var/cache/zypp /var/cache/zypp/raw 2>/dev/null`。若提示缓存缺失/过期，写 `未检查(reason=cache_missing_or_stale)`，不自动 `zypper refresh`。仓库 URL、代理账号与 `/etc/zypp/repos.d/*.repo` 中的凭据按第 2.3 节脱敏；不读 `/etc/zypp/credentials.*`。信任只读检查：`timeout 2s bash -c "grep -HnE '^(enabled|autorefresh|gpgcheck|repo_gpgcheck|pkg_gpgcheck)=' /etc/zypp/repos.d/*.repo 2>/dev/null | head -n 60"` 与 `timeout 2s rpm -q gpg-pubkey 2>/dev/null | head -n 21`；配置真假不单独作异常结论。
+- **G3 已装包状态**：对目标包最多 20 个执行 `timeout 3s rpm -q --qf '%{NAME}|%{EPOCHNUM}:%{VERSION}-%{RELEASE}|%{ARCH}|%{INSTALLTIME:date}' "$PKG" 2>&1 | head -n 21`；`rpm -q` rc=1 时区分明确未安装与权限/rpmdb 错误。`zypper search -i` 不作为唯一来源。
+- **G4 可更新查询、依赖与候选**：`timeout 12s zypper --no-refresh --non-interactive -q list-updates 2>&1 | head -n 41`；有目标包时可加目标参数。缓存过期或仓库不可用时写未检查/不确定并保留 stderr 摘要，不用 `zypper refresh` 自动修复。依赖/候选查询：`timeout 4s bash -c 'rpm -q --requires "$PKG" 2>/dev/null | head -n 41'` 与 `timeout 8s zypper --no-refresh --non-interactive -q search --details "$PKG" 2>&1 | head -n 41`；版本不支持 `--details` 或缓存缺失时记工具/命令不支持或未检查。
+- **G5 补丁摘要、历史与日志（供安全审计交接）**：`timeout 12s zypper --no-refresh --non-interactive -q list-patches --category security 2>&1 | head -n 41`；无补丁、无安全元数据或版本不支持时写不适用/未检查，不把空输出写成无安全更新。`timeout 4s zypper --no-refresh --non-interactive -q history 2>&1 | head -n 21`；日志只做有界尾部 `timeout 2s bash -c 'tail -n 80 /var/log/zypp/history /var/log/zypper.log 2>/dev/null'`。
+- **G6 自动更新、内核与重启**：若 systemd 可用，按只读方式列出现有 zypper/update 相关 timer 并用 `systemctl show` 读取状态；不创建、启动或停止 timer；`uname -r` 与 `rpm -q kernel-default` 交叉核对；命令缺失记工具缺失/不适用。
+- **G7/G8**：至少用「rpm 包状态 + 缓存更新/补丁查询 + 仓库/锁/日志中的一条」交叉验证；缓存缺失、工具不支持、无权限和输出截断均保留为独立状态，不能写成「系统软件包正常」。
+- **统一收敛**：工具不存在→工具缺失；权限拒绝→无权限；`timeout` 124/137→超时或部分完成；无缓存/缓存过期→未检查(reason=cache_missing_or_stale)；`zypper` 查询成功但无更新是有效结果，不能用退出码单独推断；`rpm -q` rc=1 且明确未安装→未安装/不适用，其他错误不猜测。
+- **变更边界**：不执行 `zypper refresh/install/update/dup/up/patch/rm/ar` 等写操作，不修改 repo、key、rpmdb 或锁；安装/升级/回滚门禁同第 5–7 节；仓库 URL、代理凭据、令牌与订阅信息按第 2.3 节脱敏。
+
 ---
 
 ## 4. 判定与交叉验证
@@ -230,7 +262,7 @@ timeout 3s bash -c 'dpkg-query -W -f="${Package}\t${Status}\n" "linux-image-*" 2
 - **依赖规则**：`Depends`/`PreDepends`/`Recommends` 要区分；模拟显示会移除 `Essential`、`openssh-server`、`systemd`、内核或网络关键包时，直接按 L4 风险上报，不能仅当作普通依赖冲突。
 - **内核/重启规则**：装了新 `linux-image-*` 不等于已切换内核；`/var/run/reboot-required` 不存在不等于无需重启；`needrestart` 不是唯一来源，结果要标注可用性和时间窗。
 - **日志与时间**：dpkg.log、apt history/term、journal 的时间戳与当前状态可能异步；先对齐时区/采样窗口，再判断因果；日志为空可能是无权限、轮转、未配置或时间窗不对。
-- **跨发行版规则**：Ubuntu/Debian 以外只看能力探测，不把 apt/dpkg 的结论套到 RPM/SUSE 系统，也不把 `dnf history`/`zypper` 命令当已实现路径。
+- **跨发行版规则**：先按 G0 选择 APT、DNF/RPM 或 ZYPP/RPM 分支；Ubuntu/Debian 是完整动态基线，DNF/RPM 与 ZYPP/RPM 按 §3.2/§3.3 实际执行只读查询（当前为静态设计，待对应 VM 验证）。不把 apt/dpkg 的结论套到 RPM 系，也不把尚未验证的分支写成完整覆盖。
 - **证据冲突**：包状态与日志、候选与已装版本、锁与进程表不一致时降为「不确定」，列出冲突来源；选择一个有利于现状的证据掩盖冲突是禁止的。
 - **控制前置**：G7 必须再次确认包身份、关键包/服务影响、管理面依赖、备份/快照与回滚；任何 `--force-*`、批量、自动更新、删除锁、修改信任根都直接进入 L4 或更高确认，不由本技能自动执行。
 
@@ -329,7 +361,7 @@ timeout 3s bash -c 'dpkg-query -W -f="${Package}\t${Status}\n" "linux-image-*" 2
 19. 没有 `/var/run/reboot-required` 不等于无需重启；需结合内核/库更新、needsrestart 和重启标记多源。
 20. snap、flatpak、手工源码编译、容器镜像不在 apt/dpkg 数据库中；不能用 dpkg 状态解释它们的版本或安全更新。
 21. 日志时间与包状态可能异步；不能只凭一条 apt/dpkg 日志认定因果，需核对时间窗和最终状态。
-22. 不应把 Debian/Ubuntu 的 apt/dpkg 命令套给 dnf/zypper 系统；先识别发行版，RPM/SUSE 分支仅能力探测，不冒充完整实现。
+22. 不应把 Debian/Ubuntu 的 apt/dpkg 命令套给 dnf/zypper 系统；先识别发行版，再按 §3.2/§3.3 执行 DNF/RPM 或 ZYPP/RPM 只读分支（当前为静态设计，待对应 VM 验证），不冒充完整实现。
 23. 日志文件为空或不存在可能是轮转、无权限、时间窗不对或未检查；不等同于「从未安装过/从未出错」。
 24. 记录了旧版本号不等于能回滚；源中可能已无旧版本、缓存也可能被清理，必须提前确认包文件/快照/恢复路径。
 
@@ -346,7 +378,7 @@ timeout 3s bash -c 'dpkg-query -W -f="${Package}\t${Status}\n" "linux-image-*" 2
 - APT lists 缓存可能过期或部分下载；候选为空不自动代表包不存在，需结合日志/源/权限和是否可刷新（L2 提案）解释。
 - Ubuntu 中 snap 与 apt/dpkg 是不同管理层；snap 包不可用 `dpkg-query` 解释，执行层边界以各自工具为准。
 - 日志：`/var/log/dpkg.log`、`/var/log/apt/history.log`、`/var/log/apt/term.log` 可能被轮转、无权限或不存在；`journalctl` 受权限和配置影响；空输出不能写「没有错误」。
-- 其他 Linux 发行版列后续验证：Debian 可作为 apt/dpkg 近亲仍需实测，dnf/rpm（Fedora/RHEL/Rocky）与 zypper/rpm（openSUSE）仅做发行版适配和能力探测分支，不将 apt 结论外推。
+- 其他 Linux 发行版：Debian 可作为 APT 近亲仍需实测；DNF/RPM（Fedora/RHEL/CentOS/Rocky/Alma）与 ZYPP/RPM（SUSE/openSUSE）已按 §3.2/§3.3 提供只读分支，但当前为静态设计，待对应发行版 VM 验证，不将 Ubuntu 的实测结论外推。
 - 服务端范围：目标是 Linux Server 的软件包状态与事务；不套用 Windows 的 DISM、Windows Update、PSWindowsUpdate 等命令或字段。
 - 安全边界：不读取 `/etc/apt/auth.conf*`、私钥、`/etc/shadow`、会话 cookie、无关用户数据和客户数据；证据中的敏感值一律 `<redacted>`。
 
@@ -354,7 +386,7 @@ timeout 3s bash -c 'dpkg-query -W -f="${Package}\t${Status}\n" "linux-image-*" 2
 
 ## 11. 与其他技能的衔接
 
-- `ops-linux-host-triage`：14 维全机体检中的 D13 包管理与补丁（apt-get -s upgrade/dnf check-update、rpm/dpkg 版本、仓库与内核摘要）只做概览；需要事务锁、包数据库/依赖、源/密钥、history、pin、回滚门禁时转本技能。
+- `ops-linux-host-triage`：14 维全机体检中的 D13 包管理与补丁（apt-get -s upgrade、dnf --cacheonly check-update、rpm/dpkg 版本、仓库与内核摘要）只做概览；需要事务锁、包数据库/依赖、源/密钥、history、pin、回滚门禁时转本技能。
 - `ops-linux-quick-triage`：30 秒 5 组快检发现 apt/dpkg 异常后，转入本技能做专用取证。
 - `ops-linux-disk-clean`：容量/inode/目录/日志缓存清理与 `apt-get clean`/缓存清理由磁盘清理主导；本技能只把包缓存与包数据库线索关联到清理，不自动清。
 - `ops-linux-service-manager`：包安装/升级导致的服务配置、unit、drop-in、服务重启由服务管理主导；本技能评估包级影响并把服务变更提案转交。
@@ -371,8 +403,8 @@ timeout 3s bash -c 'dpkg-query -W -f="${Package}\t${Status}\n" "linux-image-*" 2
 
 ## 12. 测试摘要与引用
 
-- **独立测试矩阵**：`docs/linux-package-manager-test-matrix.md`（T01–T12），覆盖 Ubuntu 24.04.3 Server 上的干净基线、源/信任/脱敏、锁与并发、中断/半配置、依赖与关键包、版本/架构/pin、事务历史、内核/重启、非 root 权限、工具缺失与跨发行版阻断、预算截断、24 条误判与 L0–L4 门禁/备份/回滚/复验。
-- **当前状态**：静态实现；已在 Ubuntu 24.04.3 LTS（内核 6.8.0-155-generic）干净快照上完成只读快速回归（45 探针 / 2,414 ms，无权限与缺失组件均正确落入统一状态；截断、脱敏与超时收敛验证通过），并如实标注“T01–T12 全量动态矩阵尚未执行”。Ubuntu 24.04.3 Server 是首批基线，T01–T12 在隔离 VM 中回填；其他发行版标后续验证。
+- **独立测试矩阵**：`docs/linux-package-manager-test-matrix.md`（T01–T14），覆盖 Ubuntu 24.04.3 Server 上的干净基线、源/信任/脱敏、锁与并发、中断/半配置、依赖与关键包、版本/架构/pin、事务历史、内核/重启、非 root 权限、工具缺失与跨发行版阻断、预算截断、24 条误判与 L0–L4 门禁/备份/回滚/复验；T13/T14 分别为 DNF/RPM 与 ZYPP/RPM 只读分支的静态设计验收。
+- **当前状态**：静态实现；已在 Ubuntu 24.04.3 LTS（内核 6.8.0-155-generic）干净快照上完成只读快速回归（45 探针 / 2,414 ms，无权限与缺失组件均正确落入统一状态；截断、脱敏与超时收敛验证通过），并如实标注“T01–T12 全量动态矩阵尚未执行”。Ubuntu 24.04.3 Server 是首批基线，T01–T12 在隔离 VM 中回填；DNF/RPM 与 ZYPP/RPM 分支为静态设计，未在相应发行版 VM 动态验证（T13/T14 标注为静态设计），其他发行版标后续验证。
 - **测试标签**：计划使用 `pre-linux-package-manager` 快照/回滚标记；测试只在批准后的隔离 VM 进行，本技能自身不自动启动 VM、安装工具或修改包。
 - **关键入口**：本技能通过 `ops-change-safety` 进入任何写操作；与 host-triage、quick-triage、disk-clean、service-manager、net-rescue、perf-triage、process-manager、incident-report 的边界见第 11 节。
 - **变更台账**：所有命令阈值与采样口径以本文件第 2–4 节为准；若计划日志、测试矩阵或本文件不一致，以本文件已审阅版本为准并记录到开发日志。
@@ -428,7 +460,7 @@ Package/Architecture/Installed Version/Status/Candidate/Source（敏感值脱敏
 
 - 记录命令时保留 `timeout`、过滤条件、行数上限；不把原始输出中的敏感字段写入证据索引。
 - `rc=124` 或 `137` 一律记「超时或部分完成」，不是正常；`rc=1` 若伴随权限错误原文，记「无权限」。
-- 单条命令缺少 `apt-cache`/`dpkg-query`/`journalctl` 时记「工具缺失」，不补造输出；RPM 系分支缺少适配时记「不适用/未检查」，不套 Ubuntu 命令。
+- 单条命令缺少 `apt-cache`/`dpkg-query`/`journalctl` 时记「工具缺失」，不补造输出；DNF/RPM 与 ZYPP/RPM 按 §3.2/§3.3 执行，仅在工具或缓存缺失时记「工具缺失/未检查」，不套 Ubuntu 命令。
 - systemd 不存在或无自动更新 timer 时，按对象写「不适用」，例如 `不适用(reason=no_systemd)`；预算耗尽时写 `未检查(reason=budget<8s)`。
 
 ### B.2 结论与证据的最低组合
@@ -469,7 +501,7 @@ Package/Architecture/Installed Version/Status/Candidate/Source（敏感值脱敏
 
 ### B.5 安全边界与敏感路径
 
-- 只读路径：`/etc/os-release`、`/etc/apt/sources.list*`、`/etc/apt/sources.list.d`、`/etc/apt/preferences*`、`/etc/apt/apt.conf.d` 的必要配置键、`/etc/apt/keyrings` 与 `/usr/share/keyrings` 元数据、`/var/lib/dpkg/status` 元数据（仅查询，不整文件粘贴）、`/var/log/dpkg.log`、`/var/log/apt/history.log`、`/var/log/apt/term.log`、`dpkg --audit`、只读查询命令。
+- 只读路径：`/etc/os-release`、`/etc/apt/sources.list*`、`/etc/apt/sources.list.d`、`/etc/apt/preferences*`、`/etc/apt/apt.conf.d` 的必要配置键、`/etc/apt/keyrings` 与 `/usr/share/keyrings` 元数据、`/var/lib/dpkg/status` 元数据（仅查询，不整文件粘贴）、`/var/log/dpkg.log`、`/var/log/apt/history.log`、`/var/log/apt/term.log`、`dpkg --audit`、只读查询命令；DNF/RPM 与 ZYPP/RPM 分支还包括 `/etc/yum.repos.d/*.repo`、`/etc/zypp/repos.d/*.repo`（URL/凭据脱敏）、`/var/cache/dnf` 与 `/var/cache/zypp` 元数据、`/var/log/dnf.log`、`/var/log/dnf.rpm.log`、`/var/log/yum.log`、`/var/log/zypp/history` 的有界只读尾部。
 - 谨慎读取：源 URL 可能有内网主机名、用户名或令牌，脱敏后再输出；包/仓库标签可用于诊断，主机名/用户名/代理口令按需替换；密钥环只做文件存在/指纹，不导出私钥。
 - 不读取：`/etc/apt/auth.conf*`、`/etc/apt/auth.conf.d/*`、私钥、`/etc/shadow`、shell history、无关账户数据、数据库/应用正文、会话 cookie。
 - 不自动改变：`apt-get update/install/upgrade/remove/autoremove/clean`、`dpkg --configure/remove/purge/force-*`、`apt-mark`、`apt-key`、keyring 文件、`/var/lib/dpkg/**`、`/var/lib/apt/lists/**`、锁文件、systemd timer、服务、内核或重启。
@@ -488,7 +520,7 @@ Package/Architecture/Installed Version/Status/Candidate/Source（敏感值脱敏
 | `apt-get -s` 输出被截断或 rc 非零 | 依赖闭包大、lists 过期、包名不存在、锁冲突 | 超时或部分完成/不确定；不将模拟当实际，不执行真实安装 |
 | `systemctl show` 失败 | 非 systemd、dbus 不可达、权限不足 | 不适用/无权限/工具缺失；只保留 APT 只读证据并注盲区 |
 | `journalctl` 空输出 | 无权限、无对应 unit、时间窗/轮转问题 | 无权限/未检查/不适用；记录命令与窗口，不能写「无异常」 |
-| 检测到 RPM/SUSE 系 | 非 Ubuntu/Debian、无 apt/dpkg 基线 | 不适用（apt/dpkg）；仅记能力探测，dnf/zypper 分支后续验证 |
+| 检测到 RPM/SUSE 系 | 非 Ubuntu/Debian、无 apt/dpkg 基线 | 不适用（apt/dpkg）；转 §3.2/§3.3 的 dnf/zypper 只读分支（当前为静态设计，待对应 VM 验证） |
 
 ### B.7 审查清单
 

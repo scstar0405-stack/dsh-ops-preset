@@ -88,6 +88,15 @@ getenforce 2>/dev/null; aa-status 2>/dev/null | head -3
 
 没有 `DROP`/`REJECT` 且 policy `ACCEPT` = 主机层无收敛（观察/高，取决于 D4 暴露面）；`nft`/`iptables` 都读不到 = 权限盲区，不是「没防火墙」。`getenforce` 空、`aa-status` 无输出 = 未安装/未启用，记观察。
 
+## P1 深挖交接（不新增探针）
+
+- 性能、load、内存/swap、I/O wait、PSI、OOM、cgroup 资源限额疑点 → `ops-linux-perf-triage`
+- 包状态、仓库/锁、依赖、更新与补丁明细（含 DNF/RPM、ZYPP/RPM）→ `ops-linux-package-manager`
+- 进程身份/父子链、线程、cgroup→systemd unit 映射、信号控制风险 → `ops-linux-process-manager`
+- 账户/sudoers、SSH、登录记录、防火墙策略、SELinux/AppArmor、补丁基线 → `ops-linux-security-audit`
+
+本技能仍只提供 5 组快检，不替代 `ops-linux-host-triage` 的 14 维取证，也不复制上述主责技能的深挖能力。
+
 ## 写盘格式（唯一交付物）
 
 `host_info-LINUX-QUICK-<YYYY-MM-DD>.md`

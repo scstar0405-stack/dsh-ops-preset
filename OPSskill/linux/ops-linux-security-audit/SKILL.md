@@ -13,7 +13,7 @@ description: "Linux 安全审计（Ubuntu 24.04.3 Server 基线，`ubuntu-24.04.
 - **严格只读边界**：不自动封禁账户，不改 SSH/防火墙/MAC/内核配置，不升级或重启，不远程扫描，不安装审计或扫描软件，不使用 `sudo` 静默提权。任何加固动作都只是 L2–L4 提案，并交由 `ops-change-safety` 完成变更前校验与人工授权。
 - **不读秘密正文**：不输出口令哈希、私钥正文、令牌、密码、完整命令行秘密或完整认证日志。密码字段只看状态分类；`authorized_keys` 只看文件元数据和条目计数；日志只取受限摘要并脱敏。
 - **事实先于判断**：端口监听、SSH 选项、sudo 组成员、防火墙后端、MAC 模式和包更新分别只提供一类证据；结论需要交叉验证。空日志、无权限、工具缺失和未检查都不能折算为「正常」。
-- **发行版边界**：首批完整基线是 Ubuntu 24.04.3 Server（systemd、apt/dpkg、OpenSSH、AppArmor）；RHEL/SUSE 只做工具、服务与能力探测，不宣称完整覆盖。Windows、Kubernetes/k3s、容器内全量审计和远程扫描不在本技能范围。
+- **发行版边界**：首批完整基线是 Ubuntu 24.04.3 Server（systemd、apt/dpkg、OpenSSH、AppArmor）；RHEL/SUSE 只做工具、服务与能力探测，不宣称完整覆盖，RHEL/SUSE 的补丁明细（dnf/zypper）交由 `ops-linux-package-manager` 的只读分支处理。**非 systemd 边界**：PID 1 不是 systemd、没有 `systemctl`/`journalctl` 或服务控制不可用（如 sysvinit/OpenRC/runit）时，相关单元、服务与日志检查按「不适用/未检查/工具缺失」单列，只保留可读文件、进程和日志证据，不套用 systemd 命令，也不把能力缺失写成安全正常。Windows、Kubernetes/k3s、容器内全量审计和远程扫描不在本技能范围。
 - **管理面保护优先**：SSH、sudoers、默认防火墙策略、AppArmor/SELinux、内核参数和引导配置都可能切断管理通道；涉及这些对象的任何变更建议必须遵守第 5、6、7 节的额外保护要求。
 
 交付物：`security-audit-<HOSTTAG>-<YYYY-MM-DD>.md`（`<HOSTTAG>` 用 `LINUX` 或主机标签）。报告放在受控位置，摘要中不包含口令哈希、私钥、令牌或可复用的登录凭据。报告骨架与变更提案模板见第 8 节和附录 B。
@@ -158,7 +158,7 @@ description: "Linux 安全审计（Ubuntu 24.04.3 Server 基线，`ubuntu-24.04.
 - 检查 auditd 服务/工具与规则是否可读；记录未运行、无规则、无法读取、保留窗口等不同状态。**日志为空不能推出无安全事件。**
 - journald 可用性、保留/存储状态、相关单元日志：只读取受限时间窗与行数；认证日志来源、轮转和权限差异要区分。
 - 检查 `/var/log/auth.log`、secure 类日志或 journald 来源的存在性和最近时间；缺失时写「可见性缺口」。
-- 只读更新摘要：`apt-get -s upgrade`（模拟，不修改包）、held 包列表、缓存时间、当前与已安装内核、`/var/run/reboot-required`（若存在）；对权限/工具缺失标状态。
+- 只读更新摘要：Ubuntu 基线用 `apt-get -s upgrade`（模拟，不修改包）、held 包列表、缓存时间、当前与已安装内核、`/var/run/reboot-required`（若存在）；RHEL/SUSE 仅做 `dnf`/`zypper` 能力探测，补丁明细交 `ops-linux-package-manager` 的只读分支，不把工具存在性当作补丁状态；对权限/工具缺失分别标状态。
 - 可升级包数不是漏洞数，也不能证明补丁全部缺失；没有 CVE/公告关联时只写事实。
 - 不改 `/etc/apt`、不安装/更新/卸载包、不重启系统、不切换运行内核。
 
@@ -169,7 +169,7 @@ description: "Linux 安全审计（Ubuntu 24.04.3 Server 基线，`ubuntu-24.04.
 - `sshd -T` 有效配置与文件配置/Include/Match 对照；冲突时用有效配置和解析证据说明，不猜覆盖顺序。
 - UFW 未启用 → 继续检查 nft/iptables/firewalld；多后端并存分别报告，不能取最严格/最宽松值。
 - auditd 未运行、认证日志缺失、journald 无输出：合并为「可见性缺口」并分来源记录。
-- 包更新与待重启：当前内核、已安装内核、held 包和 `apt-get -s` 摘要互相说明；不能从 0 个可升级包推出漏洞风险为零。
+- 包更新与待重启：Ubuntu 基线的当前内核、已安装内核、held 包和 `apt-get -s` 摘要互相说明；RHEL/SUSE 补丁明细以 `ops-linux-package-manager` 的分支证据为准；不能从 0 个可升级包推出漏洞风险为零。
 - 证据冲突时输出「不确定」/「未检查」及原因；高风险结论必须能链接到证据编号和复验办法。
 
 ### G8 汇总、风险、盲区、门禁与报告（10s / 5 探针）
@@ -292,7 +292,8 @@ description: "Linux 安全审计（Ubuntu 24.04.3 Server 基线，`ubuntu-24.04.
 - 完整基线：Ubuntu 24.04.3 Server（`ubuntu-24.04.3-live-server-amd64.iso`），systemd、apt/dpkg、OpenSSH；AppArmor 默认可用，SELinux 通常未启用；防火墙可能是 UFW、nftables 或未启用，必须探测实际后端，不预先假定。
 - 只读采集优先：`/etc/os-release`、`getent`、`sshd -T`、`ss -lntup`、UFW/nft/iptables/firewalld 状态、AppArmor/SELinux 工具、journald/auditd 状态、apt 模拟升级摘要；工具缺失或权限不足按 8 状态输出。
 - 不预装、不安装审计/扫描/加固软件；不自动更新软件包；不更改服务、防火墙、SSH、sudoers、内核参数或引导配置。
-- RHEL/SUSE 仅能力探测：检查 `getenforce`/`sestatus`、`firewall-cmd`、`dnf`/`zypper` 是否存在和可读；不宣称完整覆盖。
+- RHEL/SUSE 仅能力探测：检查 `getenforce`/`sestatus`、`firewall-cmd`、`dnf`/`zypper` 是否存在和可读；不宣称完整覆盖。RHEL/SUSE 的补丁明细（`dnf --cacheonly updateinfo/advisory`、`zypper --no-refresh list-patches` 等）由 `ops-linux-package-manager` 只读分支处理，本技能只取更新摘要与待重启状态，不把工具存在性探测当作补丁结论。
+- 非 systemd 边界：PID 1 非 systemd、`systemctl`/`journalctl` 不可用或服务控制被裁剪时，相关单元、服务与日志检查记「不适用/未检查/工具缺失」并保留原因；只读取可读的文件、进程和日志证据，不套用 systemd 命令，不把无能力写成安全正常。
 - Windows、Kubernetes/k3s、容器内部全量审计与远程扫描不在首批基线；遇到时标「未检查」或「不适用」并说明边界。
 
 ---
@@ -302,7 +303,7 @@ description: "Linux 安全审计（Ubuntu 24.04.3 Server 基线，`ubuntu-24.04.
 - `ops-linux-host-triage` / `ops-linux-quick-triage`：提供主机故障与原始运行事实；发现安全专题问题时转本技能。
 - `ops-linux-net-rescue`：防火墙/监听端口的网络连通性故障归它；安全策略审计归本技能。
 - `ops-linux-service-manager`：服务启停、依赖与 unit 生命周期归它；本技能只读审计其安全相关证据。
-- `ops-linux-package-manager`：apt/dpkg 事务、锁、损坏与发布源故障归它；本技能只取只读更新摘要和包基线。
+- `ops-linux-package-manager`：apt/dpkg 事务、锁、损坏与发布源故障归它；本技能只取只读更新摘要、待重启状态和包基线，RHEL/SUSE 补丁明细（dnf/zypper）交由该技能的只读分支处理。
 - `ops-linux-process-manager`、`ops-linux-scheduler`、`ops-linux-storage-manager`、`ops-linux-container-triage`：负责对象生命周期和运行诊断；本技能消费并交叉验证其安全证据。
 - `ops-win-security-audit`：保持 Windows 桌面版边界，不作为 Linux 覆盖证明。
 - `ops-change-safety`：所有实际变更先经其三道闸门与授权；`ops-incident-report` 负责事件记录；`ops-bug-triage` 提供 Linux 安全审计分流入口。
@@ -311,9 +312,9 @@ description: "Linux 安全审计（Ubuntu 24.04.3 Server 基线，`ubuntu-24.04.
 
 ## 12. 测试摘要、引用与验收计划
 
-- 本阶段只做静态实现；独立测试矩阵位于 `docs/linux-security-audit-test-matrix.md`，覆盖 T01–T12。动态测试需单独授权，并在隔离 Ubuntu 24.04.3 Server VM 中进行；不得以静态实现冒充动态通过。
+- 本阶段只做静态实现；独立测试矩阵位于 `docs/linux-security-audit-test-matrix.md`，覆盖 T01–T13（T13 为非 systemd 边界与 RHEL/SUSE 补丁交接静态设计）。动态测试需单独授权，并在隔离 Ubuntu 24.04.3 Server VM 中进行；不得以静态实现冒充动态通过。
 - 静态验收：12 节、G0–G8 与 90 秒/60 探针、8 个统一状态、L0–L4 与三道闸门、24 条误判、截断/脱敏、备份/回滚/复验、测试矩阵和 `ops-verify.ps1` 断言。
-- 后续快照命名使用 `pre-linux-security-audit-*`；动态执行前应恢复干净快照并记录时间、版本、命令、状态和恢复结果。本轮只读方案不启动 VM、不执行 T01–T12。
+- 后续快照命名使用 `pre-linux-security-audit-*`；动态执行前应恢复干净快照并记录时间、版本、命令、状态和恢复结果。本轮只读方案不启动 VM、不执行 T01–T13；T13 仅做静态设计核对。
 - 参考：`ops-linux-host-triage`、`ops-linux-quick-triage`、`ops-win-security-audit`、`ops-change-safety`；本技能不替代 `ops-verify.ps1` 的工程自检，自检由仓库工具执行。
 
 ---

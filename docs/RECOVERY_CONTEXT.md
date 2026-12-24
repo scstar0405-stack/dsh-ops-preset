@@ -154,7 +154,7 @@ OPSskill/
 |---|---|
 | `verify.ps1` | 冷启动/启动验证，支持 `-Boot`；自动探测运行时，可用 `-DshRoot` / `-DshBin` / `-Node` 覆盖 |
 | `install-preset.ps1` | 把预设装进指定 profile（默认 `desktop`；会触发插件重载、刷新会话）；含旧包名迁移逻辑 |
-| `ops-verify.ps1` | 全量内容自检（当前断言数 **2894** 项，含技能/菜单/测试矩阵/编码检查） |
+| `ops-verify.ps1` | 全量内容自检（当前断言数 **2945** 项，含技能/菜单/测试矩阵/编码检查） |
 | `check-preset.mjs` | `npm run check` / `verify` 的校验入口 |
 | `archive-host-info.ps1` | `host_info-*.md` → Word/PDF 归档。Word COM 导出必须 **15 秒超时强杀 + 无头浏览器降级**（实测 Word COM 会挂死 40–79 秒无产物） |
 | `md2docx.py` | Markdown → docx（`python-docx`），保持代码块排版与源 `.md` 校验 |
@@ -207,6 +207,7 @@ OPSskill/
 | Windows Server Hyper-V 排障 | G0–G8 / 90 秒与 60 探针 / 8 状态 / L0–L4 / 24 条误判 / 脱敏 / 宿主机-VM-检查点-VHDX-虚拟交换机-资源限额-Integration Services 边界 + 独立测试矩阵 | 0.2.0-alpha.2 | **2766** |
 | Windows 资源管理与专项能力（阶段6） | 账户/SID 与任务过滤事件、Storage Spaces 通道与坏道口径、物理盘 I/O 关联、空间画像有界扫描、溯源统一脱敏、新机恢复密码不回显、句柄/等待链盲区与路由交接 + perf 独立测试矩阵 | 0.2.0-alpha.2 | **2860** |
 | Linux 基础运维能力补齐（阶段8） | NTP 后端只读取证与服务管理交接、Environment 脱敏/本地账户核对/non-systemd 边界、磁盘日志轮转与扫描根上限/发行版边界；对应矩阵 T13/T14 静态设计 | 0.2.0-alpha.2 | **2894** |
+| Linux 系统资源与软件管理（阶段9） | DNF/RPM 与 ZYPP/RPM 只读分支、非 systemd/RHEL·SUSE 补丁交接、入口 D13 cache-only 与 D2/D14 可执行脱敏、四项 P1 深挖路由、T13/T14 静态设计与文档状态校正 | 0.2.0-alpha.2 | **2945** |
 
 > 断言数只增不减；每次提交前必须 `verify.ps1 -Boot` 与 `ops-verify.ps1` 双绿。
 > 2026-12-20 `0.2.0-alpha.1`：阶段 1 三项 Linux 技能已完成静态实现、Ubuntu 24.04.3 Server 隔离 VM 的 T01–T12 实测与收口，并恢复各自干净快照：`ops-linux-net-rescue`（首轮与 7 项定向复测，收口自检 966）、`ops-linux-service-manager`（收口修正 `139a2d3`，自检 1065，快照 `pre-service-20261219T232812Z`）、`ops-linux-disk-clean`（静态基线 `404a428`，当前 `ops-verify.ps1` **1174/1174 PASS**，快照 `pre-disk-clean-20261220T003125Z`）。阶段 2 第 1 项 `ops-win-service-manager` 已完成静态实现、计数同步与本地自检（收口时共 22 份技能，`ops-verify.ps1` 1228 项全部通过，`verify.ps1 -Boot` 全部通过）；已完成 Windows 10 Enterprise LTSC 2019 隔离 VM 的 T01–T12 动态实测、修复回填与干净快照恢复，**未全量 PASS**（T04 依赖环被 SCM 以 1059 驳回、T08 `.cmd` 恢复命令未产生 marker 而可执行文件成功，其余缺口见 `docs/win-service-manager-test-matrix.md` 第 8 节），本地收口提交哈希见 `H:\DSH\开发日志\`。
@@ -254,6 +255,8 @@ OPSskill/
 > 2026-12-24 `0.2.0-alpha.2`：阶段 6 Windows 资源管理与专项能力 P0/P1 最小补强，保持 40 技能（common 4 / win 23 / linux 13）及版本号/UI 包版本/engines 不变；`ops-win-scheduler` 补本地账户/SID 只读核对、任务过滤 Operational 事件与 System 通道口径，测试矩阵 T01–T14；`ops-win-storage-manager` 修复“先截断后过滤”，补 Storage Spaces Operational 通道与坏道 L0 直接证据边界，测试矩阵 T01–T14；`ops-win-perf-triage` 补物理盘延迟/IOPS/队列与进程 I/O 关联并统一进程操作风险等级，新增 `docs/win-perf-triage-test-matrix.md`（T01–T12，仅静态设计与本地自检，未执行隔离 VM 动态测试）；`ops-win-sysdisk-clean`/`ops-win-fulldisk-clean` 落实扫描深度、数量、超时与重解析点递归保护；`tools/win-provenance.ps1` 统一脱敏，`ops-win-newpc-check` 仅输出恢复密钥存在性/长度；`ops-win-process-manager` 补句柄/等待链盲区与异常进程交接（矩阵 T01–T13），并同步 security-audit §11、host-triage D3/D5/D6/D10 与 bug-triage 交接路由。本轮 18 个现有文件 + 1 个新增矩阵文档；`tools/ops-verify.ps1` **2860**、`npm run check`、`tools/verify.ps1 -Boot` **4/4**（另验证 DSH 0.3.0-rc.5）、`git diff --check` 与编码检查通过；未启动测试 VM、未执行动态测试、未 commit/push。
 >
 > 2026-12-25 `0.2.0-alpha.2`：阶段 8 Linux 基础运维能力补齐（P0）最小补强，保持 40 技能（common 4 / win 23 / linux 13）及版本号/UI 包版本/engines 不变；`ops-linux-net-rescue` 补 timesyncd/chrony/ntpd 只读 NTP 证据与向服务管理交接（矩阵 T01–T13）；`ops-linux-service-manager` 补 `Environment=` 脱敏、本地账户存在/锁定核对与非 systemd 边界（矩阵 T01–T14）；`ops-linux-disk-clean` 统一扫描根上限为 6、补 logrotate 配置/timer/状态证据与发行版边界（矩阵 T01–T14）；本轮 10 个现有文件，无新增技能/矩阵文档；`tools/ops-verify.ps1` **2894**、`npm run check`、`tools/verify.ps1 -Boot` **4/4**、`git diff --check` 与编码检查通过；未启动测试 VM、未执行动态测试、未 commit/push。
+>
+> 2026-12-25 `0.2.0-alpha.2`：阶段 9 Linux 系统资源与软件管理（P1）最小补强，保持 40 技能（common 4 / win 23 / linux 13）及版本号/UI 包版本/engines 不变；`ops-linux-package-manager` 增 DNF/RPM 与 ZYPP/RPM 只读分支（`--cacheonly`/`--no-refresh`，静态设计待对应 VM 验证，矩阵 T01–T14）；`ops-linux-security-audit` 补非 systemd 边界，RHEL/SUSE 补丁明细交包管家（矩阵 T01–T13）；`ops-linux-host-triage` D13 改 `dnf --cacheonly`，D2/D14 增加可执行脱敏与账号状态口径，入口技能补四项 P1 深挖交接；README/HANDOFF 的 container/security/backup 过期动态状态按矩阵更正。本轮 10 个现有文件，无新增技能/矩阵文档；`tools/ops-verify.ps1` **2945**、`npm run check`、`tools/verify.ps1 -Boot` **4/4**（另验证 DSH 0.3.0-rc.5）、`git diff --check` 与编码检查通过；未启动测试 VM、未执行新的动态测试、未 commit/push。
 
 ---
 
