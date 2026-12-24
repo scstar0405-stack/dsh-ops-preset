@@ -541,7 +541,9 @@ $skillSpec = @(
       'journalctl -p err', 'systemctl --failed', 'ss -tulnp', 'nft list ruleset',
       '分级', '按需加载', '不主动', 'L0', '伪只读', 'find /',
       'P1 深挖交接', 'ops-linux-perf-triage', 'ops-linux-package-manager',
-      'ops-linux-process-manager', 'ops-linux-security-audit') }
+      'ops-linux-process-manager', 'ops-linux-security-audit',
+      'P2 专项深挖交接', 'ops-linux-container-triage', 'ops-linux-storage-manager',
+      'ops-linux-scheduler', 'ops-linux-backup-recovery') }
   @{ Name = 'ops-linux-net-rescue'; Dir = 'linux'; MinBytes = 18000; Needles = @(
       'Linux 网络急救', 'G0–G8', 'G0', 'G8', '正常', '异常', '不确定', '未检查',
       '无权限', '不适用', '工具缺失', '超时或部分完成', '90 秒', '60 条',
@@ -582,8 +584,10 @@ $skillSpec = @(
       '/var/backups/ops-disk-clean/<UTC>-<ID>/', '27 条', '未检查(reason=budget<8s>)',
       '不适用(reason=no_btrfs)', 'docs/linux-disk-clean-test-matrix.md',
       'ops-change-safety', 'ops-linux-host-triage', 'ops-linux-net-rescue',
-      'ops-linux-service-manager', 'logrotate --debug', 'logrotate.timer', '最多 6 个',
-      'SYSTEMD=no', '非 systemd', '发行版边界') }
+      'ops-linux-service-manager', 'ops-linux-container-triage', 'ops-linux-storage-manager',
+      'ops-linux-backup-recovery', 'ops-linux-scheduler',
+      'logrotate --debug', 'logrotate.timer', '最多 6 个',
+      'SYSTEMD=no', '非 systemd', '发行版边界', 'T01–T15') }
   @{ Name = 'ops-linux-perf-triage'; Dir = 'linux'; MinBytes = 40000; Needles = @(
       'Linux 性能揪凶', 'G0–G8', 'G0', 'G8', '正常', '异常', '不确定', '未检查',
       '无权限', '不适用', '工具缺失', '超时或部分完成', '90 秒', '60 条', '8 个统一状态',
@@ -626,8 +630,10 @@ $skillSpec = @(
       'Ubuntu 24.04.3 Server', 'ubuntu-24.04.3-live-server-amd64.iso',
       'cron', 'anacron', 'crontab', 'atq', 'systemd timer', 'OnCalendar',
       'Persistent=true', 'RandomizedDelaySec', 'systemctl list-timers --all', 'pre-linux-scheduler',
-      'docs/linux-scheduler-test-matrix.md', 'ops-change-safety',
-      'ops-linux-host-triage', 'ops-linux-quick-triage', '<redacted>') }
+      'docs/linux-scheduler-test-matrix.md', 'T01–T13', 'ops-change-safety',
+      'ops-linux-host-triage', 'ops-linux-quick-triage', '非 systemd 边界',
+      'ops-linux-backup-recovery', 'ops-linux-container-triage', 'ops-linux-storage-manager',
+      '<redacted>') }
   @{ Name = 'ops-linux-storage-manager'; Dir = 'linux'; MinBytes = 40000; Needles = @(
       'Linux 存储管理', 'G0–G8', 'G0', 'G8', '正常', '异常', '不确定', '未检查',
       '无权限', '不适用', '工具缺失', '超时或部分完成', '90 秒', '60 条', '8 个统一状态',
@@ -637,8 +643,10 @@ $skillSpec = @(
       'lsblk', 'findmnt', 'df -hT', 'df -i', 'swapon', 'pvs', 'vgs', 'lvs', 'dmsetup',
       '/proc/mdstat', 'mdadm', 'LVM', 'mdraid', 'thin', 'SMART', 'NVMe', 'nvme', 'fstab',
       'UUID', 'PARTUUID', 'nofail', 'noauto', 'crypttab', 'systemd mount/swap',
-      'pre-linux-storage-manager', 'docs/linux-storage-manager-test-matrix.md',
-      'ops-change-safety', 'ops-linux-host-triage', 'ops-linux-quick-triage', '<redacted>') }
+      'pre-linux-storage-manager', 'docs/linux-storage-manager-test-matrix.md', 'T01–T14',
+      'zfs', 'zpool', 'ZFS 只读分支', '非 systemd 边界',
+      'ops-change-safety', 'ops-linux-host-triage', 'ops-linux-quick-triage',
+      'ops-linux-container-triage', 'ops-linux-backup-recovery', '<redacted>') }
   @{ Name = 'ops-linux-container-triage'; Dir = 'linux'; MinBytes = 40000; Needles = @(
       'Linux 容器排障', 'G0–G8', 'G0', 'G8', '正常', '异常', '不确定', '未检查',
       '无权限', '不适用', '工具缺失', '超时或部分完成', '90 秒', '60 条', '8 个统一状态',
@@ -647,8 +655,9 @@ $skillSpec = @(
       'Ubuntu 24.04.3 Server', 'ubuntu-24.04.3-live-server-amd64.iso',
       'docker ps', 'podman ps', 'containerd', 'Docker', 'Podman', 'cgroup', 'OOM', 'digest',
       'rootless', 'Kubernetes', 'k3s', 'LXC', 'health', 'restart', 'network', 'volume', 'bridge', 'DNS',
-      'pre-linux-container-triage', 'docs/linux-container-triage-test-matrix.md',
-      'ops-change-safety', 'ops-linux-host-triage', 'ops-linux-quick-triage', '<redacted>') }
+      'pre-linux-container-triage', 'docs/linux-container-triage-test-matrix.md', 'T01–T13',
+      'ops-change-safety', 'ops-linux-host-triage', 'ops-linux-quick-triage',
+      '非 systemd 边界', 'ops-linux-backup-recovery', '<redacted>') }
   @{ Name = 'ops-win-server-triage'; Dir = 'win'; MinBytes = 40000; Needles = @(
       'Windows Server 专项排障', 'G0–G8', 'G0', 'G8', '正常', '异常', '不确定', '未检查',
       '无权限', '不适用', '工具缺失', '超时或部分完成', '90 秒', '8 个统一状态',
@@ -687,7 +696,7 @@ $skillSpec = @(
       '带外控制台', '延时回滚', 'VM 快照', '回滚', '复验', '常见误判', '24 条',
       'Ubuntu 24.04.3 Server', 'RHEL', 'SUSE', '备份', '快照', '保留', '恢复',
       'rsync', 'btrfs', 'LVM', 'ZFS', 'pre-linux-backup-recovery',
-      'docs/linux-backup-recovery-test-matrix.md', 'ops-change-safety',
+      'docs/linux-backup-recovery-test-matrix.md', 'T13', '非 systemd 边界', 'ops-change-safety',
       'ops-linux-host-triage', 'ops-linux-quick-triage', '<redacted>') }
   @{ Name = 'ops-win-cluster-triage'; Dir = 'win'; MinBytes = 30000; Needles = @(
       'Windows Server 故障转移群集排障', 'G0–G8', 'G0', 'G8', '正常', '异常', '不确定', '未检查',
@@ -817,12 +826,13 @@ if (Test-Path $diskCleanDocPath) {
   $diskCleanDoc = [IO.File]::ReadAllText($diskCleanDocPath, [Text.Encoding]::UTF8)
   Check 'Linux 磁盘清理测试矩阵 ≥ 12000 B' ((Get-Item $diskCleanDocPath).Length -ge 12000) ("实际 {0} B" -f (Get-Item $diskCleanDocPath).Length)
   foreach ($n in @(
-      'Ubuntu 24.04.3 Server', 'ubuntu-24.04.3-live-server-amd64.iso', 'G0–G8', 'T01–T14',
-      '8 个统一状态', 'L0–L4', 'C0–C3/X', 'T01', 'T12', 'T13', 'T14', 'loop', '专用挂载', 'pre-disk-clean',
+      'Ubuntu 24.04.3 Server', 'ubuntu-24.04.3-live-server-amd64.iso', 'G0–G8', 'T01–T15',
+      '8 个统一状态', 'L0–L4', 'C0–C3/X', 'T01', 'T12', 'T13', 'T14', 'T15', 'loop', '专用挂载', 'pre-disk-clean',
       'inode', '已删除', '句柄', '日志', '缓存', '容器', '卷', '非 root', '无权限', '不适用',
       '工具缺失', '超时或部分完成', '未检查', '回滚', '复验', '快照', '27 条误判', '误判', '未执行',
       '稀疏', '只读', '配额', 'btrfs', 'LVM', 'Docker/Podman', 'C0', 'C1', 'C2', 'C3', 'X',
-      'logrotate', '非 systemd', '发行版', '最多 6 个', '2026-12-25'
+      'logrotate', '非 systemd', '发行版', '最多 6 个', '2026-12-25',
+      'ops-linux-container-triage', 'ops-linux-storage-manager', 'ops-linux-scheduler', 'ops-linux-backup-recovery'
   )) {
     Check ("Linux 磁盘清理测试矩阵含「{0}」" -f $n) ($diskCleanDoc.Contains($n))
   }
@@ -939,12 +949,14 @@ if (Test-Path $schedulerDocPath) {
   $schedulerDoc = [IO.File]::ReadAllText($schedulerDocPath, [Text.Encoding]::UTF8)
   Check 'Linux 定时任务管家测试矩阵 ≥ 12000 B' ((Get-Item $schedulerDocPath).Length -ge 12000) ("实际 {0} B" -f (Get-Item $schedulerDocPath).Length)
   foreach ($n in @(
-      'Ubuntu 24.04.3 Server', 'ubuntu-24.04.3-live-server-amd64.iso', 'G0–G8', 'T01–T12',
+      'Ubuntu 24.04.3 Server', 'ubuntu-24.04.3-live-server-amd64.iso', 'G0–G8', 'T01–T13',
       '8 个统一状态', 'L0–L4', '三道闸门', '带外控制台', '快照', '回滚', '复验',
       '24 条', '工具缺失', '无权限', '不适用', '未检查', '超时或部分完成',
-      '<redacted>', 'T01', 'T12', 'pre-linux-scheduler', '恢复', '脱敏', '未执行',
+      '<redacted>', 'T01', 'T12', 'T13', 'pre-linux-scheduler', '恢复', '脱敏', '未执行',
       'cron', 'anacron', 'crontab', 'atq', 'systemd timer', 'OnCalendar',
-      'Persistent=true', 'RandomizedDelaySec', 'systemctl list-timers --all'
+      'Persistent=true', 'RandomizedDelaySec', 'systemctl list-timers --all',
+      '非 systemd', 'ops-linux-backup-recovery', 'ops-linux-container-triage',
+      'ops-linux-storage-manager', '2026-12-25'
   )) {
     Check ("Linux 定时任务管家测试矩阵含「{0}」" -f $n) ($schedulerDoc.Contains($n))
   }
@@ -965,13 +977,14 @@ if (Test-Path $storageDocPath) {
   $storageDoc = [IO.File]::ReadAllText($storageDocPath, [Text.Encoding]::UTF8)
   Check 'Linux 存储管理测试矩阵 ≥ 12000 B' ((Get-Item $storageDocPath).Length -ge 12000) ("实际 {0} B" -f (Get-Item $storageDocPath).Length)
   foreach ($n in @(
-      'Ubuntu 24.04.3 Server', 'ubuntu-24.04.3-live-server-amd64.iso', 'G0–G8', 'T01–T12',
+      'Ubuntu 24.04.3 Server', 'ubuntu-24.04.3-live-server-amd64.iso', 'G0–G8', 'T01–T14',
       '8 个统一状态', 'L0–L4', '三道闸门', '带外控制台', '快照', '回滚', '复验',
       '24 条', '工具缺失', '无权限', '不适用', '超时或部分完成',
-      '<redacted>', 'T01', 'T12', 'pre-linux-storage-manager', '恢复', '脱敏', '未执行',
+      '<redacted>', 'T01', 'T12', 'T13', 'T14', 'pre-linux-storage-manager', '恢复', '脱敏', '未执行',
       '块设备', '分区', 'fstab', 'UUID', 'PARTUUID', 'LVM', 'mdraid', '文件系统', 'swap',
       'SMART', 'NVMe', 'lsblk', 'findmnt', 'df -hT', 'df -i', 'swapon', 'pvs', 'vgs', 'lvs',
-      '/proc/mdstat', 'mdadm', 'smartctl', 'nvme', 'nofail', 'noauto', 'crypttab'
+      '/proc/mdstat', 'mdadm', 'smartctl', 'nvme', 'nofail', 'noauto', 'crypttab',
+      'ZFS', 'zpool', '非 systemd', 'ops-linux-container-triage', 'ops-linux-backup-recovery', '2026-12-25'
   )) {
     Check ("Linux 存储管理测试矩阵含「{0}」" -f $n) ($storageDoc.Contains($n))
   }
@@ -992,10 +1005,10 @@ if (Test-Path $containerDocPath) {
   $containerDoc = [IO.File]::ReadAllText($containerDocPath, [Text.Encoding]::UTF8)
   Check 'Linux 容器排障测试矩阵 ≥ 12000 B' ((Get-Item $containerDocPath).Length -ge 12000) ("实际 {0} B" -f (Get-Item $containerDocPath).Length)
   foreach ($n in @(
-      'Ubuntu 24.04.3 Server', 'ubuntu-24.04.3-live-server-amd64.iso', 'G0–G8', 'T01–T12',
+      'Ubuntu 24.04.3 Server', 'ubuntu-24.04.3-live-server-amd64.iso', 'G0–G8', 'T01–T13',
       '8 个统一状态', 'L0–L4', '三道闸门', '带外控制台', '快照', '回滚', '复验',
-      '24 条', '工具缺失', '无权限', '不适用', '超时或部分完成', '<redacted>', 'T01', 'T12',
-      'pre-linux-container-triage', '恢复', '脱敏', '未执行',
+      '24 条', '工具缺失', '无权限', '不适用', '超时或部分完成', '<redacted>', 'T01', 'T12', 'T13',
+      'pre-linux-container-triage', '恢复', '脱敏', '未执行', '非 systemd', 'ops-linux-backup-recovery', '2026-12-25',
       'Docker', 'Podman', 'docker', 'podman', 'containerd', 'cgroup', 'OOM', 'digest', 'rootless',
       'Kubernetes', 'k3s', 'LXC', 'health', 'bridge', 'volume', 'DNS'
   )) {
@@ -1134,9 +1147,10 @@ if (Test-Path $linuxBackupDocPath) {
   foreach ($n in @(
       'Ubuntu 24.04.3 Server', 'ubuntu-24.04.3-live-server-amd64.iso', 'RHEL', 'SUSE',
       'rsync', 'tar', 'restic', 'borg', 'duplicity', 'LVM', 'btrfs', 'ZFS', '快照', '备份', '保留', '恢复',
-      'G0–G8', 'T01–T12', '8 个统一状态', 'L0–L4', '三道闸门', '带外控制台', '延时回滚', '回滚', '复验',
+      'G0–G8', 'T01–T13', '8 个统一状态', 'L0–L4', '三道闸门', '带外控制台', '延时回滚', '回滚', '复验',
       '24 条', '工具缺失', '无权限', '不适用', '未检查', '超时或部分完成', '<redacted>',
-      'T01', 'T12', 'pre-linux-backup-recovery', '恢复', '脱敏', '未执行'
+      'T01', 'T12', 'T13', 'pre-linux-backup-recovery', '恢复', '脱敏', '未执行',
+      '非 systemd', '2026-12-25'
   )) {
     Check ("Linux 备份与恢复测试矩阵含「{0}」" -f $n) ($linuxBackupDoc.Contains($n))
   }

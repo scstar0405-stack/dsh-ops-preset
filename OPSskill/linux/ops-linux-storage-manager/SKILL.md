@@ -119,7 +119,7 @@ description: "Linux 存储管理（Ubuntu 24.04.3 Server 基线，`ubuntu-24.04.
 - 基线与时间：`timeout 2s bash -c 'date -Is; id; uname -sr; cat /etc/os-release'`；读取 `/etc/debian_version`（存在时）仅作确认。记录时区/时间基准（如读取失败记无权限/工具缺失）。
 - 发行版判定：**Ubuntu 24.04.3 Server** 为完整基线（`ubuntu-24.04.3-live-server-amd64.iso`）；RHEL/SUSE 只做工具、路径、服务与文件系统能力探测，不把 Debian 专属路径当已证实存在。
 - 环境类型：读取有限的 `/proc/1/cgroup`、必要时 `systemd-detect-virt`（若存在）；判断 VM、容器、物理机，重点记录虚拟盘/共享控制器对 SMART/NVMe 的限制。
-- 工具存在性：`timeout 2s bash -c 'for t in lsblk findmnt blkid df mount du stat timeout journalctl dmesg systemctl lvs vgs pvs dmsetup mdadm smartctl nvme cryptsetup btrfs xfs_info dumpe2fs; do command -v "$t" >/dev/null 2>&1 && echo "$t=yes" || echo "$t=no"; done'`。缺失记「工具缺失」，不编造输出。
+- 工具存在性：`timeout 2s bash -c 'for t in lsblk findmnt blkid df mount du stat timeout journalctl dmesg systemctl lvs vgs pvs dmsetup mdadm smartctl nvme cryptsetup btrfs xfs_info dumpe2fs zfs zpool; do command -v "$t" >/dev/null 2>&1 && echo "$t=yes" || echo "$t=no"; done'`。缺失记「工具缺失」，不编造输出。
 - 权限与范围：确认是否 root、当前用户、是否指定 `TARGET_DISK`/`TARGET_MOUNT`/`TARGET_FS`/时间窗口；非 root 不尝试 `sudo`。明确本次是「单盘」「单挂载点」「整机存储栈」还是「跨主机」问题。
 - 关键边界：只读命令不写任何设备、不 mount/umount、不激活/组装 LVM/md、不运行 fsck、不修改 fstab/unit、不加载模块或重启。
 
@@ -145,6 +145,7 @@ description: "Linux 存储管理（Ubuntu 24.04.3 Server 基线，`ubuntu-24.04.
 - 容量与 inode：`df -hT`、`df -i` 同时读取；对疑似空间问题补查保留块、配额、LVM thin、快照或文件系统错误（只读能力范围内）。
 - swap：`timeout 8s swapon --show`、读取 `/proc/swaps`；记录 swap 设备/文件、优先级、容量与使用状态。是否持久化交给 G4。
 - 文件系统专用只读元数据：只在文件系统类型匹配且工具存在时，对确定对象使用有界只读命令（例如 `dumpe2fs -h`、`xfs_info` 的摘要；Btrfs `btrfs device stats` 仅在能力允许时）；不执行修复、挂载、resize、scrub、balance 或清理写入命令。
+- ZFS 只读分支：仅在 `zfs`/`zpool` 可用且挂载或数据集确为 ZFS 时执行。`zpool list -Hp -o name,size,alloc,free,health`（最多 8 个池）、`zpool status -x`；`zfs list -Hp -o name,used,avail,refer,mountpoint -t filesystem,volume`（最多 200 个数据集）；需要快照线索时只读 `zfs list -Hp -t snapshot -o name,used,refer,creation`（最多 200 条）。池/数据集名、加密根和挂载路径按脱敏规则处理；不执行 `zpool scrub/import/export/online/offline`、`zfs mount/rollback/create/destroy/snapshot/rename/set`，不读取加密密钥或原始数据。
 - 解释边界：容量足够仍可能因 inode、保留块、配额、thin pool、快照、只读或文件系统错误而无法写入；`df` 异常只是结果，不能单独充当根因。
 
 ### G4 持久化意图、fstab、systemd mount/swap
@@ -347,6 +348,7 @@ timeout 8s journalctl -k -b --since '24 hours ago' -n 200 --no-pager
 - 不假设默认布局为 ext4、LVM 或 mdraid；Ubuntu Server 安装器可能采用不同布局。以实际 `lsblk`/`findmnt`/`pvs`/`/proc/mdstat` 为准。
 - 读取 `/etc/fstab`、`/etc/crypttab`（可能不存在）、`/etc/mdadm/mdadm.conf`（可能不存在）；`/proc/mounts`、`/proc/partitions`、`/proc/mdstat`、`/proc/swaps` 是只读证据来源。
 - systemd 管理 `.mount`/`.swap` 单元；日志通过 `journalctl -k`，受限时使用 `dmesg` 权限检查并记录工具/权限状态。
+- **非 systemd 边界**：若 PID 1 不是 systemd、`systemctl` 不可用或系统不使用 `.mount`/`.swap` 单元，相关 systemd 检查项记为 `不适用(reason=no_systemd)` 或 `工具缺失`，不据此判定对象不存在；`lsblk`、`findmnt`、`df`、`/proc/mounts`、`/proc/swaps`、fstab 与内核日志等只读证据仍可用。诊断报告必须说明缺少的 systemd 证据，不能把单元查询失败写成存储健康或 fstab 正常。
 - VM 虚拟磁盘可能没有 SMART 支持；USB 设备也可能不提供 SMART；不假定 `nvme-cli` 或 `cryptsetup` 已安装。
 - RHEL/SUSE 仅在识别到对应发行版时做工具/路径/服务名称能力探测，标记适配边界；首批完整验证只针对 Ubuntu 24.04.3 Server。
 - 不对 Btrfs/XFS/ZFS 等非默认文件系统强制执行特定命令；有工具且文件系统匹配时才走对应只读分支。
@@ -363,6 +365,8 @@ timeout 8s journalctl -k -b --since '24 hours ago' -n 200 --no-pager
 - `ops-linux-scheduler` 处理清理/scrub/检查任务的调度语义；本技能只读取存储对象，不把 cron 问题混入。
 - `ops-linux-package-manager` 处理包状态和安装事务；需要检查 `lvm2`/`mdadm`/`smartmontools` 等工具可用性时引用其结论，不当成本技能的包管理任务。
 - `ops-linux-net-rescue` 处理 NFS/CIFS 网络路径与连通性；本技能仅把远程挂载纳入关系图并标明边界。
+- `ops-linux-container-triage` 处理容器运行时、overlay/卷挂载与容器命名空间；本技能区分宿主块设备、LVM/mdraid/文件系统与容器视图，不把容器的可写层当宿主磁盘。
+- `ops-linux-backup-recovery` 处理备份任务、快照可用性、恢复就绪性与恢复演练；本技能只解释存储拓扑、设备/文件系统健康与快照关系，不把存储配置备份等同于数据级备份。
 - `ops-win-storage-manager` 为 Windows 侧对照技能，不共用命令、路径或存储语义；跨平台结论需明确平台。
 - `ops-change-safety` 负责闸门、备份/回滚/复验；`ops-incident-report` 负责统一报告；`ops-tool-selfcheck` 处理缺失工具；`ops-bug-triage` 增加 Linux 存储管理路由，避免存储故障被直接分到 host-triage 或 disk-clean。
 
@@ -370,7 +374,7 @@ timeout 8s journalctl -k -b --since '24 hours ago' -n 200 --no-pager
 
 ## 12. 测试摘要与引用
 
-- 对应独立矩阵：`docs/linux-storage-manager-test-matrix.md`（T01–T12；已在 Ubuntu 24.04.3 LTS（内核 6.8.0-155-generic）干净快照上完成只读快速回归（45 探针 / 2,414 ms，无权限与缺失组件均正确落入统一状态；截断、脱敏与超时收敛验证通过），T01–T12 全量动态矩阵尚未执行；全量动态验证前从隔离 Ubuntu 24.04.3 Server VM 快照 `pre-linux-storage-manager` 恢复）。
+- 对应独立矩阵：`docs/linux-storage-manager-test-matrix.md`（T01–T14；T13/T14 为 2026-12-25 新增 ZFS/zpool 只读分支与非 systemd/交接静态设计，未执行 VM；已在 Ubuntu 24.04.3 LTS（内核 6.8.0-155-generic）干净快照上完成只读快速回归（45 探针 / 2,414 ms，无权限与缺失组件均正确落入统一状态；截断、脱敏与超时收敛验证通过），T01–T12 全量动态矩阵尚未执行；全量动态验证前从隔离 Ubuntu 24.04.3 Server VM 快照 `pre-linux-storage-manager` 恢复）。
 - 参考路径：路线图 `C:\Users\ASUS\Desktop\dsh-ops-preset-windows-linux-gap-roadmap.md:156,465-468`；`README.md:96`；`docs/HANDOFF.md:54-55,570-584`；`docs/RECOVERY_CONTEXT.md:99,137,149`；`tools/ops-verify.ps1:271,276,304,313-344,355-582,585,596,768-792,1037`。
 - 静态验收：新增技能与矩阵、同步 7 个文件、更新自检计数与 5e6 断言；验证技能结构/计数/菜单/路由/编码；运行 `tools\ops-verify.ps1` 与 `tools\verify.ps1 -Boot`。已在 Ubuntu 24.04.3 LTS（内核 6.8.0-155-generic）干净快照上完成只读快速回归（45 探针 / 2,414 ms，无权限与缺失组件均正确落入统一状态；截断、脱敏与超时收敛验证通过），T01–T12 全量动态矩阵尚未执行，不虚报 PASS。
 - 基线：Ubuntu 24.04.3 Server（`ubuntu-24.04.3-live-server-amd64.iso`）；RHEL/SUSE 仅作能力探测与后续适配。
@@ -417,4 +421,4 @@ G0 → G1 → G2 → G3 → G4 → G5 → G6 → G7 → G8。单命令 ≤8 秒�
 
 ---
 
-*本技能为 `dsh-ops-preset` Linux 存储管理只读技能，静态阶段完成；已在 Ubuntu 24.04.3 LTS（内核 6.8.0-155-generic）干净快照上完成只读快速回归（45 探针 / 2,414 ms，无权限与缺失组件均正确落入统一状态；截断、脱敏与超时收敛验证通过），T01–T12 全量动态矩阵尚未执行。*
+*本技能为 `dsh-ops-preset` Linux 存储管理只读技能，静态阶段完成；已在 Ubuntu 24.04.3 LTS（内核 6.8.0-155-generic）干净快照上完成只读快速回归（45 探针 / 2,414 ms，无权限与缺失组件均正确落入统一状态；截断、脱敏与超时收敛验证通过），T01–T12 全量动态矩阵尚未执行；T13/T14 于 2026-12-25 新增，仅做静态设计与本地自检。*

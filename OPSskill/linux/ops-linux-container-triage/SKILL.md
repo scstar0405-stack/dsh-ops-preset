@@ -292,7 +292,8 @@ description: "Linux 容器排障（Ubuntu 24.04.3 Server 基线，`ubuntu-24.04.
 - 可能安装 Docker Engine + containerd + runc，或 Podman（rootless/rootful）+ conmon + crun，也可能没有容器运行时。G0/G1 必须先确定实际对象，不能把命令失败当作不存在。
 - 网络后端可能为 Docker bridge/NAT 或 Podman Netavark/CNI；存储驱动、日志驱动、cgroup 线和 rootless 行为需从现场输出确认，不凭推断填写。
 - Docker socket 默认由 root/指定组访问；容器内 `/proc`、`df`、`free` 、`ss` 是裁剪后的应用视角，宿主视角必须单独取证。
-- 首批只在 Ubuntu 24.04.3 Server 上设计 T01–T12；RHEL/SUSE 只做 `command -v`、runtime 存在性、服务/权限/能力探测；Kubernetes/k3s/LXC 不纳入首批。
+- 首批只在 Ubuntu 24.04.3 Server 上设计 T01–T13（T13 为 2026-12-25 新增静态设计，未执行 VM）；RHEL/SUSE 只做 `command -v`、runtime 存在性、服务/权限/能力探测；Kubernetes/k3s/LXC 不纳入首批。
+- **非 systemd 边界**：若 PID 1 不是 systemd、`systemctl` 不可用，docker/containerd/podman 的 unit 检查记 `不适用(reason=no_systemd)` 或 `工具缺失`；rootless Podman 与手工启动的 runtime 仍可通过 CLI、socket、进程和 cgroup 取证。不得把 systemd 查询失败写成 runtime 不存在或容器健康，报告必须标明缺少的 unit/journal 证据。
 - 记录 `os-release`、kernel、cgroup 类型、runtime/CLI 版本、`systemd-detect-virt`、是否 root、socket 权限和主题时间窗；版本号不替代功能验证。
 
 ---
@@ -305,6 +306,7 @@ description: "Linux 容器排障（Ubuntu 24.04.3 Server 基线，`ubuntu-24.04.
 - `ops-linux-process-manager`：宿主进程、PID/namespace/cgroup 归属和信号前风险；本技能引用其身份证据，不执行信号控制。
 - `ops-linux-net-rescue`：宿主接口/路由/DNS/防火墙/SSH；本技能先查容器端口发布、网络模式、容器 DNS 与应用监听。
 - `ops-linux-storage-manager`：宿主块设备、分区、文件系统、LVM、RAID、swap、SMART/NVMe；本技能区分 overlay、卷与宿主块设备。
+- `ops-linux-backup-recovery`：命名卷、绑定挂载与容器数据的备份覆盖、快照和恢复就绪性；本技能只说明容器/卷事实，不执行备份、恢复、prune 或删除卷。
 - `ops-linux-service-manager`：runtime systemd unit 生命周期、drop-in 与 journal；本技能只读 runtime 状态/日志。
 - `ops-linux-package-manager`：宿主 apt/dpkg；不把容器内包或镜像包当宿主包。
 - `ops-linux-scheduler`：定时触发运行的容器、重启策略和 systemd timer/cron 的边界；本技能只解释容器侧事实。
@@ -315,9 +317,9 @@ description: "Linux 容器排障（Ubuntu 24.04.3 Server 基线，`ubuntu-24.04.
 
 ## 12. 测试摘要、引用与验收计划
 
-- 测试矩阵：`docs/linux-container-triage-test-matrix.md`，沿用 8 节结构：目标与边界、资产与前置、T01–T12 总览、运行约定/记录、逐用例细节、失败判定、快照与清理、动态结果回填。
+- 测试矩阵：`docs/linux-container-triage-test-matrix.md`，沿用 8 节结构：目标与边界、资产与前置、T01–T13 总览、运行约定/记录、逐用例细节、失败判定、快照与清理、动态结果回填。
 - 基线：Ubuntu 24.04.3 Server；建议隔离 VM 快照名 `pre-linux-container-triage-01` 至 `pre-linux-container-triage-04`；2026-12-23 另获授权在隔离 Ubuntu 24.04.3 Server VM 上完成动态验证（T01–T12，T07 OOM 子场景**未执行**、部分阻塞；见测试矩阵第 8 节和动态验证日志），不将部分结果声称全量通过。
-- T01–T12 覆盖：干净基线/无 runtime、Docker/Podman 识别与权限、容器状态/健康/重启/退出、镜像/digest/存储、网络/端口/DNS、挂载/卷/可写层、cgroup/限额/OOM、日志/健康检查/runtime 服务、非 root/凭据脱敏、可选发行版/容器范围边界、预算/超时/截断/规模、风险门禁/备份回滚/复验和 24 条误判。
+- T01–T13 覆盖：干净基线/无 runtime、Docker/Podman 识别与权限、容器状态/健康/重启/退出、镜像/digest/存储、网络/端口/DNS、挂载/卷/可写层、cgroup/限额/OOM、日志/健康检查/runtime 服务、非 root/凭据脱敏、可选发行版/容器范围边界、预算/超时/截断/规模、风险门禁/备份回滚/复验和 24 条误判；T13 为非 systemd 边界与 backup-recovery 交接静态设计。
 - 静态验收：SKILL 12 节齐全；G0–G8 与 90 秒/60 探针表一致；8 个统一状态、L0–L4、三道闸门、带外控制台、快照、延时回滚、24 条误判齐全；测试矩阵引用与“未执行/已执行”标记及动态结果一致。
 - 计数验收：40 份技能（common 4 / win 23 / linux 13；Windows 视图 27 / Linux 视图 17 / allskill 40）；`tools/ops-verify.ps1` 的菜单/`$menuMap`/`$skillSpec`/平台期望/总数/递归计数/矩阵断言及双自检通过。
 - 版本：保持 `0.2.0-alpha.2`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；不修改 `package.json`、`tools/verify.ps1`、`tools/win-provenance.ps1` 或其他既有技能正文。

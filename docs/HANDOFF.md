@@ -39,23 +39,23 @@
 | 技能（win） | `OPSskill/win/ops-win-perf-triage/SKILL.md` | 14.5 KB（普惠：卡顿揪凶；物理盘延迟/IOPS/队列与进程 I/O 关联；结束/重启进程风险对齐 ops-win-process-manager） |
 | 测试矩阵 | `docs/win-perf-triage-test-matrix.md` | Windows 10/11 性能揪凶独立测试矩阵（T01–T12；仅静态设计与本地自检，未执行隔离 VM 动态测试） |
 | 技能（linux） | `OPSskill/linux/ops-linux-host-triage/SKILL.md` | 20.9 KB（14 维；D13 `dnf --cacheonly`、D2/D14 可执行 `redact`、向四项 P1 主责技能深挖交接） |
-| 技能（linux） | `OPSskill/linux/ops-linux-quick-triage/SKILL.md` | 6.9 KB（5 组快检；向四项 P1 主责技能深挖交接） |
+| 技能（linux） | `OPSskill/linux/ops-linux-quick-triage/SKILL.md` | 7.4 KB（5 组快检；向四项 P1 与容器/存储/调度/备份四项 P2 主责技能深挖交接） |
 | 技能（linux） | `OPSskill/linux/ops-linux-net-rescue/SKILL.md` | 54.3 KB（Linux 网络急救，G0–G8 / 8 状态 / L0–L4，阶段8 补 NTP 后端只读取证与服务管理交接，0.2.0-alpha.2） |
 | 测试矩阵 | `docs/linux-net-rescue-test-matrix.md` | 19.4 KB（Ubuntu 24.04.3 Server 隔离 VM，T01–T13；T01–T12 既有实测、T13 为 2026-12-25 静态设计） |
 | 技能（linux） | `OPSskill/linux/ops-linux-service-manager/SKILL.md` | 67.5 KB（Linux 服务管理，12 节 / G0–G8 / 8 状态 / L0–L4 / 25 条误判；阶段8 补环境脱敏、账户/锁定核对与非 systemd 边界，0.2.0-alpha.2） |
 | 测试矩阵 | `docs/linux-service-manager-test-matrix.md` | 21.2 KB（Ubuntu 24.04.3 Server 隔离 VM，T01–T14；T01–T12 既有实测、T13/T14 为 2026-12-25 静态设计） |
-| 技能（linux） | `OPSskill/linux/ops-linux-disk-clean/SKILL.md` | 52.6 KB（Linux 磁盘清理，12 节 / G0–G8 / 8 状态 / L0–L4 / C0–C3/X / 27 条误判；阶段8 补日志轮转证据、根上限统一与发行版边界，0.2.0-alpha.2） |
-| 测试矩阵 | `docs/linux-disk-clean-test-matrix.md` | 21.1 KB（Ubuntu 24.04.3 Server 隔离 VM，T01–T14；T01–T12 既有实测、T13/T14 为 2026-12-25 静态设计） |
+| 技能（linux） | `OPSskill/linux/ops-linux-disk-clean/SKILL.md` | 53.4 KB（Linux 磁盘清理，12 节 / G0–G8 / 8 状态 / L0–L4 / C0–C3/X / 27 条误判；阶段8 补日志轮转证据、根上限统一与发行版边界，阶段10 补 container/storage/scheduler/backup P2 深挖交接，0.2.0-alpha.2） |
+| 测试矩阵 | `docs/linux-disk-clean-test-matrix.md` | 22.9 KB（Ubuntu 24.04.3 Server 隔离 VM，T01–T15；T01–T12 既有实测、T13–T15 为 2026-12-25 静态设计，T15 为 P2 深挖交接静态设计） |
 | 技能（linux） | `OPSskill/linux/ops-linux-perf-triage/SKILL.md` | Linux 性能揪凶（`Linux性能揪凶.skill` / `LinuxPerfTriage.skill`，`ops-linux-perf-triage`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.2；静态实现，动态测试未执行 |
 | 测试矩阵 | `docs/linux-perf-triage-test-matrix.md` | Linux 性能揪凶的 Ubuntu 24.04.3 Server 隔离 VM 测试矩阵（T01–T12，G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、备份回滚/复验；静态实现，未执行动态测试） |
 | 技能（linux） | `OPSskill/linux/ops-linux-process-manager/SKILL.md` | Linux 进程管家（`Linux进程管家.skill` / `LinuxProcessManager.skill`，`ops-linux-process-manager`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.2；静态实现，动态测试未执行 |
 | 测试矩阵 | `docs/linux-process-manager-test-matrix.md` | Linux 进程管家的 Ubuntu 24.04.3 Server 隔离 VM 测试矩阵（T01–T12，G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、备份回滚/复验；静态实现，未执行动态测试） |
 | 技能（linux） | `OPSskill/linux/ops-linux-package-manager/SKILL.md` | Linux 软件包管家（`Linux软件包管家.skill` / `LinuxPackageManager.skill`，`ops-linux-package-manager`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.2；新增 DNF/RPM 与 ZYPP/RPM 只读分支（`--cacheonly`/`--no-refresh`、锁/包状态/仓库/更新/补丁/依赖候选，静态设计待对应 VM 验证）；Ubuntu 动态测试未执行 |
 | 测试矩阵 | `docs/linux-package-manager-test-matrix.md` | Linux 软件包管家的 Ubuntu 24.04.3 Server 隔离 VM 测试矩阵（T01–T14；T01–T12 既有设计/快速回归，T13/T14 为 DNF/RPM 与 ZYPP/RPM 只读分支静态设计，未执行动态测试） |
-| 技能（linux） | `OPSskill/linux/ops-linux-scheduler/SKILL.md` | Linux 定时任务管家（`Linux定时任务管家.skill` / `LinuxScheduler.skill`，`ops-linux-scheduler`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.2；静态实现，动态测试未执行 |
-| 测试矩阵 | `docs/linux-scheduler-test-matrix.md` | Linux 定时任务管家的 Ubuntu 24.04.3 Server 隔离 VM 测试矩阵（T01–T12，G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、备份回滚/复验；静态实现，未执行动态测试） |
-| 技能（linux） | `OPSskill/linux/ops-linux-storage-manager/SKILL.md` | Linux 存储管理（`Linux存储管理.skill` / `LinuxStorageManager.skill`，`ops-linux-storage-manager`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.2；静态实现，动态测试未执行 |
-| 测试矩阵 | `docs/linux-storage-manager-test-matrix.md` | Linux 存储管理的 Ubuntu 24.04.3 Server 隔离 VM 测试矩阵（T01–T12，G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、备份回滚/复验；静态实现，未执行动态测试） |
+| 技能（linux） | `OPSskill/linux/ops-linux-scheduler/SKILL.md` | Linux 定时任务管家（`Linux定时任务管家.skill` / `LinuxScheduler.skill`，`ops-linux-scheduler`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.2；补非 systemd 边界及向 backup-recovery/container-triage/storage-manager 的深挖交接；静态实现，动态测试未执行 |
+| 测试矩阵 | `docs/linux-scheduler-test-matrix.md` | Linux 定时任务管家的 Ubuntu 24.04.3 Server 隔离 VM 测试矩阵（T01–T13，G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、备份回滚/复验；T13 为非 systemd 边界与 P2 深挖交接静态设计；静态实现，未执行动态测试） |
+| 技能（linux） | `OPSskill/linux/ops-linux-storage-manager/SKILL.md` | Linux 存储管理（`Linux存储管理.skill` / `LinuxStorageManager.skill`，`ops-linux-storage-manager`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.2；补 zfs/zpool 只读分支、非 systemd 边界及向 container-triage/backup-recovery 的深挖交接；静态实现，动态测试未执行 |
+| 测试矩阵 | `docs/linux-storage-manager-test-matrix.md` | Linux 存储管理的 Ubuntu 24.04.3 Server 隔离 VM 测试矩阵（T01–T14，G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、备份回滚/复验；T13 为 zfs/zpool 只读分支与 T14 非 systemd/交接静态设计；静态实现，未执行动态测试） |
 | 技能（win） | `OPSskill/win/ops-win-service-manager/SKILL.md` | Windows 服务管理，12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 27 条误判，0.2.0-alpha.1 |
 | 测试矩阵 | `docs/win-service-manager-test-matrix.md` | Windows 隔离 VM 服务管理故障注入测试矩阵（T01–T12，预置快照与残留清理，动态实测已回填、未全量 PASS） |
 | 技能（win） | `OPSskill/win/ops-win-update-rescue/SKILL.md` | Windows 更新急救（`Windows更新急救.skill` / `WindowsUpdateRescue.skill`，`ops-win-update-rescue`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 17 条误判，0.2.0-alpha.1 |
@@ -78,8 +78,8 @@
 | 测试矩阵 | `docs/win-cluster-triage-test-matrix.md` | Windows Server 2022/2025 WSFC 故障转移群集排障独立测试矩阵（T01–T12；G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、远程/快照恢复；静态实现，未执行动态测试） |
 | 技能（linux） | `OPSskill/linux/ops-linux-security-audit/SKILL.md` | Linux 安全审计（`Linux安全审计.skill` / `LinuxSecurityAudit.skill`，`ops-linux-security-audit`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.2；Ubuntu 24.04.3 Server 的账户/组/sudoers、SSH、监听端口、防火墙、SELinux/AppArmor、审计日志、补丁与待重启只读审计；补非 systemd 边界，RHEL/SUSE 仅能力探测且补丁明细交 `ops-linux-package-manager`；2026-12-23 部分动态验证 |
 | 测试矩阵 | `docs/linux-security-audit-test-matrix.md` | Linux 安全审计独立测试矩阵（T01–T13；T13 为非 systemd 边界与 RHEL/SUSE 补丁交接静态设计；2026-12-23 部分动态验证，T01/T11/T12 通过，T03/T04 有未执行/不可见分支） |
-| 技能（linux） | `OPSskill/linux/ops-linux-backup-recovery/SKILL.md` | Linux 备份与恢复（`Linux备份与恢复.skill` / `LinuxBackupRecovery.skill`，`ops-linux-backup-recovery`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.2；Ubuntu 24.04.3 Server 的备份任务与调度、目标/容量/保留、LVM/btrfs/ZFS 快照、归档/仓库与增量链、恢复就绪性、故障证据只读诊断；2026-12-24 已完成首轮隔离 VM 动态验证（实际恢复/删除/保留策略变更未执行），RHEL/SUSE 仅能力探测 |
-| 测试矩阵 | `docs/linux-backup-recovery-test-matrix.md` | Linux 备份与恢复独立测试矩阵（T01–T12；2026-12-24 已完成首轮隔离 VM 动态验证；实际恢复/删除/保留策略变更未执行） |
+| 技能（linux） | `OPSskill/linux/ops-linux-backup-recovery/SKILL.md` | Linux 备份与恢复（`Linux备份与恢复.skill` / `LinuxBackupRecovery.skill`，`ops-linux-backup-recovery`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.2；Ubuntu 24.04.3 Server 的备份任务与调度、目标/容量/保留、LVM/btrfs/ZFS 快照、归档/仓库与增量链、恢复就绪性、故障证据只读诊断；补非 systemd 边界；2026-12-24 已完成首轮隔离 VM 动态验证（实际恢复/删除/保留策略变更未执行），RHEL/SUSE 仅能力探测 |
+| 测试矩阵 | `docs/linux-backup-recovery-test-matrix.md` | Linux 备份与恢复独立测试矩阵（T01–T13；T13 为非 systemd 边界静态设计；2026-12-24 已完成首轮隔离 VM 动态验证；实际恢复/删除/保留策略变更未执行） |
 | 技能（win） | `OPSskill/win/ops-win-hyperv-triage/SKILL.md` | Windows Server Hyper-V 排障（`Windows Server Hyper-V 排障.skill` / `WindowsHyperVTriage.skill`，`ops-win-hyperv-triage`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.2；Windows Server 2022/2025 的 Hyper-V 宿主机/虚拟机、检查点/VHDX/AVHDX、虚拟交换机/网络、Integration Services 与资源限额只读诊断，区分 Server Core/Desktop Experience；Server 2016/2019 与 Win10/11 客户端仅能力探测，VMware/VirtualBox、K8s/k3s/LXC 与客体深度排障不纳入首批；静态实现，动态测试未执行 |
 | 测试矩阵 | `docs/win-hyperv-triage-test-matrix.md` | Windows Server 2022/2025 Hyper-V 排障独立测试矩阵（T01–T12；G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、Hyper-V 原生导出/回滚/复验；静态实现，未执行动态测试） |
 | 安装器 | `tools/install-preset.ps1` | 装包 + 指纹刷新 + 单独安装 UI 包 + 并入 `dsh.profile.bundles` + dump-config 自检 |
@@ -142,7 +142,7 @@ toolcheck-selftest: 63 项全部通过
 全部通过。
 ```
 
-内容自检（`tools/ops-verify.ps1`，当前断言数 **2945**）：`== 全部通过：2945 项检查`。
+内容自检（`tools/ops-verify.ps1`，当前断言数 **2998**）：`== 全部通过：2998 项检查`。
 
 安装器端到端（从零，profile 不存在；`-DshHome` 指向一次性目录以免污染真实 profile）：
 
@@ -773,3 +773,16 @@ powershell -ExecutionPolicy Bypass -File <repo>\tools\install-preset.ps1 `
 - **文档校正**：README、HANDOFF 中 container/security/backup 的过期动态状态已按测试矩阵更正；README、RECOVERY_CONTEXT 同步当前断言数。
 - **断言与自检**：`tools/ops-verify.ps1` 更新并新增断言，当前 **2945** 项；`ops-verify.ps1` → `== 全部通过：2945 项检查`，`npm run check` 通过（DSH 0.3.0-rc.5），`tools/verify.ps1 -Boot` 通过（默认 DSH 0.2.2-rc.5；另以 `-DshRoot <npm 工作区根>` 验证 DSH 0.3.0-rc.5 通过），`git diff --check` 通过，编码检查通过。未执行 `git commit` / `git push`。
 - **范围约束**：10 个现有文件，无新增/删除技能或测试矩阵文件；未修改 `package.json`、`engines.dsh`、`tools/verify.ps1` 与无关技能正文。
+
+---
+
+## 阶段10：Linux 专项能力扩展（静态，2026-12-25）
+
+2026-12-25 完成阶段10 P2 最小补强；不新增/合并/拆分技能，保持 40 份（common 4 / win 23 / linux 13），Windows 菜单 27、Linux 菜单 17、allskill 40；版本号、UI 包版本与 `engines.dsh` 均未修改。本轮只做静态实现与本地自检，不启动测试 VM、不执行新的动态测试；数据库及中间件专项按评估暂缓新增。
+
+- **存储管理**：`ops-linux-storage-manager` 增加 `zfs`/`zpool` 只读探针分支、非 systemd 边界说明与向 `ops-linux-container-triage` / `ops-linux-backup-recovery` 的交接；测试矩阵扩为 T01–T14（T13/T14 为静态设计）。
+- **容器/调度/备份边界**：`ops-linux-container-triage` 补非 systemd 边界及向 `ops-linux-backup-recovery` 的交接；`ops-linux-scheduler` 补非 systemd 边界及向 backup-recovery/container-triage/storage-manager 的交接；`ops-linux-backup-recovery` 补非 systemd 边界，保持只读优先与 L4 门禁不变。
+- **入口分流**：`ops-linux-quick-triage` 与 `ops-linux-disk-clean` 补容器/存储/调度/备份四项 P2 深挖入口；`ops-linux-disk-clean` 对应矩阵新增 T15（仅静态设计，不改写旧动态记录）。
+- **测试矩阵**：5 份现有矩阵同步更新（container T01–T13、storage T01–T14、scheduler T01–T13、backup T01–T13、disk-clean T01–T15）；新增用例均标注静态设计，既有动态测试结果保持不变。
+- **断言与自检**：`tools/ops-verify.ps1` 更新并新增断言，当前 **2998** 项；`ops-verify.ps1` → `== 全部通过：2998 项检查`，`npm run check` 通过（DSH 0.3.0-rc.5，33 个插件名可解析），`tools/verify.ps1 -Boot` 通过（默认 DSH 0.2.2-rc.5；另以 `-DshRoot <npm 工作区根>` 验证 DSH 0.3.0-rc.5 通过，均 4/4），`git diff --check` 与编码检查通过。未执行 `git commit` / `git push`。
+- **范围约束**：15 个现有文件，无新增/删除技能、测试矩阵或其它文件；未修改 `package.json`、`engines.dsh`、`tools/verify.ps1` 与无关技能正文；未触碰受保护目录与 `H:\DSH\09word`，未启动测试 VM。

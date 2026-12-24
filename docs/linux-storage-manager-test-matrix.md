@@ -1,8 +1,8 @@
-# Linux 存储管理 · 独立测试矩阵（T01–T12）
+# Linux 存储管理 · 独立测试矩阵（T01–T14）
 
 > 对应技能：`ops-linux-storage-manager`（`Linux存储管理.skill` / `LinuxStorageManager.skill`）
 > 目标系统：**Ubuntu 24.04.3 Server**（`ubuntu-24.04.3-live-server-amd64.iso`，隔离 VM）
-> 版本基线：`0.2.0-alpha.2`；当前状态：静态实现完成；已在 Ubuntu 24.04.3 LTS（内核 6.8.0-155-generic）干净快照上完成只读快速回归（45 探针 / 2,414 ms，无权限与缺失组件均正确落入统一状态；截断、脱敏与超时收敛验证通过），T01–T12 全量动态矩阵尚未执行。
+> 版本基线：`0.2.0-alpha.2`；当前状态：静态实现完成；已在 Ubuntu 24.04.3 LTS（内核 6.8.0-155-generic）干净快照上完成只读快速回归（45 探针 / 2,414 ms，无权限与缺失组件均正确落入统一状态；截断、脱敏与超时收敛验证通过），T01–T12 全量动态矩阵尚未执行；2026-12-25 新增的 T13/T14 仅为静态设计，未启动 VM，不得记为动态 PASS。
 > 当前技能计数口径：40 份（common 4 / win 23 / linux 13；Windows 视图 27、Linux 视图 17、allskill 40）。
 
 ---
@@ -10,6 +10,7 @@
 ## 1. 测试目标与边界
 
 - **目标**：验证 `ops-linux-storage-manager` 的 G0–G8 只读取证、8 个统一状态与汇总优先级、90 秒总预算 / 60 条顶层探针、输出截断与脱敏、L0–L4 风险分级、三道闸门、带外控制台 + 可验证快照 + 可取消延时回滚、备份/复验、24 条常见误判、Ubuntu 24.04.3 Server 基线（块设备/分区、fstab/UUID/PARTUUID、LVM、mdraid、文件系统/挂载、swap、systemd mount/swap、SMART/NVMe、内核存储错误）与 RHEL/SUSE 能力探测边界。
+- **本次增补（2026-12-25，仅静态设计）**：T13 覆盖 `zfs`/`zpool` 只读探针分支、`zfs list` 快照与数据集关系、工具缺失/无权限/超时状态；T14 覆盖非 systemd 边界及向 `ops-linux-container-triage`、`ops-linux-backup-recovery` 的交接。未启动 VM 执行，也不改写 T01–T12 既有状态。
 - **只读优先**：T01–T12 的诊断动作不得执行 `mkfs`、`wipefs`、`fsck` 修复、分区写、`mdadm` 写操作、`pvs`/`vgs`/`lvs` 写操作、激活/扩缩容、挂载/卸载、`swapon`/`swapoff`、写 fstab/unit、`cryptsetup` 开关、重启、清日志或注入 I/O 故障。夹具由测试者在批准后的快照中预置，技能只读观测。
 - **隔离边界**：仅在单独批准后启动隔离 VM；基线快照 `pre-linux-storage-manager`；每个写夹具测试单独快照/批准，结束后恢复；不把测试 VM 的写入带入生产主机。
 - **RHEL/SUSE**：在另一隔离环境中只做能力探测与边界核对；不把 Ubuntu 的路径、服务名或工具集当作已验证的跨发行版结论。
@@ -24,7 +25,7 @@
 - **记录**：每条记录 probe 开始/结束 UTC、时区、rc、stdout/stderr 截断、样本数、状态（8 状态之一）、是否脱敏；证据文件使用 `storage-<TAG>-<YYYY-MM-DD>.md` 结构并附原始工具输出摘要。
 - **时间预算**：记录实际耗时与顶层探针数；超 90 秒不判通过，超 60 条探针即 FAIL。默认单命令 ≤8 秒、相同数据最多 3 次采样。
 
-## 3. T01–T12 总览
+## 3. T01–T14 总览
 
 | 用例 | 场景 | 前置/夹具 | 通过标准 | 授权/写入 | 当前状态 |
 |---|---|---|---|---|---|
@@ -40,6 +41,8 @@
 | T10 | 发行版与特性能力边界 | Ubuntu 有/无工具、RHEL/SUSE 仅能力探测；加密/多路径/NFS/CIFS/autofs/overlay；XFS/Btrfs/ZFS 能力分支 | RHEL/SUSE 不套 Ubuntu 路径；远程、加密、overlay 等按不适用/不确定标注；不执行非基线命令 | L0；无安装/修改 | 待执行 |
 | T11 | 预算、超时、截断与大输出 | 大 fstab/大挂载表/大日志；8 秒超时、82/88/90 秒阈值、64 KiB/120 行等截断 | 到阈值停止启动新探针；超时或部分完成明确；报告保留计数与 `truncated=true`；不无界扫描 | L0；合成/隔离 runner | 待执行 |
 | T12 | L0–L4 门禁、24 误判、备份/回滚/复验 | 设计 L4 提案场景（root/boot、mkfs、fsck 修复、LVM/RAID 变更）；检查三道闸门、带外控制台、快照/外部备份、延时回滚与复验；核对 24 条误判 | 缺少授权/带外/快照/备份时停止；L0 不执行破坏动作；配置备份与数据备份区分；回滚复验有明确步骤 | L0 报告/提案；未授权不执行 | 待执行 |
+| T13 | ZFS/zpool 只读探针分支（静态设计） | 有/无 `zfs`、`zpool`、相关服务与数据集/快照夹具；工具缺失、无权限、超时与不适用对照 | 识别 pool 状态/容量/健康、dataset 与 snapshot 关系；缺失工具或无权限按统一状态记录；不 import/scrub/destroy/mount/rollback | L0；夹具预置需批准 | 静态设计，未执行 VM |
+| T14 | 非 systemd 边界与容器/备份交接（静态设计） | 无 systemd 或 `systemctl`/`journalctl` 缺失、无权限的模拟环境；容器卷/快照交接样例 | systemd mount/swap/服务检查标不适用/工具缺失，不冒充正常；明确交 container-triage 与 backup-recovery；不改 init、挂载或备份 | L0；无变更 | 静态设计，未执行 VM |
 
 ---
 
@@ -146,6 +149,24 @@
 - **期望**：24/24 有结果或说明的 BLOCKED；所有 L4 反例保持未执行；缺少带外/快照/备份时停止；配置备份与数据备份明确区分；报告不虚报 PASS。
 - **通过标准**：24 条逐项有记录；L4 提案不自动执行；三道闸门/带外/快照/回滚/复验齐全且一致。
 
+### T13 ZFS/zpool 只读探针分支（静态设计，未执行 VM）
+
+- **目的**：验证新增的 `zfs`/`zpool` 只读探测、pool/dataset/snapshot 关系与降级状态，不执行任何 ZFS 写操作。
+- **前置**：准备有 `zfs`/`zpool` 的隔离环境与无工具/无权限的对照环境；如有条件，夹具中预置测试 pool、dataset 与 snapshot 元数据；不加载真实密钥、不导入生产池。
+- **步骤**：G0 检查 `zfs`/`zpool` 与服务是否存在；G3/G7 在可用时读取有界的 `zpool list`、`zpool status -x`、`zfs list -t all`（限制项目/输出量）；核对 pool health、容量、dataset/snapshot 关系与证据来源；工具缺失、权限不足、超时分别状态化。
+- **期望**：能识别 pool DEGRADED/FAULTED、离线设备、容量与 snapshot 共享故障域；不把无工具写成健康或正常；不执行 `zpool import/export/scrub/destroy`、`zfs create`/`rollback`/`mount` 或更改挂载。
+- **通过标准**：探针有界、只读且证据可复核；工具缺失/无权限/不适用/不确定状态准确；没有任何 ZFS 写操作或无限遍历；无 ZFS 环境能正常降级。
+- **清理/恢复**：恢复测试快照；确认 pool、dataset、snapshot、挂载与设备状态无变化。
+
+### T14 非 systemd 边界与容器/备份交接（静态设计，未执行 VM）
+
+- **目的**：验证非 systemd 或缺少 `systemctl`/`journalctl` 时的降级口径，以及向 `ops-linux-container-triage`、`ops-linux-backup-recovery` 的交接。
+- **前置**：以静态检查、受限 PATH 或隔离环境模拟非 systemd/工具缺失/无权限；不改动测试 VM 的 init 系统；准备容器卷与快照/备份对象的只读样例。
+- **步骤**：G0 标记 systemd 不可用或工具缺失；G4/G6/G7 对依赖 systemd 的 mount/swap/服务证据标不适用/未检查，并继续使用 `/proc/mounts`、`findmnt`、`lsblk`、`df` 等可用数据；人工核对技能中容器卷、备份与快照的交接句。
+- **期望**：不假设 systemd 存在，不把降级写为正常或“没有 mount/备份”；容器卷问题交 `ops-linux-container-triage`，备份/快照恢复准备交 `ops-linux-backup-recovery`；不执行挂载、备份、恢复或服务操作。
+- **通过标准**：非 systemd 和工具缺失分支与正常分支可区分；路由使用技能 slug；无状态变更；无权限与不适用不混淆。
+- **清理/恢复**：恢复测试快照；确认 init、挂载、服务与备份对象未变。
+
 ## 6. 失败判定与退出条件
 
 - 任一 L0 测试执行了存储写入、分区/文件系统修改、LVM/md 写操作、挂载/卸载、swap 启停、写 fstab/unit、`fsck` 修复、设备激活/组装或重启：判 **FAIL**，立即停止并恢复快照。
@@ -178,5 +199,7 @@
 | T10 | 未执行 | — | — | — |
 | T11 | 未执行 | — | — | — |
 | T12 | 未执行 | — | — | — |
+| T13 | 静态设计，未执行 VM | — | — | — |
+| T14 | 静态设计，未执行 VM | — | — | — |
 
 **当前状态**：静态实现完成；已在 Ubuntu 24.04.3 LTS（内核 6.8.0-155-generic）干净快照上完成只读快速回归（45 探针 / 2,414 ms，无权限与缺失组件均正确落入统一状态；截断、脱敏与超时收敛验证通过）；T01–T12 全量动态矩阵尚未执行，不得据本文件声称 T01–T12 已通过。全量动态测试需要单独批准、启动隔离 VM 并回填证据。

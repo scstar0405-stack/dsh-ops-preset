@@ -95,7 +95,14 @@ getenforce 2>/dev/null; aa-status 2>/dev/null | head -3
 - 进程身份/父子链、线程、cgroup→systemd unit 映射、信号控制风险 → `ops-linux-process-manager`
 - 账户/sudoers、SSH、登录记录、防火墙策略、SELinux/AppArmor、补丁基线 → `ops-linux-security-audit`
 
-本技能仍只提供 5 组快检，不替代 `ops-linux-host-triage` 的 14 维取证，也不复制上述主责技能的深挖能力。
+本技能仍只提供 5 组快检，不替代 `ops-linux-host-triage` 的 14 维取证，也不复制上述 P1/P2 主责技能的深挖能力。
+
+## P2 专项深挖交接（不新增探针）
+
+- 容器运行时、容器状态/健康/卷/网络、cgroup/OOM、镜像占用疑点 → `ops-linux-container-triage`
+- 块设备、LVM/mdraid、文件系统与挂载、fstab、SMART/NVMe、ZFS/zpool 只读健康疑点 → `ops-linux-storage-manager`
+- cron/anacron/at/systemd timer 不触发、重复、漏跑、身份/环境/日志疑点 → `ops-linux-scheduler`
+- 备份任务、快照/备份产物、目标容量/保留、恢复就绪性与失败事件 → `ops-linux-backup-recovery`
 
 ## 写盘格式（唯一交付物）
 

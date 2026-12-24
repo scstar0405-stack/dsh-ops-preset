@@ -240,6 +240,7 @@ description: "Linux 备份与恢复（Ubuntu 24.04.3 Server 基线，`ubuntu-24.
 - 完整基线：Ubuntu 24.04.3 Server（`ubuntu-24.04.3-live-server-amd64.iso`），systemd、apt/dpkg；备份工具按实际安装探测（`rsync`、`tar`、`restic`、`borg`、`duplicity`、`timeshift`、`snapper` 等），工具缺失时记录“工具缺失”，不在诊断中安装。
 - 存储与快照：ext4、btrfs、LVM/LVM thin、mdraid、ZFS 均按存在性探测；不预设快照技术；RHEL/SUSE 仅探测工具和服务存在性，结论标注未完整验证。
 - 普通用户与 root 权限分别采集；权限不足记录“无权限”，不执行隐式提权。
+- **非 systemd 边界**：若 PID 1 不是 systemd、`systemctl` 或 `journalctl` 不可用，systemd timer/service 相关检查记 `不适用(reason=no_systemd)` 或 `工具缺失`；仍可读取任务配置、仓库/快照工具、文件与日志证据。不得据 systemd 缺失判定“没有备份任务”或“备份正常”，报告须标明缺少的 unit/journal 证据。
 - 不更改备份任务、目标挂载、快照、仓库、保留策略、密钥、软件包或系统设置；L0 输出写入本地报告，仅在获准的报告路径内进行。
 
 ---
@@ -260,6 +261,7 @@ description: "Linux 备份与恢复（Ubuntu 24.04.3 Server 基线，`ubuntu-24.
 ## 12. 测试摘要、引用与验收计划
 
 - 已完成 Ubuntu 24.04.3 Server 首轮实机动态验证（2026-12-24，隔离测试 VM，基础快照 `pre-stage4-sec-container-20261223T1235`）；T01–T12 的实测结果与限制已回填到独立测试矩阵 `docs/linux-backup-recovery-test-matrix.md` 第 8 节。实测摘要：T01 为 28 探针 / 1,028 ms；T11 的 60 探针上限、82/88/90 秒阈值与 `<redacted>` 脱敏通过；T12 为 104 ms 且三道闸门齐全；T02–T10 合计 54 探针 / 755 ms。工具缺失（restic、borg、duplicity、anacron、quota、zfs）、T04 btrfs/ZFS 未验证、T05/T06 仓库/增量链与实际恢复未执行、T07 缺少内核 I/O 证据判为“不确定”等均按实测标注；未执行实际恢复、删除或保留策略变更。
+- 2026-12-25 新增 T13（非 systemd 边界，静态设计，未启动 VM）；不改写 T01–T12 既有动态记录。
 - 本地自检：12 节结构、G0–G8、90 秒/60 探针、8 个统一状态、L0–L4、三道闸门、24 条误判、截断/脱敏、备份/回滚/复验、40 份技能计数（common 4 / win 23 / linux 13；Windows 视图 27、Linux 视图 17、allskill 40）与 `tools/ops-verify.ps1` 断言；另运行 `tools/verify.ps1 -Boot`。
 - 本轮动态测试在用户单独授权的隔离 Ubuntu 24.04.3 Server VM 中执行；使用基础快照 `pre-stage4-sec-container-20261223T1235`，夹具保留且未逐用例创建/恢复 `pre-linux-backup-recovery-01` 至 `-04` 检查点；后续复测按测试矩阵第 2 节的快照约定执行。动态证据保存在本地验证目录；未执行真实恢复，不在测试 VM 外操作真实备份数据。
 
