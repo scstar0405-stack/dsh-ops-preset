@@ -1,5 +1,18 @@
 # 变更记录
 
+## 0.2.0-alpha.3 — 2026-12-25
+
+**版本切换：`0.2.0-alpha.2` → `0.2.0-alpha.3`；代码基线为提交 `d20c718e85bd2900e0c80af5b4065753e1ef23fa`。** 本版汇总阶段 5–10（阶段 7 为只读评估并按方案 A 收口，不新增 Server 专项技能），保持 40 份技能（common 4 / win 23 / linux 13）、UI 包版本 `0.1.1-alpha.21` 与 `engines.dsh >=0.2.2-rc.5 <=0.3.0-rc.5` 不变。
+
+- **Windows**：阶段 5–6 补 SMB 凭据冲突/多会话多身份只读线索（仅非秘密元数据）、`ops-win-scheduler` 本地账户/SID 与任务过滤事件、`ops-win-storage-manager` 事件端过滤/Storage Spaces/坏道 L0 证据、`ops-win-perf-triage` 物理盘延迟/IOPS/队列与进程 I/O 关联及风险对齐、`ops-win-sysdisk-clean`/`ops-win-fulldisk-clean` 有界扫描保护、`tools/win-provenance.ps1` 统一脱敏、`ops-win-newpc-check` 不回显恢复密钥、`ops-win-process-manager` 句柄/等待链盲区与交接；新增 perf 矩阵 T01–T12。
+- **Linux 阶段 8（P0）**：`ops-linux-net-rescue` 补 timesyncd/chrony/ntpd 只读 NTP 证据与服务管理交接；`ops-linux-service-manager` 补 `Environment=` 脱敏、本地账户存在/锁定核对和非 systemd/发行版边界；`ops-linux-disk-clean` 统一扫描根上限为 6、补 logrotate 配置/timer/状态与发行版边界；矩阵扩至 T01–T13/T14。
+- **Linux 阶段 9（P1）**：`ops-linux-package-manager` 增 DNF/RPM 与 ZYPP/RPM 只读分支（`--cacheonly` / `--no-refresh`，矩阵 T01–T14）；`ops-linux-security-audit` 补非 systemd 边界及 RHEL/SUSE 补丁明细交接；`ops-linux-host-triage` D13 改 `dnf --cacheonly`，D2/D14 增加可执行脱敏口径（密码状态只用 `passwd -S` 计数、不直接读取 `/etc/shadow`）；host/quick 入口补 P1 深挖路由。
+- **Linux 阶段 10（P2）**：`ops-linux-storage-manager` 增 `zfs`/`zpool` 只读分支、非 systemd 边界与容器/备份交接；`ops-linux-container-triage` / `scheduler` / `backup-recovery` 补非 systemd 边界与 P2 交接；`ops-linux-quick-triage` / `disk-clean` 补容器/存储/调度/备份入口路由；相应矩阵扩为 T13/T14/T15（新增项为静态设计）。
+- **阶段 7**：Windows Server 专项只读评估按方案 A 收口，保留现有入口、不新增/拆分技能；AD DS 认证/多 DC、IIS FREB、GPO 冲突/复制、DHCP IPv6 等缺口继续暂缓。
+- **文档与自检**：README、HANDOFF、RECOVERY_CONTEXT 同步版本号、代码基线 `d20c718` 与发布边界；`tools/ops-verify.ps1` 保持 **2998** 项断言并通过；`npm run check`、`tools/verify.ps1 -Boot` 与 `git diff --check` 全部通过。
+- **静态实现与本地验证为主**：阶段 5–10 新增或修改能力未执行新的隔离 VM 动态测试；DNF/RPM、ZYPP/RPM 分支、非 systemd 边界、ZFS/zpool 探针及对应 VM 场景尚待动态回归；既有动态记录保持原版本/原范围，不能据此宣称本版新项已动态通过。
+- **已知遗留 P1 / 边界**：`ops-win-host-triage` D10 的 `Get-ScheduledTaskInfo` 仍缺 `-TaskPath`，计划任务 `Args` 未显式脱敏；`ops-win-perf-triage` 的轻量格式债务（G0–G8、8 状态、总预算）留待阶段 12/13；阶段 7 Server 专项暂缓缺口见上。测试矩阵中的历史版本头保留为证据基线，不纳入本次版本波。
+
 ## 0.2.0-alpha.2 — 2026-12-22
 
 **版本切换：阶段 2 基线为 `0.2.0-alpha.1`，当前无 `v0.2.0-alpha.1` 发行版/Tag；阶段 3 起进入 `0.2.0-alpha.2`。`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0` 不变。**

@@ -7,7 +7,8 @@
 
 - 仓库根：`<repo>`（独立 git 仓库）
 - 前身：作者另一个私有仓库中的初版（包名曾为 `@dsh-ops/preset`，属历史名，已改名到 `dsh-ops-preset`）
-- 版本：`0.2.0-alpha.2`（阶段 2 基线为 `0.2.0-alpha.1`，当前无 `v0.2.0-alpha.1` 发行版/Tag；预发布编号，规则见 CHANGELOG 末尾「版本号规范」），自检基线 DSH `0.2.2-rc.5`，兼容实测 DSH `0.3.0-rc.5`；`engines.dsh` 声明 `>=0.2.2-rc.5 <=0.3.0-rc.5`。实际已验证版本为 DSH `0.2.2-rc.5` 与 `0.3.0-rc.5`；DSH `0.3.0` 正式版尚未验证，当前不宣称兼容
+- 版本：`0.2.0-alpha.3`（代码基线 `d20c718`；上一版 `0.2.0-alpha.2`，阶段 2 基线为 `0.2.0-alpha.1`，当前无 `v0.2.0-alpha.1` 发行版/Tag；预发布编号，规则见 CHANGELOG 末尾「版本号规范」），自检基线 DSH `0.2.2-rc.5`，兼容实测 DSH `0.3.0-rc.5`；`engines.dsh` 声明 `>=0.2.2-rc.5 <=0.3.0-rc.5`。实际已验证版本为 DSH `0.2.2-rc.5` 与 `0.3.0-rc.5`；DSH `0.3.0` 正式版尚未验证，当前不宣称兼容
+- 发布边界：阶段 5–10 新项以静态实现与本地自检为主，尚未执行新的隔离 VM 动态测试（DNF/RPM、ZYPP/RPM、非 systemd、ZFS/zpool 等见测试矩阵）；已知 P1 包括 `ops-win-host-triage` D10 的 `-TaskPath`/Args 脱敏、`ops-win-perf-triage` 轻量格式债务、阶段 7 Server 专项暂缓缺口；测试矩阵历史版本头保持原样
 - 一句话：给 DSH 加「运维模式」的 **声明式 patch + 轻量运行时 profile bundle**，原生 dsh 与 dsh-move 便携版通用。
 
 ---
