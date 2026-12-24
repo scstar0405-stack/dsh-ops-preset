@@ -1,6 +1,6 @@
 ---
 name: ops-linux-disk-clean
-description: "Linux 磁盘清理（Ubuntu 24.04.3 Server 基线）：按 G0–G8 做 L0 只读诊断——容量、inode、挂载、目录占用、大文件与活跃度、已删除句柄、日志缓存与包、容器/卷、文件系统/配额/快照、交叉复核；总预算 90 秒、顶层探针 ≤60、输出截断上限、8 个统一状态。只读阶段不清理；清理按 L0–L4 与 C0–C3/X 候选分级过三道闸门，固定备份、回滚与复验。仅在用户点名 Linux磁盘清理.skill / LinuxDiskClean.skill / ops-linux-disk-clean，或明确遇到磁盘满、inode 耗尽、目录占用、日志缓存、容器卷占用问题时加载正文。"
+description: "Linux 磁盘清理（Ubuntu 24.04.3 Server 基线）：按 G0–G8 做 L0 只读诊断——容量、inode、挂载、目录占用、大文件与活跃度、已删除句柄、日志/轮转/缓存与包、容器/卷、文件系统/配额/快照、交叉复核；总预算 90 秒、顶层探针 ≤60、输出截断上限、8 个统一状态。只读阶段不清理；清理按 L0–L4 与 C0–C3/X 候选分级过三道闸门，固定备份、回滚与复验。仅在用户点名 Linux磁盘清理.skill / LinuxDiskClean.skill / ops-linux-disk-clean，或明确遇到磁盘满、inode 耗尽、目录占用、日志缓存、容器卷占用问题时加载正文。"
 ---
 
 # Linux 磁盘清理（ops-linux-disk-clean）
@@ -32,7 +32,7 @@ description: "Linux 磁盘清理（Ubuntu 24.04.3 Server 基线）：按 G0–G8
 | **B. inode 耗尽** | 还有数据空间，但 inode/小文件数用尽，创建文件报 `No space left on device` | G1 `df -i -T` 的 IUse% 接近 100%；G2/G7 小文件/inode TopN；目录数量和文件数 | 定位大量小文件的目录；清理前确认文件价值；inode 释放需按文件数复验 |
 | **C. `df` 与 `du` 不一致** | 空间看起来被「看不见的东西」占着 | G1 与 G2/G4；G4 `lsof +L1`；G7 快照/薄池/配额/保留块；G8 复核 | 先区分已删除打开文件、快照/extent、挂载遮蔽、sparse/hardlink、保留块；不凭单次差值下结论 |
 | **D. 目录/大文件热点** | 某个目录或大文件是主要占用者 | G2 TopN（深度 1，Top5 再深一级）；G3 Top30（>100M，mtime 7/30/90 天分桶）；G8 复核 | 按 C0–C3/X 评价；删除建议必须精确到路径，不以“大”作为唯一理由 |
-| **E. 日志/缓存/包** | journal、旧日志、apt/snap 缓存占用大 | G5 `journalctl --disk-usage`、日志/缓存 du、snap 列表、apt/dpkg 日志尾部；G1 inode | 安全候选可到 C0/C1；审计/事故证据 C2/C3；vacuum/clean/autoremove 仍按 L2–L4 |
+| **E. 日志/缓存/包** | journal、旧日志/logrotate 轮转、apt/snap 缓存占用大 | G5 `journalctl --disk-usage`、日志/缓存 du、logrotate 配置/定时器/状态、snap 列表、apt/dpkg 日志尾部；G1 inode | 安全候选可到 C0/C1；审计/事故证据 C2/C3；vacuum/clean/autoremove/改 logrotate 配置仍按 L2–L4 |
 | **F. 容器/镜像/卷** | Docker/Podman 的镜像层、停止容器、卷、overlay 占空间 | G6 `system df -v`、`ps -a`、`images`、`volume ls`；G1/G2 宿主存储 | 镜像可重建 C1；卷/绑定挂载 C2/C3；不手动删 `/var/lib/docker`，不自动 prune |
 | **G. 文件系统/卷/配额** | 不是普通文件占满，而是快照、薄池、配额、只读或 I/O 异常 | G7 `stat -f`、btrfs/LVM/quota；G1 `findmnt` 的 `ro`/挂载选项；G8 内核错误 | 文件系统/卷操作 L4；先停手与备选恢复；容量数字与文件系统语义要交叉核对 |
 | **H. 证据不足/未定因** | 关键组无权限、工具缺失、超时或结果冲突 | 状态表含未检查/无权限/工具缺失/超时或部分完成/不确定；只得到部分根或部分子命令 | 写清盲区与补证路径；不把空白、截断或孤证写成结论 |
@@ -77,7 +77,7 @@ description: "Linux 磁盘清理（Ubuntu 24.04.3 Server 基线）：按 G0–G8
 | G2 目录占用 | **16 秒** | 每根最多 12 行、合计 Top30；只对 Top5 再深一级 |
 | G3 大文件与活跃度 | **12 秒** | 最多 6 个显式根、每根 2 秒；最多收集 200 条，最终 Top30 |
 | G4 已删除但被占用 | **6 秒** | `lsof` 最多 Top30；超时或权限不足写状态 |
-| G5 日志、缓存与包 | **10 秒** | 每个目录 Top20；不 vacuum、不 clean |
+| G5 日志、缓存与包 | **12 秒** | 每个目录 Top20；日志轮转只读；不 vacuum、不 clean |
 | G6 容器/镜像/卷 | **10 秒** | 每个子命令 Top20；不全量 inspect、不 prune |
 | G7 inode/文件系统/卷/配额 | **8 秒** | 每根 Top20；btrfs/LVM/quota 只读报告 |
 | G8 交叉复核与时间线 | **5 秒** | 只保留已执行的部分，不再追加全局枚举 |
@@ -100,7 +100,7 @@ description: "Linux 磁盘清理（Ubuntu 24.04.3 Server 基线）：按 G0–G8
 
 ## 3. G0–G8 只读取证组
 
-**通用约定**：以下所有命令均为 L0；`TARGET_ROOT` 由用户给出或明确默认 `/`；`SCAN_ROOTS` 为最多 6 个显式根（G2 白名单根最多 8 个候选，实际选择不重叠的最多 8 个）。每个组先记组状态，再决定是否用剩余预算继续下一组。命令是取证上限的示例，runner 必须记录真实状态与截断，不依赖 `head` 的 RC。
+**通用约定**：以下所有命令均为 L0；`TARGET_ROOT` 由用户给出或明确默认 `/`；`SCAN_ROOTS` 为最多 6 个显式根。G2 的白名单有 8 个候选根（`/`、`/var`、`/home`、`/tmp`、`/opt`、`/srv`、`/usr`、`/boot`），但实际选择不重叠的最多 **6** 个；G2–G4 的根总数上限统一为 6，不能把 8 个白名单候选当成 8 个实际扫描根。每个组先记组状态，再决定是否用剩余预算继续下一组。命令是取证上限的示例，runner 必须记录真实状态与截断，不依赖 `head` 的 RC。
 
 ### G0 环境与工具（5 秒）
 
@@ -110,10 +110,11 @@ id
 uname -sr
 . /etc/os-release 2>/dev/null && printf "%s\n" "$PRETTY_NAME"
 systemd-detect-virt 2>/dev/null || true
+if [ -d /run/systemd/system ]; then printf "SYSTEMD=yes\n"; else printf "SYSTEMD=no (systemd-only probes not applicable)\n"; fi
 date -Ins
 printf "PWD=%s\n" "$PWD"
 printf "BOOT_ID=%s\n" "$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)"
-for c in df du find stat findmnt lsblk lsof journalctl timeout docker podman btrfs lvs vgs dmsetup quota xfs_quota snap dpkg-query apt-get; do
+for c in df du find stat findmnt lsblk lsof journalctl timeout docker podman btrfs lvs vgs dmsetup quota xfs_quota snap dpkg-query apt-get logrotate systemctl; do
   command -v "$c" >/dev/null 2>&1 || printf "MISSING %s\n" "$c"
 done
 ' 2>&1 | head -n 40
@@ -143,7 +144,7 @@ if [ -n "${EXTRA_ROOTS:-}" ]; then
   IFS=":" read -r -a extra <<< "$EXTRA_ROOTS"
   roots+=("${extra[@]}")
 fi
-for root in "${roots[@]:0:8}"; do
+for root in "${roots[@]:0:6}"; do
   [ -d "$root" ] || { printf "SKIP=%s\n" "$root"; continue; }
   printf "== %s ==\n" "$root"
   timeout 2s du -x -B1 --max-depth=1 "$root" 2>&1 | sort -nr | head -n 12
@@ -151,7 +152,7 @@ done
 ' 2>&1 | head -n 120
 ```
 
-判读：每根 Top12、合计取 Top30；只对 Top5 候选在剩余预算内再做一级 `du -x -B1 --max-depth=1`（总深度不超过 2，最多 8 个路径）。`du` 仍递归计算子目录，必须保留 2 秒超时、`-x` 和输出上限。白名单根：`/`、`/var`、`/home`、`/tmp`、`/opt`、`/srv`、`/usr`、`/boot`；`/` 与其子目录不得同时计入。显式跳过伪文件系统与独立挂载，并在报告里写「未检查」。保留 `du` 的权限错误与超时状态。
+判读：每根 Top12、合计取 Top30；只对 Top5 候选在剩余预算内再做一级 `du -x -B1 --max-depth=1`（总深度不超过 2，候选不超过 5 个，根总数仍受最多 6 个限制）。`du` 仍递归计算子目录，必须保留 2 秒超时、`-x` 和输出上限。白名单根：`/`、`/var`、`/home`、`/tmp`、`/opt`、`/srv`、`/usr`、`/boot`；`/` 与其子目录不得同时计入。显式跳过伪文件系统与独立挂载，并在报告里写「未检查」。保留 `du` 的权限错误与超时状态。
 
 ### G3 大文件与活跃度（12 秒）
 
@@ -179,12 +180,14 @@ timeout 5s lsof -nP +L1 2>&1 | head -n 31
 
 判读：只取 FD/TYPE/SIZE/NAME 等有界字段，最多 Top30；与 G1/G2 的 `df` 与 `du` 差值交叉核对。非 root 时只能看到当前用户可访问的进程：缺输出不等于没有隐藏空间，应写「无权限」或「不确定」。`lsof` 缺失时记「工具缺失」，不用无界 `/proc/*/fd` 遍历替代。不要 kill 进程来「释放空间」；那属于 >L0 且可能造成数据丢失。
 
-### G5 日志、缓存与包状态（10 秒）
+### G5 日志、缓存与包状态（12 秒）
 
 ```bash
-timeout 10s bash -c '
-echo "== journal =="; journalctl --disk-usage 2>&1 | head -n 5
-journalctl --list-boots 2>&1 | head -n 30
+timeout 12s bash -c '
+if [ -d /run/systemd/system ] && command -v journalctl >/dev/null 2>&1; then
+  echo "== journal =="; journalctl --disk-usage 2>&1 | head -n 5
+  journalctl --list-boots 2>&1 | head -n 30
+else printf "== journal ==\nNOT_SYSTEMD or journalctl missing (inspect /var/log; not applicable)\n"; fi
 echo "== logs-and-cache =="
 for p in /var/log /var/cache /var/cache/apt/archives /var/lib/apt/lists /var/lib/snapd; do
   if [ -e "$p" ]; then
@@ -194,10 +197,35 @@ for p in /var/log /var/cache /var/cache/apt/archives /var/lib/apt/lists /var/lib
 done
 echo "== snap =="; command -v snap >/dev/null 2>&1 && snap list --all 2>&1 | head -n 40
 echo "== apt-dpkg-tail =="; tail -n 20 /var/log/apt/history.log /var/log/dpkg.log 2>&1
+echo "== logrotate-config =="
+for p in /etc/logrotate.conf /etc/logrotate.d; do
+  if [ -e "$p" ]; then ls -ld "$p" 2>&1 | head -n 3; else printf "ABSENT %s\n" "$p"; fi
+done
+[ -d /etc/logrotate.d ] && ls -1 /etc/logrotate.d 2>&1 | head -n 40
+if command -v logrotate >/dev/null 2>&1; then
+  if [ -e /etc/logrotate.conf ]; then
+    timeout 3s logrotate --debug /etc/logrotate.conf 2>&1 | head -n 60
+  else printf "ABSENT /etc/logrotate.conf\n"; fi
+else printf "MISSING logrotate (config may still exist)\n"; fi
+echo "== logrotate-timer =="
+if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
+  timeout 2s systemctl list-timers --all --no-pager 2>&1 | grep -E "NEXT|LEFT|logrotate" | head -n 20
+  if systemctl cat logrotate.timer >/dev/null 2>&1; then
+    timeout 2s systemctl show logrotate.timer -p LoadState -p ActiveState -p SubState -p UnitFileState -p LastTriggerUSec -p NextElapseUSecRealtime 2>&1 | head -n 20
+  else printf "ABSENT logrotate.timer (check cron or other scheduler)\n"; fi
+else printf "systemctl unavailable or not systemd (check cron or other scheduler)\n"; fi
+for p in /etc/cron.daily/logrotate /etc/cron.d/logrotate; do
+  [ -e "$p" ] && { printf "== %s ==\n" "$p"; ls -l "$p" 2>&1 | head -n 2; }
+done
+echo "== logrotate-status =="
+for p in /var/lib/logrotate/status /var/lib/logrotate/logrotate.status /var/lib/logrotate.status; do
+  [ -e "$p" ] || continue
+  if [ -r "$p" ]; then printf "== %s ==\n" "$p"; tail -n 30 "$p" 2>&1; else printf "UNREADABLE %s\n" "$p"; fi
+done
 ' 2>&1 | head -n 240
 ```
 
-判读：`journalctl --disk-usage` 与 `/var/log` 不是同一对象；区分 journald 持久/易失、当前/旧启动、压缩/稀疏日志；只读查看，不执行 `journalctl --vacuum-*`、`--rotate`、`--flush`、`apt-get clean`、`autoremove`、`snap remove`。snap 不存在记「不适用」；对象存在但工具缺失记「工具缺失」。结果只作候选与证据，日志内容属于敏感数据时先脱敏。
+判读：`journalctl --disk-usage` 与 `/var/log` 不是同一对象；区分 journald 持久/易失、当前/旧启动、压缩/日志。**G5 只读查看 logrotate 配置、状态和 timer，不执行 `logrotate -f`、不删除 status/旧日志、不修改配置**：`logrotate --debug` 只解析 `/etc/logrotate.conf` 与 `/etc/logrotate.d/*`，展示的是“将要如何轮转”，不是已发生轮转；`/var/lib/logrotate/status`（或 `logrotate.status`、`/var/lib/logrotate.status`）只作上次轮转时间和状态线索。timer 可能是 `logrotate.timer`，也可能由 cron（如 `/etc/cron.daily/logrotate`）触发；没有系统 timer 不等于没有轮转，有 timer 也不等于上次成功，必须结合 LastTriggerUSec、NextElapseUSecRealtime、状态文件和时间。配置/状态缺失、无权限、timer 不存在、工具缺失分别记「不适用/无权限/未检查/工具缺失」，不得笼统写成“日志轮转异常”。不要执行 `journalctl --vacuum-*`、`--rotate`、`--flush`、`apt-get clean`、`autoremove`、`snap remove`；snap 不存在记「不适用」，对象存在但工具缺失记「工具缺失」。结果只作候选与证据，日志内容和配置中的敏感路径先脱敏。发行版可能用不同包管理器/缓存路径和轮转调度，见第 10 节边界。
 
 ### G6 容器/镜像/卷（10 秒）
 
@@ -254,7 +282,9 @@ df -i -T "${TARGET_ROOT:-/}" 2>&1 | head -n 5
 findmnt -T "${TARGET_ROOT:-/}" -o TARGET,SOURCE,FSTYPE,OPTIONS 2>&1
 timeout 2s du -x -B1 --max-depth=0 "${TARGET_ROOT:-/}" 2>&1
 printf "lsof_lines="; timeout 2s lsof -nP +L1 2>/dev/null | wc -l
-timeout 2s journalctl -k -p err --no-pager 2>&1 | tail -n 20
+if [ -d /run/systemd/system ] && command -v journalctl >/dev/null 2>&1; then
+  timeout 2s journalctl -k -p err --no-pager 2>&1 | tail -n 20
+else printf "journalctl unavailable or not systemd\n"; fi
 uptime -s
 ' 2>&1 | head -n 80
 ```
@@ -470,6 +500,7 @@ L1/L2 的「回滚」可以是重建来源（重新下载/重建缓存），但�
 - **容器**：Docker/Podman 可能未安装；有运行时也要区分 docker.sock 权限、rootless 与 root、宿主与容器命名空间。默认不执行 prune，不手动删除 overlay/容器存储目录。
 - **配额/卷**：btrfs 共享 extent、LVM thin snapshot、XFS/ext4 quota 都可能让 `df` 与 `du` 的表观不一致；工具缺失时保留为盲区，不进行挂载、resize、balance、quota 写入。
 - **权限**：root 能看到更多进程句柄、journal、LVM/quota 字段；本技能不自动 `sudo`。普通用户执行时，目录权限错误、非本人进程、socket 权限和受限日志分别记「无权限」，并在报告中列出补证方式。
+- **非 systemd 与其他发行版边界**：本技能以 Ubuntu 24.04.3 Server 为基线（apt/snap 缓存路径、`/var/log`、systemd/journald、logrotate）；其它发行版可能用 dnf/zypper/pacman 及不同缓存/日志/轮转路径，先核对发行版、包管理器、文件系统、容器运行时和 init 系统，再采用相应只读命令，不套用 apt/snap 路径。非 systemd（SysVinit、OpenRC、runit、s6 等）下 `journalctl` 与 `systemctl` 计时器检查不适用（G5 记不适用并检查 `/var/log` 与 cron/其它调度器），G1–G4/G7 的只读文件系统/inode/目录检查仍可做；不得把 systemd 缺失误报为日志轮转缺失或磁盘异常。工具缺失、对象不存在、不适用必须是三个不同状态。
 
 ---
 
@@ -478,7 +509,7 @@ L1/L2 的「回滚」可以是重建来源（重新下载/重建缓存），但�
 - `ops-linux-host-triage`：先做全机 D1–D14 式排障，D5 的容量/inode 初筛可作为方向 A/B 的入口；需要清理候选、差异解释与分级时转本技能。
 - `ops-linux-quick-triage`：快速巡检只给「满/inode 风险」提示；不替代本技能的目录、句柄、容器、快照与清理安全报告。
 - `ops-linux-net-rescue`：若磁盘满导致日志/配置无法写、服务或 SSH 故障，先记下磁盘证据，再按网络急救处理连通性；本技能不替网络急救改网卡/防火墙。
-- `ops-linux-service-manager`：清理导致服务异常或需要改 logrotate/journald 配置时，服务动作走服务管理技能；本技能只给磁盘/文件系统证据和变更边界。
+- `ops-linux-service-manager`：清理导致服务异常或需要改 logrotate/journald 配置或 `logrotate.timer` 服务动作时，服务动作走服务管理技能；本技能只给磁盘/文件系统证据和变更边界。
 - `ops-change-safety`：所有 >L0 清理、挂载、配额、文件系统、包和容器动作前加载其要点；三道闸门、回滚模板与人工确认不可省略。
 - `ops-incident-report`：需要对外交付时加载七段骨架；报告文件名使用 `disk_clean-<TAG>-<YYYY-MM-DD>.md`，内容按第 8 节并脱敏。
 - `ops-bug-triage`：若本技能自身出现菜单/路由/自检脚本故障，交给 Bug 反馈技能；不要用「清理磁盘」代替「修预设」。
@@ -490,7 +521,7 @@ L1/L2 的「回滚」可以是重建来源（重新下载/重建缓存），但�
 
 独立测试矩阵：`docs/linux-disk-clean-test-matrix.md`（T01–T12，含 loop/专用挂载注入与 `pre-disk-clean` 快照恢复）。
 
-当前状态：**2026-12-20 已在 Ubuntu 24.04.3 Server 隔离 VM 完成 T01–T12 并恢复 `pre-disk-clean-20261220T003125Z` 干净快照**；动态证据见本地测试报告与开发日志。T01–T12 覆盖：
+当前状态：**2026-12-20 已在 Ubuntu 24.04.3 Server 隔离 VM 完成 T01–T12 并恢复 `pre-disk-clean-20261220T003125Z` 干净快照**；动态证据见本地测试报告与开发日志。2026-12-25 新增 T13/T14 为静态设计与本地自检，本轮未启动测试 VM。T01–T14 覆盖：
 
 | 用例 | 核心验收 |
 |---|---|
@@ -506,5 +537,7 @@ L1/L2 的「回滚」可以是重建来源（重新下载/重建缓存），但�
 | T10 超时/截断/预算 | 单命令超时、输出截断、后续组未检查；保留部分证据 |
 | T11 文件系统异常 | RO/I/O error/快照/共享 extent/配额，工具不可用时不适用 |
 | T12 备份/回滚/复验 | 测试挂载上备份、清理、哈希/恢复、`df`/`df -i`、SSH 与快照干净恢复 |
+| T13 日志轮转证据 | G5 只读 logrotate 配置/debug、timer 或 cron、状态文件；缺失/无权限/无 timer 不误报，不执行轮转或修改配置 |
+| T14 根上限与发行版边界 | G2 最多 6 个实际根（8 个只是白名单候选）；非 systemd/其它发行版不套用 Ubuntu journald/apt/snap 假设，G1–G4/G7 与不适用/工具缺失边界成立 |
 
-本技能的 8 状态覆盖、C0–C3/X 分级、90 秒/60 探针上限、无界遍历红线与第 9 节 27 条误判是矩阵的验收基线；详细前置、步骤、预期和清理动作见测试矩阵。
+本技能的 8 状态覆盖、C0–C3/X 分级、90 秒/60 探针上限、无界遍历红线与第 9 节 27 条误判是矩阵的验收基线；详细前置、步骤、预期和清理动作见测试矩阵。T13/T14 只做静态设计与本地自检，不能冒充 2026-12-20 的 VM 动态结果；后续获得测试 VM 后仍需执行并保存快照/证据。

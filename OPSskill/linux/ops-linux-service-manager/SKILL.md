@@ -1,6 +1,6 @@
 ---
 name: ops-linux-service-manager
-description: "Linux 服务管理（Ubuntu 24.04.3 Server 基线）：按 G0–G8 做 L0 只读诊断——unit 状态、依赖/逆依赖、fragment/drop-in 路径与覆盖顺序、运行用户/环境/资源限制、journal 日志、启动耗时、触发器与 manager 健康；总预算 90 秒，带输出截断上限、8 个统一状态和可复核结论。加载仅授权 L0；restart/reload/enable/disable/daemon-reload/unit 与 drop-in 修改按 L0–L4 定级并过三道闸门。仅在用户点名 Linux服务管理.skill / LinuxServiceManager.skill / ops-linux-service-manager，或明确遇到 systemd unit 启动失败、依赖、drop-in、journal 问题时加载正文。"
+description: "Linux 服务管理（Ubuntu 24.04.3 Server 基线，仅 systemd）：按 G0–G8 做 L0 只读诊断——unit 状态、依赖/逆依赖、fragment/drop-in 路径与覆盖顺序、运行用户/环境/资源限制、journal 日志、启动耗时、触发器与 manager 健康；总预算 90 秒，带输出截断上限、8 个统一状态和可复核结论。加载仅授权 L0；restart/reload/enable/disable/daemon-reload/unit 与 drop-in 修改按 L0–L4 定级并过三道闸门。仅在用户点名 Linux服务管理.skill / LinuxServiceManager.skill / ops-linux-service-manager，或明确遇到 systemd unit 启动失败、依赖、drop-in、journal 问题时加载正文。"
 ---
 
 # Linux 服务管理（ops-linux-service-manager）
@@ -89,7 +89,7 @@ description: "Linux 服务管理（Ubuntu 24.04.3 Server 基线）：按 G0–G8
 执行纪律：
 
 - **统一 runner**：每条命令的真实调用为 `timeout <秒>s bash -c '<命令>'`（或等价进程级超时）；runner 记录退出码、墙钟耗时、stdout/stderr 是否截断、是否超时。命令示例中的 `timeout` 是上限；管道里的 `head` 只是辅助上限，不替代状态记录。
-- **只读**：只能运行查询、读取、统计与有界解析；不得执行 `systemctl` 的写入动作、`journalctl` 的清理动作、`systemd-analyze plot`、`systemd-run`、`systemd-escape` 之外的生成文件动作；不得读取 `/etc/shadow`、私钥或无边界地 `/proc/*/environ`。
+- **只读**：只能运行查询、读取、统计与有界解析；不得执行 `systemctl` 的写入动作、`journalctl` 的清理动作、`systemd-analyze plot`、`systemd-run`、`systemd-escape` 之外的生成文件动作；不得直接读取或输出 `/etc/shadow`、私钥或无边界地 `/proc/*/environ`。账户锁定状态只允许通过 `passwd -S` 的**状态字段**核对：输出只保留前 3 列（用户名、状态、最近更改日期），不得读取或输出密码哈希；权限不足时记「无权限」，不得改用 `sudo`。
 - **不用 `sudo` 代替权限判断**：当前用户无权限时记「无权限」；需要 root 才能看清的字段（journal、`/proc/<pid>/environ`、部分 unit 文件、`systemd-analyze` 片段）写入盲区，后续在变更单中说明如何补证。
 - **不群扫、不无界枚举**：只围绕用户给出的 `<UNIT>` 取证；`--failed`、`list-jobs`、`list-timers` 等全局视图只取有限条并注明是全局线索，不扫全部 unit、不读取所有日志。
 - **不读敏感明文**：G3 的 `systemctl cat` 原文与 G4 的 `Environment=`/`EnvironmentFiles=` 可能含口令/Token/私钥；**原始证据与报告输出都必须先脱敏**，值统一替换为 `<redacted>`，报告中最多保留变量名（G3 的 `Environment=` 行可整行替换为 `Environment=<redacted>`，不得直接粘贴未经脱敏的 `systemctl cat` 原文）。无法可靠过滤时删除敏感行并记「不确定」；命令行的 `args` 同理。需保留的原始证据只写入受控加密/最小权限目录并记录路径，不进入仓库或对外报告。
@@ -112,7 +112,7 @@ systemd-detect-virt 2>/dev/null || true
 systemctl --version 2>/dev/null | sed -n "1p"
 printf "BOOT_ID=%s\n" "$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)"
 uptime
-for c in systemctl journalctl systemd-analyze systemd-cgls loginctl ps namei stat readlink coredumpctl busctl timeout; do
+for c in systemctl journalctl systemd-analyze systemd-cgls loginctl ps namei stat readlink coredumpctl busctl timeout getent passwd awk; do
   command -v "$c" >/dev/null 2>&1 || printf "MISSING %s\n" "$c"
 done
 ' 2>&1 | head -n 120
@@ -167,7 +167,26 @@ printf "== verify ==\n"; timeout 4s systemd-analyze verify "$v" 2>&1 | head -n 4
 ```bash
 timeout 12s bash -c '
 v="$1"
-systemctl show "$v" -p User,Group,SupplementaryGroups,Environment,EnvironmentFiles,PassEnvironment,UnsetEnvironment,WorkingDirectory,RootDirectory,RootImage,UMask,Nice,OOMScoreAdjust,Restart,RestartUSec,StartLimitBurst,StartLimitIntervalUSec,TimeoutStartUSec,TimeoutStopUSec,WatchdogUSec,RuntimeMaxUSec,KillMode,KillSignal,LimitNOFILE,LimitNPROC,LimitCORE,TasksMax,MemoryMax,CPUQuota,PrivateTmp,PrivateDevices,ProtectSystem,ProtectHome,NoNewPrivileges,CapabilityBoundingSet,AmbientCapabilities,ReadWritePaths,InaccessiblePaths,ProtectKernelTunables,ProtectControlGroups 2>&1
+systemctl show "$v" -p User,Group,SupplementaryGroups,DynamicUser,Environment,EnvironmentFiles,PassEnvironment,UnsetEnvironment,WorkingDirectory,RootDirectory,RootImage,UMask,Nice,OOMScoreAdjust,Restart,RestartUSec,StartLimitBurst,StartLimitIntervalUSec,TimeoutStartUSec,TimeoutStopUSec,WatchdogUSec,RuntimeMaxUSec,KillMode,KillSignal,LimitNOFILE,LimitNPROC,LimitCORE,TasksMax,MemoryMax,CPUQuota,PrivateTmp,PrivateDevices,ProtectSystem,ProtectHome,NoNewPrivileges,CapabilityBoundingSet,AmbientCapabilities,ReadWritePaths,InaccessiblePaths,ProtectKernelTunables,ProtectControlGroups 2>&1 | sed -E "s/^[[:space:]]*Environment=.*/Environment=<redacted>/"
+printf "== account lookup (local files only) ==\n"
+d=$(systemctl show "$v" -p DynamicUser --value 2>/dev/null || true)
+u=$(systemctl show "$v" -p User --value 2>/dev/null || true)
+g=$(systemctl show "$v" -p Group --value 2>/dev/null || true)
+[ -z "$u" ] && u=root
+printf "USER=%s GROUP=%s DYNAMICUSER=%s\n" "$u" "$g" "$d"
+if [ "$d" = "yes" ]; then
+  printf "DYNAMIC_USER=yes (skip persistent account lookup)\n"
+else
+  if command -v getent >/dev/null 2>&1; then
+    printf "== passwd entry (files only) ==\n"; getent -s files passwd "$u" 2>&1 | head -n 2
+    if [ -n "$g" ]; then
+      printf "== group entry (files only) ==\n"; getent -s files group "$g" 2>&1 | head -n 2
+    else printf "GROUP=default (not declared)\n"; fi
+  else printf "MISSING getent\n"; fi
+  if command -v passwd >/dev/null 2>&1; then
+    printf "== account status (only fields 1-3) ==\n"; LC_ALL=C passwd -S "$u" 2>&1 | awk "{print \$1, \$2, \$3}" | head -n 2
+  else printf "MISSING passwd\n"; fi
+fi
 p=$(systemctl show "$v" -p MainPID --value 2>/dev/null || true)
 printf "MAINPID=%s\n" "$p"
 case "$p" in ("") ;; (0) ;; (*[!0-9]*) ;; (*) ps -o pid,ppid,user,group,lstart,etime,stat,comm,args -p "$p" 2>&1; [ -r "/proc/$p/limits" ] && cat "/proc/$p/limits" 2>&1; [ -r "/proc/$p/status" ] && sed -n "1,90p" "/proc/$p/status" 2>&1 ;; esac
@@ -175,6 +194,8 @@ case "$p" in ("") ;; (0) ;; (*[!0-9]*) ;; (*) ps -o pid,ppid,user,group,lstart,e
 ```
 
 判读：`User`/`Group`、`SupplementaryGroups`、`WorkingDirectory`、`RootDirectory` 和 `EnvironmentFiles` 只记录**声明值/路径**；`EnvironmentFiles` 的内容是受保护的运行时配置，除非已获授权且已脱敏，不要展开到报告，`Environment=` 的值按敏感模式遮蔽。`PrivateTmp`/`ProtectSystem`/`ProtectHome`/`NoNewPrivileges`/`CapabilityBoundingSet`/`ReadWritePaths` 等会影响服务实际可写/可读位置；`Limit*`/`TasksMax`/`MemoryMax`/`CPUQuota` 与 cgroup 运行态结合看。`MainPID=0` 时不要断言进程死亡（可能为 `RemainAfterExit`、oneshot 已退出、Type=forking 尚未写出 PID 等），先看 G1 的 `Type`/`SubState`/时间戳。非 root 读 `/proc/<pid>/environ`/`status` 可能被拒，记「无权限」，不要用 `sudo`。
+
+**账户核对**：示例脚本只读本地账户数据库（`getent -s files`）；`User=`/`Group=` 未声明时 systemd 默认 `root`，`DynamicUser=yes` 使用临时动态账号，跳过 passwd 查询是预期行为。`getent -s files` 查无结果只表示“不在本地 passwd/group 文件中”，LDAP/SSSD/winbind 等 NSS 账户可能不在其中，不得据此写“账号不存在”；本技能不联网查询目录服务。`passwd -S` 只保留前 3 列（用户名、状态码、最近更改日期），状态码 `P` 可登录、`L` 锁定、`NP` 无密码；不读取或输出哈希，权限不足记「无权限」，不改用 `sudo`。**锁定密码不等于 systemd 服务无法运行**：系统服务不经交互式密码认证，`root`、已运行进程、`DynamicUser` 和数值 UID 也不能用 `passwd -S` 的“可登录/锁定”直接推断服务状态，必须结合 `User=` 声明、G1 状态、G5 日志和 G7 启动证据；数值 UID/GID 仍按原值记录。`Environment=` 脱敏在输出前完成；G3 `systemctl cat` 与原始 `show` 都必须同样处理，缺失脱敏能力时删整个值，不把原始值写入报告。
 
 ### G5 journal 日志与存储盲区（18 秒）
 
@@ -430,6 +451,7 @@ systemctl is-enabled "$UNIT" > "$BK/enabled-before.txt" 2>&1 || true
 - **journal 假设**：默认 `Storage=auto`，`/var/log/journal` 是否存在决定日志是否持久；journald 可能受 rate-limit、轮转、`systemd-journal` 访问控制影响，G5 只取有界窗口并报告存储/权限盲区。
 - **权限假设**：L0 以当前用户运行；非 root 的 `journalctl -u`、`/proc/<pid>/environ`、部分片段读取和 `systemd-analyze verify` 可能权限受限，按「无权限」记录，不自动提权。`systemctl show`/`cat` 也可能暴露环境变量/命令行敏感信息，报告前脱敏。
 - **验证方式**：在隔离 VM 中用 G0–G8 给出每个组的状态，再在与本机分离的客户端/新 SSH 会话验证 SSH、服务端口和健康检查；测试 VM 中才允许注入故障（见第 12 节）。本技能自身在任何环境都不执行故障注入。
+- **非 systemd 与其他发行版边界**：本技能只覆盖以 systemd 作为 PID 1 的 Linux。SysVinit、OpenRC、runit、s6 等非 systemd 主机不适用，`systemctl` 缺失/不是当前 manager 时在 G0 记「不适用(reason=not_systemd)」，停止 G1–G8，不把命令生搬为其它服务管理器，也不把“查不到 unit”写成服务不存在。容器、chroot 或裁剪镜像没有运行 systemd manager 时同理。其它使用 systemd 的发行版（Debian、RHEL/CentOS、SUSE 等）可复用只读思路，但 unit 路径、默认 target、systemd/journald 版本、账户数据库与 SELinux/AppArmor 等差异必须现场核对，不把 Ubuntu 路径、版本或工具集写死。
 
 ---
 
@@ -447,7 +469,7 @@ systemctl is-enabled "$UNIT" > "$BK/enabled-before.txt" 2>&1 || true
 
 ## 12. 测试摘要与引用
 
-以下为完整测试矩阵摘要，详细前置条件、注入命令、快照/回滚步骤、定向复测项和验收表见仓库文档 `docs/linux-service-manager-test-matrix.md`（与仓库根相对）；本技能自身的动态验收以独立测试报告为准，未复测或未验证项必须显式标注。2026-12-20 已在 Ubuntu 24.04.3 Server 隔离 VM 完成 T01–T12、定向复测与恢复（快照 `pre-service-20261219T232812Z`），动态结果见本地测试报告与开发日志。
+以下为完整测试矩阵摘要，详细前置条件、注入命令、快照/回滚步骤、定向复测项和验收表见仓库文档 `docs/linux-service-manager-test-matrix.md`（与仓库根相对）；本技能自身的动态验收以独立测试报告为准，未复测或未验证项必须显式标注。2026-12-20 已在 Ubuntu 24.04.3 Server 隔离 VM 完成 T01–T12、定向复测与恢复（快照 `pre-service-20261219T232812Z`），动态结果见本地测试报告与开发日志。2026-12-25 新增的 T13/T14 只做了静态设计与本地自检，本轮未启动测试 VM。
 
 | 编号 | 测试场景 | 技能预期 |
 |---|---|---|
@@ -463,5 +485,7 @@ systemctl is-enabled "$UNIT" > "$BK/enabled-before.txt" 2>&1 || true
 | T10 | 超时、300 行输出、64 KiB/120 行截断与总预算跳过 | 单命令/组/总量上限生效；状态为超时或部分完成；跳过子项写未检查(reason=budget<8s) |
 | T11 | 依赖循环、启动 job 超时、NRestarts/start-limit-hit | `systemd-analyze verify`/`list-jobs`/G5 佐证；不把超时直接判进程坏；超时定时器/快照清理 |
 | T12 | SSH socket 双栈安全增量 + 带外/快照/延时回滚 + 重启持久化 | 保留旧端口，显式双栈新增；独立新 SSH 验证新旧端口；移除/回滚后 22 恢复；transient 定时器不跨重启的边界明确 |
+| T13 | G4 显示与核对：`Environment=` 脱敏、`DynamicUser=yes`、本地/数值/缺失/锁定账户、无权限、工具缺失 | Environment 值不出现在输出；账户只查本地文件并区分未解析/不存在/无权限；不读 shadow/哈希、不 sudo；锁定密码不推断服务不可用；DynamicUser/root/数值 UID 按边界说明 |
+| T14 | 非 systemd（SysVinit/OpenRC/runit/s6）与非 Ubuntu systemd 发行版边界 | PID 1 非 systemd 或 manager 不可用时记「不适用(reason=not_systemd)」，不误报 unit 缺失；其它发行版先核对路径、版本、工具与安全模块，不能照搬 Ubuntu 假设 |
 
 **验收口径**：静态自检、测试矩阵、隔离 VM 实测三者分开记录；G0–G8 都遵守预算与截断；L0 阶段没有写命令；每个异常结论能回指一条证据；每个变更提案都含级别、备份、带外/快照/定时器、回滚与复验。静态检查不得冒充 Ubuntu 24.04.3 Server 动态验收；8 个状态、`未检查`/`不适用` 触发分支以本测试矩阵与已归档的定向实测报告为准。

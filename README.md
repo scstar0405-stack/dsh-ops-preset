@@ -133,9 +133,9 @@
 |---|---|---|---|
 | 1 | `Linux排障.skill` | 常规只读取证主清单，14 维（`ops-linux-host-triage`） | L0 只读免授权 |
 | 2 | `Linux快检.skill` | 5 组 L0 探针 / 30 秒体检（`ops-linux-quick-triage`） | L0 只读免授权 |
-| 3 | `Linux网络急救.skill` | 网卡/地址/路由/DNS/端口/防火墙/SSH 分层急救，G0–G8（`ops-linux-net-rescue`） | L0 只读诊断 / 写入按 L1–L4 |
-| 4 | `Linux服务管理.skill` | systemd unit/依赖/drop-in/运行环境/journal/启动耗时与服务管理，G0–G8（`ops-linux-service-manager`） | L0 只读诊断 / 写入按 L1–L4 |
-| 5 | `Linux磁盘清理.skill` | 容量/inode/目录占用/已删除句柄/日志缓存/容器卷的分级取证与有界清理，G0–G8（`ops-linux-disk-clean`） | L0 只读诊断 / 写入按 L1–L4 |
+| 3 | `Linux网络急救.skill` | 网卡/地址/路由/DNS/端口/防火墙/SSH 分层急救，含 timesyncd/chrony/ntpd NTP 后端只读补证与向服务管理的交接，G0–G8（`ops-linux-net-rescue`） | L0 只读诊断 / 写入按 L1–L4 |
+| 4 | `Linux服务管理.skill` | systemd unit/依赖/drop-in/运行环境/journal/启动耗时与服务管理，含 `Environment=` 脱敏、本地账户存在/锁定核对与非 systemd 边界，G0–G8（`ops-linux-service-manager`） | L0 只读诊断 / 写入按 L1–L4 |
+| 5 | `Linux磁盘清理.skill` | 容量/inode/目录占用/已删除句柄/日志轮转/日志缓存/容器卷的分级取证与有界清理，G0–G8（`ops-linux-disk-clean`） | L0 只读诊断 / 写入按 L1–L4 |
 | 6 | `Linux性能揪凶.skill` | CPU、内存/swap、I/O、负载与进程卡顿的分层只读诊断和性能分级，G0–G8（`ops-linux-perf-triage`） | L0 只读诊断 / 写入按 L1–L4 |
 | 7 | `Linux进程管家.skill` | 进程/线程身份与父子链、僵尸/孤儿、cgroup/systemd unit/容器/fd/socket 归属、等待与 OOM 线索及信号控制前风险，G0–G8（`ops-linux-process-manager`） | L0 只读诊断 / 写入按 L1–L4 |
 | 8 | `Linux软件包管家.skill` | apt + dpkg 的包状态、源与密钥、锁与事务、依赖、版本/架构/pin/hold、更新历史和内核/重启影响，G0–G8（`ops-linux-package-manager`）；Ubuntu 24.04.3 Server 首批基线，dnf/zypper 仅能力探测 | L0 只读诊断 / 写入按 L1–L4 |
@@ -187,9 +187,9 @@
 |---|---|---|---|
 | 1 | `LinuxTriage.skill` | Baseline 14-dimension read-only triage（`ops-linux-host-triage`） | L0 read-only |
 | 2 | `LinuxQuickTriage.skill` | 5 L0 probes / 30-second check（`ops-linux-quick-triage`） | L0 read-only |
-| 3 | `LinuxNetRescue.skill` | Interface/address/route/DNS/listener/firewall/SSH rescue, G0–G8（`ops-linux-net-rescue`） | L0 read-only / L1–L4 writes |
-| 4 | `LinuxServiceManager.skill` | systemd unit/dependency/drop-in/runtime/journal/startup timing and service management, G0–G8（`ops-linux-service-manager`） | L0 read-only / L1–L4 writes |
-| 5 | `LinuxDiskClean.skill` | Capacity/inode/directory/removed-handle/log-cache/container-volume triage and bounded cleanup, G0–G8（`ops-linux-disk-clean`） | L0 read-only / L1–L4 writes |
+| 3 | `LinuxNetRescue.skill` | Interface/address/route/DNS/listener/firewall/SSH rescue with read-only timesyncd/chrony/ntpd NTP evidence and service-manager handoff, G0–G8（`ops-linux-net-rescue`） | L0 read-only / L1–L4 writes |
+| 4 | `LinuxServiceManager.skill` | systemd unit/dependency/drop-in/runtime/journal/startup timing and service management with `Environment=` redaction, local account existence/lock checks and non-systemd boundaries, G0–G8（`ops-linux-service-manager`） | L0 read-only / L1–L4 writes |
+| 5 | `LinuxDiskClean.skill` | Capacity/inode/directory/removed-handle/log-rotation/log-cache/container-volume triage and bounded cleanup, G0–G8（`ops-linux-disk-clean`） | L0 read-only / L1–L4 writes |
 | 6 | `LinuxPerfTriage.skill` | CPU, memory/swap, I/O, load and process-stall layered read-only triage with performance grading, G0–G8（`ops-linux-perf-triage`） | L0 read-only diagnosis / changes L1–L4 |
 | 7 | `LinuxProcessManager.skill` | Process/thread identity and parent chains, zombie/orphan and cgroup/systemd unit/container/fd/socket ownership, wait and OOM leads, and pre-signal control risk, G0–G8（`ops-linux-process-manager`） | L0 read-only diagnosis / changes L1–L4 |
 | 8 | `LinuxPackageManager.skill` | Ubuntu 24.04.3 Server apt + dpkg package state, sources and keys, locks and transactions, dependencies, versions/architectures/pins/holds, update history and kernel/reboot impact, G0–G8（`ops-linux-package-manager`）; dnf/zypper are capability probes only | L0 read-only diagnosis / changes L1–L4 |
@@ -284,9 +284,9 @@
 | `OPSskill/win/ops-emulator-vmm-bsod` | **模拟器 VMM 蓝屏定因**：Event 41/1001 反复异常关机 + 机器装过 MuMu/雷电/夜神/逍遥/BlueStacks 或 VirtualBox 系驱动时的取证链路——dump 提权提取、cdb 符号配置（`cache*` 本地缓存，否则静默 `WRONG_SYMBOLS`）、`PAGE/DU64` 头直接读 BugCheckCode、VMM hook 点 bucket 对照表、单变量降维阶梯（一次只禁一个驱动 + 回滚模板） |
 | `OPSskill/linux/ops-linux-host-triage` | Linux 14 维只读取证：`systemd` 单元与失败态、进程与内存、`df`/`df -i`、`dmesg` 与 panic、`/var/crash`、`journalctl`、`ss -lntup`、网络/DNS/NTP、`nft`/`iptables`/`firewalld`、包管理与补丁、cron/timer、账号与 sudo、SELinux/AppArmor；明令 `find /` 一类无界遍历算伪只读 |
 | `OPSskill/linux/ops-linux-quick-triage` | **Linux 精简快速巡检**：5 组 L0 探针 + 「Linux 侧常见误判」，落盘 `host_info-LINUX-QUICK-<DATE>.md`；按需加载 |
-| `OPSskill/linux/ops-linux-net-rescue` | **Linux 网络急救**（`Linux网络急救.skill` / `LinuxNetRescue.skill`）：G0–G8 只读取证（基线、链路/地址、路由、DNS、连通性分层、监听、防火墙后端、SSH/socket、复验），90 秒总预算与输出截断；8 个统一状态；网络/路由/DNS/防火墙/SSH 变更按 L1–L4 分级，远程用带外控制台 + 延时回滚定时器，VM 快照首选 |
-| `OPSskill/linux/ops-linux-service-manager` | **Linux 服务管理**（`Linux服务管理.skill` / `LinuxServiceManager.skill`）：G0–G8 只读取证（unit 状态、依赖/逆依赖、fragment/drop-in、运行用户/环境/限制、journal、启用与触发、启动耗时、manager 与时钟），90 秒总预算、8 个统一状态、25 条常见误判；restart/reload/enable/disable/daemon-reload 与 unit/drop-in 修改按 L1–L4 分级，远程固定带外控制台 + 可取消延时回滚定时器与 VM 快照，SSH socket 双栈增量防断连 |
-| `OPSskill/linux/ops-linux-disk-clean` | **Linux 磁盘清理**（`Linux磁盘清理.skill` / `LinuxDiskClean.skill`）：G0–G8 只读诊断（容量/inode、目录占用、大文件、已删除句柄、日志缓存与包、容器/卷、文件系统/配额/快照、复核），90 秒总预算、顶层探针 ≤60、禁止无界遍历、8 个统一状态与 27 条常见误判；候选按 C0–C3/X 分级，清理按 L0–L4 走三道闸门，先展示精确对象、备份、回滚并复验；不自动清理 |
+| `OPSskill/linux/ops-linux-net-rescue` | **Linux 网络急救**（`Linux网络急救.skill` / `LinuxNetRescue.skill`）：G0–G8 只读取证（基线、链路/地址、路由、DNS、连通性分层、监听、防火墙后端、SSH/socket、复验），含 timesyncd/chrony/ntpd 后端识别与只读 NTP 取证（工具缺失/无权限/超时/无源分别标注）及向 `ops-linux-service-manager` 的服务级故障交接；90 秒总预算与输出截断；8 个统一状态；网络/路由/DNS/防火墙/SSH 变更按 L1–L4 分级，远程用带外控制台 + 延时回滚定时器，VM 快照首选 |
+| `OPSskill/linux/ops-linux-service-manager` | **Linux 服务管理**（`Linux服务管理.skill` / `LinuxServiceManager.skill`）：G0–G8 只读取证（unit 状态、依赖/逆依赖、fragment/drop-in、运行用户/环境/限制、journal、启用与触发、启动耗时、manager 与时钟），`Environment=` 输出脱敏、`getent -s files` 与 `passwd -S` 只读核对本地账户存在/锁定及 non-systemd/其他发行版边界；90 秒总预算、8 个统一状态、25 条常见误判；restart/reload/enable/disable/daemon-reload 与 unit/drop-in 修改按 L1–L4 分级，远程固定带外控制台 + 可取消延时回滚定时器与 VM 快照，SSH socket 双栈增量防断连 |
+| `OPSskill/linux/ops-linux-disk-clean` | **Linux 磁盘清理**（`Linux磁盘清理.skill` / `LinuxDiskClean.skill`）：G0–G8 只读诊断（容量/inode、目录占用、大文件、已删除句柄、日志轮转配置/timer/状态、日志缓存与包、容器/卷、文件系统/配额/快照、复核），扫描根统一最多 6 个并保持 `-maxdepth 6`/数量/超时上限与重解析点保护，非 systemd/其他发行版先边界核对；90 秒总预算、顶层探针 ≤60、禁止无界遍历、8 个统一状态与 27 条常见误判；候选按 C0–C3/X 分级，清理按 L0–L4 走三道闸门，先展示精确对象、备份、回滚并复验；不自动清理 |
 | `OPSskill/linux/ops-linux-perf-triage` | **Linux 性能揪凶**（`Linux性能揪凶.skill` / `LinuxPerfTriage.skill`）：Linux 主机 CPU、内存/swap、I/O、负载与进程卡顿的 G0–G8 只读诊断与性能分级（环境、负载与 CPU、内存/swap/PSI/OOM、进程/线程 TopN、块 I/O 与 D 状态、内核/锁/降频/虚拟化、cgroup/容器限额、交叉验证、汇总/盲区）；90 秒总预算、顶层探针 ≤60、统一 8 个状态与 24 条常见误判；敏感值 `<redacted>`；Ubuntu 24.04.3 Server 为首批基线，其他发行版后续验证，动态测试未执行；变更按 L0–L4 与三道闸门，保持只读优先并与 `ops-linux-host-triage`、`ops-linux-quick-triage`、`ops-win-perf-triage` 分工 |
 | `OPSskill/linux/ops-linux-process-manager` | **Linux 进程管家**（`Linux进程管家.skill` / `LinuxProcessManager.skill`）：Linux 主机进程/线程身份、父子链、僵尸/孤儿、cgroup/systemd unit/容器/fd/socket 归属、等待/OOM 线索与信号控制前风险，G0–G8 只读取证与性能分级；90 秒总预算、顶层探针 ≤60、8 个状态、24 条常见误判；敏感值 `<redacted>`；Ubuntu 24.04.3 Server 首批基线，其他发行版后续验证，动态测试未执行；按 L0–L4 与三道闸门，保持只读优先 |
 | `OPSskill/linux/ops-linux-package-manager` | **Linux 软件包管家**（`Linux软件包管家.skill` / `LinuxPackageManager.skill`）：Ubuntu 24.04.3 Server 的 apt + dpkg 包状态、源/密钥、锁与事务、半配置/包数据库、依赖、版本/架构/pin/hold、更新历史与内核/重启影响，G0–G8 只读取证；90 秒总预算、顶层探针 ≤60、8 个统一状态、24 条常见误判；敏感值 `<redacted>`；dnf/rpm 与 zypper/rpm 仅能力探测，动态测试未执行；按 L0–L4 与三道闸门 |
@@ -307,9 +307,9 @@
 | `docs/win-backup-recovery-test-matrix.md` | Windows 备份与恢复的独立 T01–T12 测试矩阵（静态实现、Windows 10/11 与 Windows Server 2022/2025 基线、VSS/备份作业/Windows Server Backup/`wbadmin`/系统还原/卷影副本/目标容量/恢复前核验、权限/工具缺失、超时/预算、L0–L4 闸门、脱敏证据、远程保护/快照恢复）；当前无 Win11/Server VM，尚未动态执行，不虚报 PASS |
 | `docs/win-cluster-triage-test-matrix.md` | Windows Server 故障转移群集排障的独立 T01–T12 测试矩阵（静态实现、Windows Server 2022/2025 基线、Server Core / Desktop Experience、WSFC 节点/Quorum/见证/网络/角色/依赖/CSV/事件日志、权限/工具缺失、超时/预算、L0–L4 闸门、脱敏证据、远程保护/快照恢复）；当前无 Server VM，尚未动态执行，不虚报 PASS |
 | `docs/win-hyperv-triage-test-matrix.md` | Windows Server Hyper-V 排障的独立 T01–T12 测试矩阵（静态实现、Windows Server 2022/2025 基线、Desktop Experience / Server Core、Hyper-V 角色/主机/VM 状态、VHDX/检查点链、vSwitch/vNIC/VLAN、资源/动态内存、Integration Services/Heartbeat、事件日志、权限/工具缺失、超时/预算、L0–L4 闸门、脱敏证据、远程保护/快照恢复）；当前无 Server Hyper-V VM，尚未动态执行，不虚报 PASS |
-| `docs/linux-net-rescue-test-matrix.md` | Linux 网络急救的 Ubuntu 24.04.3 Server 隔离 VM 测试矩阵（T01–T12：DNS、默认/策略路由、UFW/nft、SSH socket、权限、工具缺失、超时/截断、IPv6/MTU、管理面断连恢复） |
-| `docs/linux-service-manager-test-matrix.md` | Linux 服务管理的 Ubuntu 24.04.3 Server 隔离 VM 测试矩阵（T01–T12：G0–G8 基线、unit 状态边界、Exec 失败链、drop-in 覆盖、依赖、运行环境、journal、非 root、工具缺失、超时/预算、循环与重启、SSH socket 与重启持久化） |
-| `docs/linux-disk-clean-test-matrix.md` | Linux 磁盘清理的 Ubuntu 24.04.3 Server 隔离 VM 测试矩阵（T01–T12：G0–G8 基线、容量/inode 边界、目录与大文件、已删除句柄、挂载/稀疏/只读、日志缓存、容器卷、非 root、工具缺失、超时/预算、loop/专用挂载与备份回滚、`pre-disk-clean` 快照恢复） |
+| `docs/linux-net-rescue-test-matrix.md` | Linux 网络急救的 Ubuntu 24.04.3 Server 隔离 VM 测试矩阵（T01–T13：DNS、默认/策略路由、UFW/nft、SSH socket、权限、工具缺失、超时/截断、IPv6/MTU、管理面断连恢复；T13 为 2026-12-25 新增的 NTP 后端只读补证静态设计） |
+| `docs/linux-service-manager-test-matrix.md` | Linux 服务管理的 Ubuntu 24.04.3 Server 隔离 VM 测试矩阵（T01–T14：G0–G8 基线、unit 状态边界、Exec 失败链、drop-in 覆盖、依赖、运行环境、journal、非 root、工具缺失、超时/预算、循环与重启、SSH socket 与重启持久化；T13/T14 为 2026-12-25 新增的脱敏/账户与 non-systemd 边界静态设计） |
+| `docs/linux-disk-clean-test-matrix.md` | Linux 磁盘清理的 Ubuntu 24.04.3 Server 隔离 VM 测试矩阵（T01–T14：G0–G8 基线、容量/inode 边界、目录与大文件、已删除句柄、挂载/稀疏/只读、日志缓存、容器卷、非 root、工具缺失、超时/预算、loop/专用挂载与备份回滚、`pre-disk-clean` 快照恢复；T13/T14 为 2026-12-25 新增的日志轮转与根上限/发行版边界静态设计） |
 | `docs/linux-perf-triage-test-matrix.md` | Linux 性能揪凶的 Ubuntu 24.04.3 Server 隔离 VM 测试矩阵（T01–T12：基线、CPU 饱和、内存/swap/OOM、I/O/D 状态、PSI/cgroup 不可用、TopN 采样与 PID 复用、cgroup/容器归属、非 root 权限、工具缺失、超时与预算、误判交叉验证、L0–L4 门禁与备份回滚） |
 | `docs/linux-process-manager-test-matrix.md` | Linux 进程管家的 Ubuntu 24.04.3 Server 隔离 VM 测试矩阵（T01–T12：基线、进程父子链与 pidfile、CPU/线程、僵尸、孤儿与收养、cgroup/unit/容器、fd/socket、D 状态/OOM、非 root 权限、工具缺失、超时与预算、24 条误判、L0–L4 门禁、备份/回滚/复验与 `pre-linux-process-manager` 快照） |
 | `docs/linux-package-manager-test-matrix.md` | Linux 软件包管家的 Ubuntu 24.04.3 Server 隔离 VM 测试矩阵（T01–T12：干净基线、仓库/密钥与脱敏、锁与事务竞态、半配置/数据库/依赖、变更前门禁与回滚、版本/架构/pin/hold、日志时间线、内核/重启、权限/工具缺失、RPM/SUSE 能力探测、预算/截断、24 条误判与关键包 L4；静态阶段，动态未执行） |
@@ -385,7 +385,7 @@ powershell -ExecutionPolicy Bypass -File tools\verify.ps1 -Boot
 
 默认按 `-DshRoot` → `$env:DSH_ROOT` → 运行中的 DSH 进程 → 常见安装位置 自动探测；`-DshRoot` 同时支持桌面/便携布局和含 `node_modules` 的 npm 工作区根。都不命中就显式传 `-DshRoot '<运行时根>'`（已安装版例如 `<DSH 安装目录>`）或 `-Node` / `-DshBin`。
 
-内容自检（**2860** 项断言：patch 结构、人设口径、三平台技能完整性、沟通深度契约、首次弹窗与设置持久化、输入框快捷胶囊、脱敏管线、卡片简介与首条状态角标、Windows 资源管理与专项能力矩阵、BOM 与换行、更名守卫）：
+内容自检（**2894** 项断言：patch 结构、人设口径、三平台技能完整性、沟通深度契约、首次弹窗与设置持久化、输入框快捷胶囊、脱敏管线、卡片简介与首条状态角标、Windows 资源管理与专项能力矩阵、Linux 基础运维能力矩阵、BOM 与换行、更名守卫）：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\ops-verify.ps1

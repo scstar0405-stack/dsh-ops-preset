@@ -40,12 +40,12 @@
 | 测试矩阵 | `docs/win-perf-triage-test-matrix.md` | Windows 10/11 性能揪凶独立测试矩阵（T01–T12；仅静态设计与本地自检，未执行隔离 VM 动态测试） |
 | 技能（linux） | `OPSskill/linux/ops-linux-host-triage/SKILL.md` | 18.0 KB |
 | 技能（linux） | `OPSskill/linux/ops-linux-quick-triage/SKILL.md` | 6.2 KB |
-| 技能（linux） | `OPSskill/linux/ops-linux-net-rescue/SKILL.md` | 41.1 KB（Linux 网络急救，G0–G8 / 8 状态 / L0–L4，0.2.0-alpha.1） |
-| 测试矩阵 | `docs/linux-net-rescue-test-matrix.md` | 14.5 KB（Ubuntu 24.04.3 Server 隔离 VM，T01–T12，已完成实测与定向复测） |
-| 技能（linux） | `OPSskill/linux/ops-linux-service-manager/SKILL.md` | Linux 服务管理，12 节 / G0–G8 / 8 状态 / L0–L4 / 25 条误判，0.2.0-alpha.1 |
-| 测试矩阵 | `docs/linux-service-manager-test-matrix.md` | Ubuntu 24.04.3 Server 隔离 VM，T01–T12 服务管理故障注入实测矩阵（已完成） |
-| 技能（linux） | `OPSskill/linux/ops-linux-disk-clean/SKILL.md` | Linux 磁盘清理，12 节 / G0–G8 / 8 状态 / L0–L4 / C0–C3/X / 27 条误判，0.2.0-alpha.1 |
-| 测试矩阵 | `docs/linux-disk-clean-test-matrix.md` | Ubuntu 24.04.3 Server 隔离 VM，T01–T12 磁盘清理故障注入实测矩阵（含 loop/专用挂载与快照恢复，已完成） |
+| 技能（linux） | `OPSskill/linux/ops-linux-net-rescue/SKILL.md` | 54.3 KB（Linux 网络急救，G0–G8 / 8 状态 / L0–L4，阶段8 补 NTP 后端只读取证与服务管理交接，0.2.0-alpha.2） |
+| 测试矩阵 | `docs/linux-net-rescue-test-matrix.md` | 19.4 KB（Ubuntu 24.04.3 Server 隔离 VM，T01–T13；T01–T12 既有实测、T13 为 2026-12-25 静态设计） |
+| 技能（linux） | `OPSskill/linux/ops-linux-service-manager/SKILL.md` | 67.5 KB（Linux 服务管理，12 节 / G0–G8 / 8 状态 / L0–L4 / 25 条误判；阶段8 补环境脱敏、账户/锁定核对与非 systemd 边界，0.2.0-alpha.2） |
+| 测试矩阵 | `docs/linux-service-manager-test-matrix.md` | 21.2 KB（Ubuntu 24.04.3 Server 隔离 VM，T01–T14；T01–T12 既有实测、T13/T14 为 2026-12-25 静态设计） |
+| 技能（linux） | `OPSskill/linux/ops-linux-disk-clean/SKILL.md` | 52.6 KB（Linux 磁盘清理，12 节 / G0–G8 / 8 状态 / L0–L4 / C0–C3/X / 27 条误判；阶段8 补日志轮转证据、根上限统一与发行版边界，0.2.0-alpha.2） |
+| 测试矩阵 | `docs/linux-disk-clean-test-matrix.md` | 21.1 KB（Ubuntu 24.04.3 Server 隔离 VM，T01–T14；T01–T12 既有实测、T13/T14 为 2026-12-25 静态设计） |
 | 技能（linux） | `OPSskill/linux/ops-linux-perf-triage/SKILL.md` | Linux 性能揪凶（`Linux性能揪凶.skill` / `LinuxPerfTriage.skill`，`ops-linux-perf-triage`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.2；静态实现，动态测试未执行 |
 | 测试矩阵 | `docs/linux-perf-triage-test-matrix.md` | Linux 性能揪凶的 Ubuntu 24.04.3 Server 隔离 VM 测试矩阵（T01–T12，G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、备份回滚/复验；静态实现，未执行动态测试） |
 | 技能（linux） | `OPSskill/linux/ops-linux-process-manager/SKILL.md` | Linux 进程管家（`Linux进程管家.skill` / `LinuxProcessManager.skill`，`ops-linux-process-manager`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.2；静态实现，动态测试未执行 |
@@ -142,7 +142,7 @@ toolcheck-selftest: 63 项全部通过
 全部通过。
 ```
 
-内容自检（`tools/ops-verify.ps1`，当前断言数 **2860**）：`== 全部通过：2860 项检查`。
+内容自检（`tools/ops-verify.ps1`，当前断言数 **2894**）：`== 全部通过：2894 项检查`。
 
 安装器端到端（从零，profile 不存在；`-DshHome` 指向一次性目录以免污染真实 profile）：
 
@@ -748,3 +748,15 @@ powershell -ExecutionPolicy Bypass -File <repo>\tools\install-preset.ps1 `
 - **路由与测试**：`ops-win-process-manager` 补句柄/等待链工具盲区与异常进程交接，测试矩阵扩为 T01–T13；`ops-win-security-audit` §11、`ops-win-host-triage` D3/D5/D6/D10 与 `ops-bug-triage` 补交接/路由。
 - **断言与自检**：`tools/ops-verify.ps1` 更新并新增断言，当前 **2860** 项；`ops-verify.ps1` → `== 全部通过：2860 项检查`，`npm run check` 通过（DSH 0.3.0-rc.5），`tools/verify.ps1 -Boot` 通过（默认 DSH 0.2.2-rc.5；另以 `-DshRoot <npm 工作区根>` 验证 DSH 0.3.0-rc.5 通过），`git diff --check` 通过，编码检查通过。未执行 `git commit` / `git push`。
 - **范围约束**：未修改 `package.json`、`engines.dsh`、`tools/verify.ps1` 或其他无关技能正文；本轮 18 个现有文件 + 1 个新增矩阵文档。
+
+---
+
+## 阶段8：Linux 基础运维能力补齐（静态，2026-12-25）
+
+2026-12-25 完成阶段8 P0 最小补强；不新增/合并技能，保持 40 份（common 4 / win 23 / linux 13），Windows 菜单 27、Linux 菜单 17、allskill 40；版本号、UI 包版本与 `engines.dsh` 均未修改。本轮只做静态实现与本地自检，不启动测试 VM、不执行动态测试。
+
+- **网络急救**：`ops-linux-net-rescue` G8 增加 timesyncd/chrony/ntpd 只读 NTP 证据、工具缺失/无权限/超时状态，补向 `ops-linux-service-manager` 的交接；测试矩阵扩为 T01–T13（T13 为静态设计）。
+- **服务管理**：`ops-linux-service-manager` G4 增加 `Environment=` 输出脱敏、`getent -s files` / `passwd -S` 本地账户存在与锁定核对；补非 systemd/其他发行版边界；测试矩阵扩为 T01–T14（T13/T14 为静态设计）。
+- **磁盘清理**：`ops-linux-disk-clean` 统一扫描根上限为最多 6 个，G5 增补 `/etc/logrotate.conf`、`/etc/logrotate.d/`、`logrotate.timer` 与轮转状态的只读证据，补发行版/非 systemd 边界；测试矩阵扩为 T01–T14（T13/T14 为静态设计）。
+- **断言与自检**：`tools/ops-verify.ps1` 更新并新增断言，当前 **2894** 项；`ops-verify.ps1` → `== 全部通过：2894 项检查`，`npm run check` 通过（DSH 0.3.0-rc.5），`tools/verify.ps1 -Boot` 通过（默认 DSH 0.2.2-rc.5；另以 `-DshRoot <npm 工作区根>` 验证 DSH 0.3.0-rc.5 通过），`git diff --check` 通过，编码检查通过。未执行 `git commit` / `git push`。
+- **范围约束**：未修改 `package.json`、`engines.dsh`、`tools/verify.ps1` 或其他无关技能正文；本轮 10 个现有文件，无新增技能/矩阵文档。

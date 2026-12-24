@@ -548,7 +548,9 @@ $skillSpec = @(
       'ListenStream=', '显式双栈', 'ss -H -ltnp', 'no hostkeys available',
       '组级退出码', '未检查(reason=budget<8s)', '不适用(reason=no_ipv6_default_route)',
       'net_rescue-<TAG>-<YYYY-MM-DD>.md', 'docs/linux-net-rescue-test-matrix.md',
-      'ops-change-safety', 'ops-linux-host-triage', 'ops-linux-quick-triage') }
+      'ops-change-safety', 'ops-linux-host-triage', 'ops-linux-quick-triage',
+      'chronyc -n tracking', 'chronyc -n sources -v', 'ntpq -p', 'MISSING chronyc',
+      'ops-linux-service-manager') }
   @{ Name = 'ops-linux-service-manager'; Dir = 'linux'; MinBytes = 55000; Needles = @(
       'Linux 服务管理', 'G0–G8', 'G0', 'G8', '正常', '异常', '不确定', '未检查',
       '无权限', '不适用', '工具缺失', '超时或部分完成', '90 秒', '60 条', '8 个统一状态',
@@ -561,7 +563,9 @@ $skillSpec = @(
       '25. **`systemd-analyze verify`', '/var/backups/ops-service-manager/<UTC>-<ID>/',
       'service_manager-<TAG>-<YYYY-MM-DD>.md', 'docs/linux-service-manager-test-matrix.md',
       '未检查(reason=budget<8s)', '不适用(reason=no_exec_reload)',
-      'ops-change-safety', 'ops-linux-host-triage', 'ops-linux-net-rescue') }
+      'ops-change-safety', 'ops-linux-host-triage', 'ops-linux-net-rescue',
+      'Environment=<redacted>', 'getent -s files', 'passwd -S', 'DynamicUser=yes',
+      '非 systemd', '不适用(reason=not_systemd)') }
   @{ Name = 'ops-linux-disk-clean'; Dir = 'linux'; MinBytes = 40000; Needles = @(
       'Linux 磁盘清理', 'G0–G8', 'G0', 'G8', '正常', '异常', '不确定', '未检查',
       '无权限', '不适用', '工具缺失', '超时或部分完成', '90 秒', '60 条', '8 个统一状态',
@@ -573,7 +577,8 @@ $skillSpec = @(
       '/var/backups/ops-disk-clean/<UTC>-<ID>/', '27 条', '未检查(reason=budget<8s>)',
       '不适用(reason=no_btrfs)', 'docs/linux-disk-clean-test-matrix.md',
       'ops-change-safety', 'ops-linux-host-triage', 'ops-linux-net-rescue',
-      'ops-linux-service-manager') }
+      'ops-linux-service-manager', 'logrotate --debug', 'logrotate.timer', '最多 6 个',
+      'SYSTEMD=no', '非 systemd', '发行版边界') }
   @{ Name = 'ops-linux-perf-triage'; Dir = 'linux'; MinBytes = 40000; Needles = @(
       'Linux 性能揪凶', 'G0–G8', 'G0', 'G8', '正常', '异常', '不确定', '未检查',
       '无权限', '不适用', '工具缺失', '超时或部分完成', '90 秒', '60 条', '8 个统一状态',
@@ -752,13 +757,14 @@ if (Test-Path $netRescueDocPath) {
   $netRescueDoc = [IO.File]::ReadAllText($netRescueDocPath, [Text.Encoding]::UTF8)
   Check 'Linux 网络急救测试矩阵 ≥ 8000 B' ((Get-Item $netRescueDocPath).Length -ge 8000) ("实际 {0} B" -f (Get-Item $netRescueDocPath).Length)
   foreach ($n in @(
-      'Ubuntu 24.04.3 Server', 'ubuntu-24.04.3-live-server-amd64.iso', 'G0–G8', 'T01–T12',
+      'Ubuntu 24.04.3 Server', 'ubuntu-24.04.3-live-server-amd64.iso', 'G0–G8', 'T01–T13',
       '8 个统一状态', 'L0–L4', 'T05', 'UFW', 'T06', 'nft', 'ssh.socket', 'T08', '无权限',
-      'T09', '工具缺失', 'T10', '超时或部分完成', 'T11', 'MTU', 'T12',
+      'T09', '工具缺失', 'T10', '超时或部分完成', 'T11', 'MTU', 'T12', 'T13',
       '带外控制台', '延时回滚定时器', '快照', '回滚', '复验', '误判',
       'T02b', 'T03', 'T06', 'T07a', 'T07b', 'T11', '127.0.0.1', '网关仍可能',
       'nft list tables', 'ip rule show', 'ip route show table all', 'ping -M do -s',
-      '显式双栈', 'ss -H -ltnp', 'no hostkeys available', '未检查(reason=budget<8s)'
+      '显式双栈', 'ss -H -ltnp', 'no hostkeys available', '未检查(reason=budget<8s)',
+      'chronyc', 'ntpq', '2026-12-25'
   )) {
     Check ("Linux 网络急救测试矩阵含「{0}」" -f $n) ($netRescueDoc.Contains($n))
   }
@@ -776,11 +782,12 @@ if (Test-Path $svcMgrDocPath) {
   $svcMgrDoc = [IO.File]::ReadAllText($svcMgrDocPath, [Text.Encoding]::UTF8)
   Check 'Linux 服务管理测试矩阵 ≥ 12000 B' ((Get-Item $svcMgrDocPath).Length -ge 12000) ("实际 {0} B" -f (Get-Item $svcMgrDocPath).Length)
   foreach ($n in @(
-      'Ubuntu 24.04.3 Server', 'ubuntu-24.04.3-live-server-amd64.iso', 'G0–G8', 'T01–T12',
-      '8 状态', 'L0 读取', 'L3–L4', 'T01', 'T12', 'ExecStartPre', 'drop-in', 'journal',
+      'Ubuntu 24.04.3 Server', 'ubuntu-24.04.3-live-server-amd64.iso', 'G0–G8', 'T01–T14',
+      '8 状态', 'L0 读取', 'L3–L4', 'T01', 'T12', 'T13', 'T14', 'ExecStartPre', 'drop-in', 'journal',
       'SSH socket', '双栈', '带外控制台', '延时回滚', '快照', '回滚', '未检查', '不适用',
       '工具缺失', '无权限', '超时或部分完成', 'MainPID=0', 'is-active', 'NRestarts',
-      'ListenStream=', 'ss -H -ltnp', 'T10', 'T11', '误判', '未执行'
+      'ListenStream=', 'ss -H -ltnp', 'T10', 'T11', '误判', '未执行',
+      'Environment=', 'passwd -S', '非 systemd', '2026-12-25'
   )) {
     Check ("Linux 服务管理测试矩阵含「{0}」" -f $n) ($svcMgrDoc.Contains($n))
   }
@@ -801,11 +808,12 @@ if (Test-Path $diskCleanDocPath) {
   $diskCleanDoc = [IO.File]::ReadAllText($diskCleanDocPath, [Text.Encoding]::UTF8)
   Check 'Linux 磁盘清理测试矩阵 ≥ 12000 B' ((Get-Item $diskCleanDocPath).Length -ge 12000) ("实际 {0} B" -f (Get-Item $diskCleanDocPath).Length)
   foreach ($n in @(
-      'Ubuntu 24.04.3 Server', 'ubuntu-24.04.3-live-server-amd64.iso', 'G0–G8', 'T01–T12',
-      '8 个统一状态', 'L0–L4', 'C0–C3/X', 'T01', 'T12', 'loop', '专用挂载', 'pre-disk-clean',
+      'Ubuntu 24.04.3 Server', 'ubuntu-24.04.3-live-server-amd64.iso', 'G0–G8', 'T01–T14',
+      '8 个统一状态', 'L0–L4', 'C0–C3/X', 'T01', 'T12', 'T13', 'T14', 'loop', '专用挂载', 'pre-disk-clean',
       'inode', '已删除', '句柄', '日志', '缓存', '容器', '卷', '非 root', '无权限', '不适用',
       '工具缺失', '超时或部分完成', '未检查', '回滚', '复验', '快照', '27 条误判', '误判', '未执行',
-      '稀疏', '只读', '配额', 'btrfs', 'LVM', 'Docker/Podman', 'C0', 'C1', 'C2', 'C3', 'X'
+      '稀疏', '只读', '配额', 'btrfs', 'LVM', 'Docker/Podman', 'C0', 'C1', 'C2', 'C3', 'X',
+      'logrotate', '非 systemd', '发行版', '最多 6 个', '2026-12-25'
   )) {
     Check ("Linux 磁盘清理测试矩阵含「{0}」" -f $n) ($diskCleanDoc.Contains($n))
   }

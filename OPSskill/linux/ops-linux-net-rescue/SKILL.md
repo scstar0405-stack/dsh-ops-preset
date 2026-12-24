@@ -1,6 +1,6 @@
 ---
 name: ops-linux-net-rescue
-description: "Linux 网络急救（Ubuntu 24.04.3 Server 基线）：按 G0–G8 做 L0 只读诊断——系统与工具、链路与地址、路由/邻居/策略、DNS 与配置源、有界连通性、监听与连接、UFW/nftables/iptables/firewalld、SSH 管理面、时间与日志；总预算 90 秒，带输出截断上限、8 个统一状态和可复核结论。加载仅授权 L0；网络、路由、DNS、防火墙、SSH 变更按 L0–L4 定级并过三道闸门。仅在用户点名 Linux网络急救.skill / LinuxNetRescue.skill / ops-linux-net-rescue，或明确遇到 Linux 断网时加载正文。"
+description: "Linux 网络急救（Ubuntu 24.04.3 Server 基线）：按 G0–G8 做 L0 只读诊断——系统与工具、链路与地址、路由/邻居/策略、DNS 与配置源、有界连通性、监听与连接、UFW/nftables/iptables/firewalld、SSH 管理面、时间与日志（systemd-timesyncd / chrony / ntpd 后端只读证据）；总预算 90 秒，带输出截断上限、8 个统一状态和可复核结论。加载仅授权 L0；网络、路由、DNS、防火墙、SSH 变更按 L0–L4 定级并过三道闸门。仅在用户点名 Linux网络急救.skill / LinuxNetRescue.skill / ops-linux-net-rescue，或明确遇到 Linux 断网时加载正文。"
 ---
 
 # Linux 网络急救（ops-linux-net-rescue）
@@ -109,7 +109,7 @@ systemd-detect-virt 2>/dev/null || true
 systemctl --version 2>/dev/null | head -n 1
 ip -V 2>&1
 ss -V 2>&1
-for c in ip ss resolvectl networkctl nmcli netplan dig getent curl ufw nft iptables firewall-cmd sshd systemctl journalctl timedatectl timeout ping; do
+for c in ip ss resolvectl networkctl nmcli netplan dig getent curl ufw nft iptables firewall-cmd sshd systemctl journalctl timedatectl chronyc chronyd ntpq ntpd timeout ping; do
   command -v "$c" >/dev/null 2>&1 || printf "MISSING %s\n" "$c"
 done
 ' 2>&1 | head -n 120
@@ -260,12 +260,26 @@ ss -H -ltnp 2>&1 | head -n 80
 timeout 8s bash -c '
 timedatectl 2>&1 | head -n 20
 timedatectl timesync-status 2>&1 | head -n 20
+printf "== NTP backend units ==\n"
+for u in systemd-timesyncd.service chronyd.service chrony.service ntp.service ntpd.service ntpsec.service; do
+  printf "%s: " "$u"; systemctl is-active "$u" 2>&1 | head -n 1
+done
+if command -v chronyc >/dev/null 2>&1; then
+  printf "== chronyc tracking ==\n"
+  timeout 2s chronyc -n tracking 2>&1 | head -n 20
+  printf "== chronyc sources ==\n"
+  timeout 2s chronyc -n sources -v 2>&1 | head -n 40
+else printf "MISSING chronyc\n"; fi
+if command -v ntpq >/dev/null 2>&1; then
+  printf "== ntpq -p ==\n"
+  timeout 2s ntpq -p 2>&1 | head -n 40
+else printf "MISSING ntpq\n"; fi
 journalctl -u systemd-networkd -u NetworkManager -u systemd-resolved --since "-30 min" -n 80 --no-pager 2>&1 | head -n 80
 journalctl -k --since "-30 min" -n 60 --no-pager 2>&1 | head -n 60
 ' 2>&1 | head -n 120
 ```
 
-判读：时间偏差可能让 HTTPS 证书、Kerberos 或日志时间线错乱；`System clock synchronized: no` 在刚启动的虚拟机里可能尚未同步，应标「不确定」而不是直接判故障。日志只取最近 30 分钟并限行；没有输出、`Journal` 不可读（权限/无 systemd）分别记「不确定/无权限/不适用」。不要用 `journalctl` 全量扫描。
+判读：时间偏差可能让 HTTPS 证书、Kerberos 或日志时间线错乱；`System clock synchronized: no` 在刚启动的虚拟机里可能尚未同步，应标「不确定」而不是直接判故障。时间同步后端不能预设为 `systemd-timesyncd`：先用 `systemctl is-active` 与 G0 的工具探测识别当前后端，再按后端只读取证。`timedatectl timesync-status` 用于 systemd-timesyncd，不能把它的报错/空输出当作 chrony 或 ntpd 的健康证明；chrony 看 `chronyc -n tracking`（Stratum、Ref time、System time offset、Leap status）和 `chronyc -n sources -v`（`^*` 当前源、`^+` 候选、`^?` 不可达/未使用等）；ntpd 看 `ntpq -p`（`*` 当前源、`+` 候选、`-` 离群、`x` 等以及 reach/offset/jitter）。工具缺失、无权限、超时、无源分别记「工具缺失/无权限/超时或部分完成/不确定」，不得用空输出或「未发现异常」冒充后端已同步。日志只取最近 30 分钟并限行；没有输出、`Journal` 不可读（权限/无 systemd）分别记「不确定/无权限/不适用」。不要用 `journalctl` 全量扫描。
 
 ---
 
@@ -299,7 +313,7 @@ journalctl -k --since "-30 min" -n 60 --no-pager 2>&1 | head -n 60
 | DNS | `resolvectl`、`/etc/resolv.conf`、netplan/NM 配置源 | `resolvectl flush-caches`（重建缓存，几秒影响） | 相同配置下重载/重启 `systemd-resolved` 或 `systemd-timesyncd` | 增加次级 DNS、调整搜索域、改非管理连接 DNS | 替换/清空主 DNS、删除 `/etc/resolv.conf` 目标、切换 resolver 后端且未保留可恢复路径 |
 | 防火墙 | `ufw status`、`nft list ruleset`、`iptables -S`、`firewall-cmd --state` | 无 | 无（同配置 reload 不当作 L2） | 增加/删除精确到端口+来源的规则；保留现有 SSH/管理放行 | `ufw reset`、`iptables -F/-X`、`nft flush ruleset`、默认拒绝且未验证 SSH 放行、删除最后一条管理放行规则、整表替换 |
 | SSH | `systemctl is-active/show/cat`、`sshd -t/-T`、`ss -H -ltnp` 监听 | 无 | 无（同配置 reload 仅在确认无变更时考虑） | 增加备用监听端口/地址，保留旧端口；加载新 drop-in 前先 `sshd -t`；显式双栈新增监听 | 停止/禁用 `ssh.service` 或 `ssh.socket`、**清空 `ListenStream=` 后仅写裸端口**、删除旧端口后才验证新端口、删除主机密钥、带着未验证配置重载/重启 |
-| NTP/时间 | `timedatectl`、`timesync-status` | 无 | 重载/重启 `systemd-timesyncd`/chrony（相同配置） | 修改 NTP 服务器、调整时区/时钟策略 | 清空时间源或强制写入系统时间造成大跳变（按主机策略另定级） |
+| NTP/时间 | `timedatectl`、`timesync-status`（timesyncd）、`chronyc -n tracking`、`chronyc -n sources -v`、`ntpq -p`（仅当前存在的后端） | 无 | 重载/重启 `systemd-timesyncd`/chrony/ntpd（相同配置） | 修改 NTP 服务器、调整时区/时钟策略 | 清空时间源或强制写入系统时间造成大跳变（按主机策略另定级） |
 
 **定级细则**：
 
@@ -353,7 +367,7 @@ journalctl -k --since "-30 min" -n 60 --no-pager 2>&1 | head -n 60
 | DNS | `resolvectl status`、`/etc/resolv.conf` 真实目标与内容、netplan/NM DNS 配置、`systemd-resolved` 配置 | 记录解析器当前指向哪个来源；不把一个纯 stub 地址当唯一配置文件 |
 | 防火墙 | `ufw status numbered`、`nft list ruleset`、`iptables-save`/`ip6tables-save`、`firewall-cmd --list-all-zones` | 标明当前前端与后端；快照按后端分别保存，恢复时不混用 |
 | SSH | `sshd_config`、`sshd_config.d/*.conf`、`sshd -T` 输出、`systemctl cat ssh.service/ssh.socket`、`systemctl show ssh.socket -p Listen`、`ss -H -ltnp` | 记录 `ssh.socket` 的 `ListenStream`、实际 Listen 与 drop-in；不要只备份 `sshd_config` 或只看 `sshd -T` |
-| NTP/时间 | `timedatectl`、`timesyncd.conf`/chrony 配置、服务单元 | 记录当前时间源与同步状态 |
+| NTP/时间 | `timedatectl`、`timesyncd.conf`/chrony 配置、服务单元、当前后端的 `chronyc -n tracking`/`chronyc -n sources -v` 或 `ntpq -p`（只读运行态快照） | 记录当前时间源与同步状态；不要只保存 `timesyncd.conf` 而忽略 chrony/ntpd |
 
 **备份验收**：每个关键文件存在且非空；复制后校验哈希或再次解析（例如 `sshd -t` 对 SSH 配置）；确认备份不位于即将被清空的临时目录；确认快照可恢复。备份失败即停止变更。
 
@@ -379,7 +393,7 @@ journalctl -k --since "-30 min" -n 60 --no-pager 2>&1 | head -n 60
 | DNS | `resolvectl status`、`resolvectl query <NAME>`、`getent ahostsv4 <NAME>`、`curl -S -I --max-time 5 <URL>` | 解析器与预期一致；内部/外部名称按变更目标解析；不因缓存旧结果误判；应用路径可用 |
 | 防火墙 | `ufw status verbose` / `nft list ruleset` / `iptables -S` / `firewall-cmd --list-all`，加独立客户端连接 | 只出现本次精确允许/拒绝；管理端口（SSH）成功；对测试端口的行为符合预期；未扩大无关暴露面 |
 | SSH | 具备权限的 `sshd -t`、`sshd -T`（字段）、`ss -H -ltnp`、`systemctl is-active ssh.service ssh.socket`、`systemctl show ssh.socket -p Listen`、独立新连接 | 语法通过；`sshd -T` 与 socket 的实际 `Listen` 分别记录并按实际监听判定；新连接成功；观察期内旧连接/旧端口仍可用；非 root 的 `no hostkeys available` 记「无权限」 |
-| NTP/时间 | `timedatectl`、`timedatectl timesync-status` | 时间源为预期；同步状态正常，偏移在可接受范围（如 ≤1 秒）；时间值无异常跳变 |
+| NTP/时间 | `timedatectl`、按当前后端使用 `timedatectl timesync-status` / `chronyc -n tracking` + `chronyc -n sources -v` / `ntpq -p` | 时间源为预期；当前后端的同步状态正常，源状态与偏移在可接受范围（如 ≤1 秒）；时间值无异常跳变；工具缺失或未查询到的后端不写成正常 |
 
 **复验证据要求**：记录命令、退出码、关键输出行、耗时、截断标记与执行时间；仅看配置文件改写不能作为通过证据。涉及持久化的变更，需在隔离测试 VM 重启后再验证；未执行重启时在报告中写「持久化未验证」。复验失败先回滚再分析，不在失败配置上叠加第二个改动。
 
@@ -441,6 +455,7 @@ journalctl -k --since "-30 min" -n 60 --no-pager 2>&1 | head -n 60
 - **默认网络栈假设**：Server 安装常见 systemd-networkd + systemd-resolved + netplan；NetworkManager 可能随桌面或云镜像出现，`firewalld` 不一定安装。所有命令先由 G0/G3 识别实际管理器，再判读。
 - **SSH 假设**：同时检查 `ssh.service` 与 `ssh.socket`；不要预设端口一定由传统 sshd 监听。`sshd -t`/`-T` 需要 root 的权限错误按「无权限」记录。
 - **只读命令边界**：`netplan get` 属于只读解析，但本技能主命令只筛 netplan 文件关键键，避免整份配置含口令；不使用 `netplan try` 做诊断。
+- **时间同步假设**：不预设一定是 `systemd-timesyncd`；G0 与 G8 必须识别实际存在的 chrony/ntpd 后端与服务 unit，仅查询已安装且可访问的后端。`chronyc`/`ntpq` 只读查询不启动、不停止、不重载时间服务，不修改 NTP 服务器或系统时钟。
 - **验证方式**：在隔离 VM 中用 G0–G8 给出每个组的状态，再在与本机分离的客户端上验证 SSH、测试端口和 DNS；测试 VM 中才允许注入故障（见第 12 节）。本技能自身在任何环境都不执行故障注入。
 
 ---
@@ -449,6 +464,7 @@ journalctl -k --since "-30 min" -n 60 --no-pager 2>&1 | head -n 60
 
 - `ops-linux-host-triage`：本技能发现的非网络异常（OOM、磁盘、服务崩溃、内核）转 14 维取证；本技能不重复采全量 host info。
 - `ops-linux-quick-triage`：只需快速看整机是否稳定时用快检；本技能只处理网络分层问题，输出更细的 G0–G8 状态。
+- `ops-linux-service-manager`：G8 发现 `systemd-timesyncd`/chrony/ntpd 服务单元未运行、drop-in/unit 异常、服务账户或启动失败线索时，交由该技能做 Unit、依赖、环境、日志与恢复深挖；本技能保留 NTP 后端只读证据，不重载或重启时间服务。
 - `ops-win-net-rescue`：Windows 专用，命令与后端不同；不要把 Windows 的 `netsh`/注册表步骤套到 Linux。
 - `ops-change-safety`：任何 L1–L4 动作先加载变更护栏，沿用三道闸门、变更单、备份与回滚；本技能第 5–7 节是本场景的细化。
 - `ops-incident-report`：需要正式事件报告/归档时调用；本技能的 `net_rescue-*.md` 可作为事件报告的附件。
@@ -475,5 +491,6 @@ journalctl -k --since "-30 min" -n 60 --no-pager 2>&1 | head -n 60
 | T10 | 超时、超行数、超字节、预算跳过 | 单条/组/总量上限生效，状态「超时或部分完成」；跳过组/子项显式写「未检查」 |
 | T11 | IPv6 条件与 MTU 异常 | 只有链路本地 IPv6 时相关探针记「不适用」；MTU 用有界 DF 大包与 G1 交叉；IPv4 成功不写双栈正常 |
 | T12 | 管理面断开后的延时回滚与重启持久化 | 带外控制台 + 快照优先恢复，独立新 SSH 复验通过；失败定时器路径可恢复 |
+| T13 | 时间同步后端只读补证（timesyncd / chrony / ntpd） | G0 识别 `chronyc`/`ntpq`/`chronyd`/`ntpd`；G8 按实际后端查询 `timedatectl timesync-status`、`chronyc -n tracking` + `chronyc -n sources -v` 或 `ntpq -p`；工具缺失、无权限、超时、无源分别标记，空输出不写成同步正常；不重启或修改时间服务 |
 
 **验收口径**：静态自检、测试矩阵、隔离 VM 实测三者分开记录；G0–G8 都遵守预算与截断；L0 阶段没有写命令；每个异常结论能回指一条证据；每个变更提案都含级别、备份、带外/快照/定时器、回滚与复验。静态检查不得冒充 Ubuntu 24.04.3 Server 动态验收；8 个状态、`未检查`/`不适用` 触发分支和本次 7 项修正的定向复测以测试报告为准。
