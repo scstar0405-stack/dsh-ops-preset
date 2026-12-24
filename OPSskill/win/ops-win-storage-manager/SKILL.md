@@ -210,6 +210,7 @@ foreach ($v in $vols) {
 - 读取 `Get-PhysicalDisk` 的 FriendlyName、MediaType、BusType、OperationalStatus、HealthStatus、Usage、Size、FirmwareVersion、CanPool（串号脱敏）。
 - 对每个物理盘逐盘读取 `Get-StorageReliabilityCounter`，记录 Temperature/TemperatureMax、ReadErrorsTotal/Uncorrected、WriteErrorsTotal/Uncorrected、PowerOnHours、Wear、StartStopCycleCount、LoadUnloadCycleCount 等可用字段；单盘失败不中断整组。
 - 记录 provider/虚拟化限制：Windows 10/11 的 Reliability 计数器不等同厂商 SMART；虚拟盘可能无真实介质指标。
+- 坏道 L0 直接证据口径：L0 可取得的“直接证据”是设备/provider 上报的未纠正读写错误（`ReadErrorsUncorrected`/`WriteErrorsUncorrected`）、健康/操作状态、预测失败字段，以及同一时间窗内可关联到该物理盘的存储事件；这些是设备报告层的直接证据，不等同于逐扇区扫描或坏道确诊。累计 `ReadErrorsTotal`/`WriteErrorsTotal` 只能作线索，须看增量、时间趋势和跨来源印证；没有计数器或虚拟化不透传时记工具缺失/不确定，不写健康。L0 不读取原始扇区；`chkdsk /scan` 仍属 L3，修复类仍属 L4。
 
 ```powershell
 $pds = Get-PhysicalDisk | Select-Object FriendlyName, MediaType, BusType, OperationalStatus,
@@ -228,7 +229,7 @@ Get-PhysicalDisk | ForEach-Object {
 }
 ```
 
-**观察**：`PredictFailure`/`HealthStatus` 可能缺失，不能用缺失推断健康；读写错误看增量与时间趋势，磨损/温度看设备和规格。不要从单个计数器直接下“磁盘坏了”的结论。
+**观察**：`PredictFailure`/`HealthStatus` 可能缺失，不能用缺失推断健康；读写错误看增量与时间趋势，磨损/温度看设备和规格。未纠正错误可作为设备层直接证据，但不要从单个计数器或单个事件直接下“坏道确诊/磁盘坏了”的结论；缺少计数、权限或虚拟化透传时写工具缺失/不确定。
 
 ### G5 Storage Spaces 池、虚拟盘、成员盘（10 秒 / 7 探针）
 
@@ -254,15 +255,39 @@ if (Get-Command Get-StoragePool -ErrorAction SilentlyContinue) {
 
 ### G6 存储事件、控制器/驱动/服务与启动链（14 秒 / 8 探针）
 
-- 限窗查询 System 日志中 Level 1–3 的存储相关事件（默认最近 7 天，单次最多 30 条），按 provider/ID 归类：`disk`、`partmgr`、`volmgr`、`volsnap`、`Ntfs`、`storport`、`storahci`、`stornvme`、`Spaceport` 等；对存在的 Storage Spaces Operational 通道单独限窗查询。
+- System 日志的事件筛选必须在事件端完成：先限定 provider、Level 1–3 和时间窗，再取最多 30 条；禁止先取全量 Level 1–3 的前 30 条再按 provider 过滤。按 provider/ID 归类：`disk`、`partmgr`、`volmgr`、`volsnap`、`Ntfs`、`storport`、`storahci`、`stornvme`、`Spaceport` 等。
+- 对存在的 Storage Spaces Operational 通道单独限窗查询（默认最近 7 天、单次最多 30 条）；通道不存在、被禁用或查询被拒分别记不适用/未检查/无权限，不能混同为“无存储事件”。
+- `Get-WinEvent` 的 `ProviderName` 数组在某个 provider 不存在时可能整体报错；不要用单个宽泛查询冒充完整事件证据。XPath/Provider 不兼容或事件字段缺失时保留错误与盲区。
 - 只读查看 PnP 设备状态（磁盘/SCSI/存储控制器/Unknown）与存储相关服务状态；控制器/驱动/服务是线索，不直接归因为磁盘故障。
-- 结合 G1/G2/G4 的时间线；事件无记录不等于无故障，查询失败/通道缺失记无权限/工具缺失。
+- 结合 G1/G2/G4 的时间线；事件无记录不等于无故障，查询失败/通道缺失记无权限/工具缺失；单次 30 条上限与整轮 240 条上限在所有事件查询间共享。
 
 ```powershell
 $since = (Get-Date).AddDays(-7)
-Get-WinEvent -FilterHashtable @{LogName='System'; StartTime=$since; Level=1,2,3} -MaxEvents 30 -ErrorAction SilentlyContinue |
-  Where-Object { $_.ProviderName -match 'disk|partmgr|volmgr|volsnap|Ntfs|storport|storahci|stornvme|Spaceport' } |
-  Select-Object TimeCreated, Id, LevelDisplayName, ProviderName, @{n='Message';e={($_.Message -replace '\s+',' ').Substring(0,[Math]::Min(500,($_.Message -replace '\s+',' ').Length))}}
+$windowMs = [int]([Math]::Max(0, ((Get-Date) - $since).TotalMilliseconds))
+$providers = 'disk','partmgr','volmgr','volsnap','Ntfs','storport','storahci','stornvme','Spaceport'
+$providerExpr = ($providers | ForEach-Object { "Provider[@Name='$_']" }) -join ' or '
+$xpath = "*[System[($providerExpr) and (Level=1 or Level=2 or Level=3) and " +
+  "TimeCreated[timediff(@SystemTime) <= $windowMs]]]"
+try {
+  Get-WinEvent -LogName System -FilterXPath $xpath -MaxEvents 30 -ErrorAction Stop |
+    Select-Object TimeCreated, Id, LevelDisplayName, ProviderName,
+      @{n='Message';e={ if ($_.Message) { $m = $_.Message -replace '\s+',' ';
+        $m.Substring(0,[Math]::Min(500,$m.Length)) } else { '' } }}
+} catch {
+  # 记录无匹配事件/权限/查询失败；无事件不等于无故障。
+  $systemEventState = if ($_.Exception.Message -match 'No events|找不到任何') { '不确定（无匹配事件）' }
+    elseif ($_.Exception.Message -match 'Access|拒绝访问') { '无权限' } else { '不确定（查询失败）' }
+}
+$ssLog = Get-WinEvent -ListLog 'Microsoft-Windows-StorageSpaces-Driver/Operational' -ErrorAction SilentlyContinue
+if ($ssLog -and $ssLog.IsEnabled) {
+  Get-WinEvent -FilterHashtable @{ LogName = $ssLog.LogName; StartTime = $since; Level = 1,2,3 } `
+    -MaxEvents 30 -ErrorAction SilentlyContinue |
+    Select-Object TimeCreated, Id, LevelDisplayName, ProviderName,
+      @{n='Message';e={ if ($_.Message) { $m = $_.Message -replace '\s+',' ';
+        $m.Substring(0,[Math]::Min(500,$m.Length)) } else { '' } }}
+} else {
+  [pscustomobject]@{ Channel = 'Microsoft-Windows-StorageSpaces-Driver/Operational'; QueryState = '未检查（通道不存在或未启用）' }
+}
 Get-CimInstance Win32_PnPEntity |
   Where-Object { $_.PNPClass -match 'DiskDrive|SCSIAdapter|System|Volume|Storage' } |
   Select-Object Name, Status, ConfigManagerErrorCode, PNPClass, DeviceID
@@ -270,7 +295,7 @@ Get-Service disk, partmgr, volmgr, volsnap, storahci, stornvme, storport, Spacep
   Select-Object Name, Status, StartType
 ```
 
-**观察**：记录事件时间窗、是否截断、权限与通道状态；磁盘/文件系统/控制器的事件可能与多个对象对应。`Get-Service` 缺失/权限错误按工具缺失/无权限处理，不能用空输出写“服务正常”。
+**观察**：记录事件时间窗、是否截断、权限与通道状态；磁盘/文件系统/控制器的事件可能与多个对象对应。`Get-Service` 缺失/权限错误按工具缺失/无权限处理，不能用空输出写“服务正常”。XPath/Provider 或 Events 查询不兼容时记不确定，禁止回退成“全量事件先截断再筛 provider”。
 
 ### G7 介质、文件系统、容量、布局、启动盘交叉判定（9 秒 / 6 探针）
 
@@ -493,9 +518,9 @@ Get-Service disk, partmgr, volmgr, volsnap, storahci, stornvme, storport, Spacep
 
 ### 12.1 引用
 
-- 测试矩阵：`docs/win-storage-manager-test-matrix.md`（8 节结构、T01–T12、静态实现；动态测试尚未执行）。
+- 测试矩阵：`docs/win-storage-manager-test-matrix.md`（8 节结构、T01–T14、静态实现；动态测试尚未执行）。
 - 本技能静态实现状态：**静态实现完成，动态测试尚未执行，未填 PASS**；Windows 11 未实测，Windows Server 2022/2025 未覆盖，当前无 Windows 11 镜像。
-- 测试用例 T01 基线/权限/8 状态；T02 预算/截断/超时；T03 磁盘与分区布局；T04 卷/挂载点/容量；T05 文件系统状态；T06 SMART/Reliability；T07 Storage Spaces；T08 存储事件/控制器链；T09 工具缺失/无权限/超时；T10 故障分层与误判；T11 L0–L4 闸门；T12 备份/回滚/复验与清理。
+- 测试用例 T01 基线/权限/8 状态；T02 预算/截断/超时；T03 磁盘与分区布局；T04 卷/挂载点/容量；T05 文件系统状态；T06 SMART/Reliability；T07 Storage Spaces；T08 存储事件/控制器链；T09 工具缺失/无权限/超时；T10 故障分层与误判；T11 L0–L4 闸门；T12 备份/回滚/复验与清理；T13 事件端过滤与 Storage Spaces 通道；T14 坏道 L0 证据口径与变更边界。
 
 ### 12.2 最小证据包
 
@@ -547,10 +572,16 @@ Get-StoragePool -ErrorAction SilentlyContinue | Select-Object FriendlyName, IsPr
 Get-VirtualDisk -ErrorAction SilentlyContinue | Select-Object FriendlyName, HealthStatus, OperationalStatus, ResiliencySettingName, NumberOfColumns, NumberOfDataCopies, Size, FootprintOnPool
 Get-PhysicalDisk | Select-Object FriendlyName, MediaType, HealthStatus, OperationalStatus, CanPool, Size
 
-# G6（默认最近 7 天、单次 30 条）
+# G6（默认最近 7 天、单次 30 条；事件端过滤，禁止先截断再筛 provider）
 $since = (Get-Date).AddDays(-7)
-Get-WinEvent -FilterHashtable @{LogName='System'; StartTime=$since; Level=1,2,3} -MaxEvents 30 -ErrorAction SilentlyContinue |
-  Where-Object { $_.ProviderName -match 'disk|partmgr|volmgr|volsnap|Ntfs|storport|storahci|stornvme|Spaceport' } |
+$windowMs = [int]([Math]::Max(0, ((Get-Date) - $since).TotalMilliseconds))
+$providers = 'disk','partmgr','volmgr','volsnap','Ntfs','storport','storahci','stornvme','Spaceport'
+$providerExpr = ($providers | ForEach-Object { "Provider[@Name='$_']" }) -join ' or '
+$xpath = "*[System[($providerExpr) and (Level=1 or Level=2 or Level=3) and TimeCreated[timediff(@SystemTime) <= $windowMs]]]"
+Get-WinEvent -LogName System -FilterXPath $xpath -MaxEvents 30 -ErrorAction SilentlyContinue |
+  Select-Object TimeCreated, Id, LevelDisplayName, ProviderName, Message
+Get-WinEvent -ListLog 'Microsoft-Windows-StorageSpaces-Driver/Operational' -ErrorAction SilentlyContinue |
+  ForEach-Object { if ($_.IsEnabled) { Get-WinEvent -FilterHashtable @{LogName=$_.LogName; StartTime=$since; Level=1,2,3} -MaxEvents 30 -ErrorAction SilentlyContinue } } |
   Select-Object TimeCreated, Id, LevelDisplayName, ProviderName, Message
 Get-CimInstance Win32_PnPEntity | Where-Object { $_.PNPClass -match 'DiskDrive|SCSIAdapter|System|Volume|Storage' } |
   Select-Object Name, Status, ConfigManagerErrorCode, PNPClass

@@ -47,8 +47,8 @@ Get-PhysicalDisk | Select-Object FriendlyName,MediaType,BusType,HealthStatus,@{n
 
 | 参数 | 默认 | 作用 |
 |---|---|---|
-| 深度 | 3 层（`-Depth 3`） | 超过就停，不递归到底 |
-| 单目录条目 | 5 万条 | 命中即截断并标注「已截断」 |
+| 深度 | 3 层 | 超过就停，不递归到底 |
+| 扫描条目 | 5 万条（每个探针累计） | 命中即截断并标注「已截断」 |
 | 单探针超时 | 120 秒 | 超时记录耗时与已扫描路径，不重试到底 |
 
 ```powershell
@@ -56,20 +56,72 @@ $ErrorActionPreference = 'Continue'
 $MAX_DEPTH = 3
 $MAX_ITEMS = 50000
 $TIMEOUT_SEC = 120
+
+function New-ScanState {
+  param([int]$TimeoutSec)
+  @{
+    Files = 0; Items = 0; Reparse = 0; Truncated = $false; TimedOut = $false
+    Deadline = (Get-Date).AddSeconds($TimeoutSec)
+    Errors = (New-Object System.Collections.ArrayList)
+  }
+}
+
+function Get-BoundedFiles {
+  param([string]$Root, [int]$MaxDepth = 3, [int]$MaxItems = 50000,
+    [hashtable]$State, [switch]$EmitReparse)
+  $stack = New-Object 'System.Collections.Generic.Stack[object]'
+  $stack.Push([pscustomobject]@{ Path = $Root; Depth = 0 })
+  while ($stack.Count -gt 0) {
+    if ($State.TimedOut -or $State.Truncated) { break }
+    if ((Get-Date) -ge $State.Deadline) { $State.TimedOut = $true; break }
+    $node = $stack.Pop()
+    try { $entries = @(Get-ChildItem -LiteralPath $node.Path -Force -ErrorAction Stop) }
+    catch {
+      [void]$State.Errors.Add(('{0}: {1}' -f $node.Path, $_.Exception.Message))
+      continue
+    }
+    foreach ($e in $entries) {
+      if ($State.TimedOut -or $State.Truncated) { break }
+      if ((Get-Date) -ge $State.Deadline) { $State.TimedOut = $true; break }
+      if ($State.Items -ge $MaxItems) { $State.Truncated = $true; break }
+      $State.Items = $State.Items + 1
+      if (($e.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+        $State.Reparse = $State.Reparse + 1
+        if ($EmitReparse) { $e }
+        continue
+      }
+      if (-not $EmitReparse -and -not $e.PSIsContainer) {
+        $State.Files = $State.Files + 1
+        $e
+      }
+      if ($e.PSIsContainer -and (($node.Depth + 1) -lt $MaxDepth)) {
+        $stack.Push([pscustomobject]@{ Path = $e.FullName; Depth = $node.Depth + 1 })
+      }
+    }
+  }
+}
 ```
 
-`Get-ChildItem -Recurse` 不带深度就是伪只读（可能跑几十分钟、把 IO 打满、把正在写盘的服务拖挂）。要全量就分层扫，一层一层来。
+- `New-ScanState` 每个探针创建一次；`Deadline` 是该探针的硬截止，超时/条目达上限后立即停止后续目录并写入报告。底层单次目录枚举若在系统中长时间阻塞，PowerShell 不能强杀该调用；返回后会检查截止时间，不再继续遍历。
+- `Get-BoundedFiles` 逐层枚举，**不传 `-Recurse`**；先检查 `ReparsePoint` 再决定是否下钻。`-EmitReparse` 只登记重解析点、不进入其目标；普通文件输出，重解析文件也跳过。`$scan.Errors`、`Reparse`、`Truncated`、`TimedOut` 必须随报告保存。
+- `Get-ChildItem -Recurse` 不带深度就是伪只读（可能跑几十分钟、把 IO 打满、把正在写盘的服务拖挂）。空间统计一律使用上面的有界遍历，不直接跑无界递归。
 
 ### 2. 探针 1：一级目录占用（最有用的一张表）
 
 ```powershell
-Get-ChildItem "$drv\" -Directory -Force -ErrorAction SilentlyContinue | ForEach-Object {
-  $d = $_
-  $sum = 0; $n = 0
-  Get-ChildItem $d.FullName -Recurse -File -Force -Depth $MAX_DEPTH -ErrorAction SilentlyContinue |
-    ForEach-Object { $sum += $_.Length; $n++ }
-  [pscustomobject]@{ Dir = $d.Name; GB = [math]::Round($sum/1GB,2); Files = $n; Depth = $MAX_DEPTH }
-} | Sort-Object GB -Descending | Format-Table -AutoSize
+$scan = New-ScanState -TimeoutSec $TIMEOUT_SEC
+Get-ChildItem "$drv\" -Directory -Force -ErrorAction SilentlyContinue |
+  Where-Object { ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -eq 0 } |
+  ForEach-Object {
+    if ($scan.Truncated -or $scan.TimedOut) { return }
+    $d = $_
+    $sum = 0; $n = 0
+    @(Get-BoundedFiles -Root $d.FullName -MaxDepth $MAX_DEPTH -MaxItems $MAX_ITEMS -State $scan) |
+      ForEach-Object { $sum += $_.Length; $n++ }
+    [pscustomobject]@{ Dir = $d.Name; GB = [math]::Round($sum/1GB,2); Files = $n; Depth = $MAX_DEPTH }
+  } | Sort-Object GB -Descending | Format-Table -AutoSize
+[pscustomobject]@{ ScannedItems=$scan.Items; Files=$scan.Files; ReparseSkipped=$scan.Reparse;
+  Truncated=$scan.Truncated; TimedOut=$scan.TimedOut; ErrorDirs=$scan.Errors.Count }
 ```
 
 要点：
@@ -81,11 +133,13 @@ Get-ChildItem "$drv\" -Directory -Force -ErrorAction SilentlyContinue | ForEach-
 ### 3. 探针 2：大文件 Top 30（阈值 + 深度双限）
 
 ```powershell
-$since = (Get-Date).AddDays(-365)
-Get-ChildItem "$drv\" -Recurse -File -Force -Depth $MAX_DEPTH -ErrorAction SilentlyContinue |
+$scan = New-ScanState -TimeoutSec $TIMEOUT_SEC
+Get-BoundedFiles -Root "$drv\" -MaxDepth $MAX_DEPTH -MaxItems $MAX_ITEMS -State $scan |
   Where-Object { $_.Length -ge 1GB } |
   Sort-Object Length -Descending | Select-Object -First 30 |
   Select-Object @{n='GB';e={[math]::Round($_.Length/1GB,2)}},LastWriteTime,FullName
+[pscustomobject]@{ ScannedItems=$scan.Items; Files=$scan.Files; ReparseSkipped=$scan.Reparse;
+  Truncated=$scan.Truncated; TimedOut=$scan.TimedOut; ErrorDirs=$scan.Errors.Count }
 ```
 
 大文件是「一眼能看懂」的证据：`pagefile.sys`、`hiberfil.sys`、`swapfile.sys`、`*.vhdx`（WSL/Docker/Hyper-V）、`*.vmdk`/`*.vdi`（模拟器/虚拟机）、`*.iso`、`*.bkf`、崩溃转储 `*.dmp`。这些**大部分不能删**，只能改位置或收缩——先归类，不要顺手 `Remove-Item`。
@@ -93,13 +147,20 @@ Get-ChildItem "$drv\" -Recurse -File -Force -Depth $MAX_DEPTH -ErrorAction Silen
 ### 4. 探针 3：最近修改时间分布（判断「是不是活数据」）
 
 ```powershell
-$buckets = @{ '7d' = 7; '30d' = 30; '180d' = 180; '1y+' = 3650 }
-foreach ($k in $buckets.Keys) {
-  $cut = (Get-Date).AddDays(-$buckets[$k])
-  $c = @(Get-ChildItem "$drv\" -Recurse -File -Force -Depth $MAX_DEPTH -ErrorAction SilentlyContinue |
-    Where-Object { $_.LastWriteTime -ge $cut }).Count
-  "{0,-5} {1}" -f $k, $c
-}
+$scan = New-ScanState -TimeoutSec $TIMEOUT_SEC
+$now = Get-Date
+$buckets = [ordered]@{ '7d' = 7; '30d' = 30; '180d' = 180; '1y+' = 3650 }
+$cuts = @{}; $counts = @{}
+foreach ($k in $buckets.Keys) { $cuts[$k] = $now.AddDays(-$buckets[$k]); $counts[$k] = 0 }
+Get-BoundedFiles -Root "$drv\" -MaxDepth $MAX_DEPTH -MaxItems $MAX_ITEMS -State $scan |
+  ForEach-Object {
+    foreach ($k in $buckets.Keys) {
+      if ($_.LastWriteTime -ge $cuts[$k]) { $counts[$k] = $counts[$k] + 1 }
+    }
+  }
+$buckets.Keys | ForEach-Object { [pscustomobject]@{ Bucket = $_; Files = $counts[$_] } }
+[pscustomobject]@{ ScannedItems=$scan.Items; Files=$scan.Files; ReparseSkipped=$scan.Reparse;
+  Truncated=$scan.Truncated; TimedOut=$scan.TimedOut; ErrorDirs=$scan.Errors.Count }
 ```
 
 最近 7 天还在写的目录，清理前必须先确认没有进程占用（见探针 5）。**「很久没改」不等于「没人用」**：服务的数据文件常常只在写入时更新。
@@ -120,12 +181,13 @@ openfiles /query /fo csv 2>$null | Select-Object -First 20
 ### 6. 探针 5：重解析点与链接（必须跳过，必须记录）
 
 ```powershell
-Get-ChildItem "$drv\" -Directory -Force -Depth $MAX_DEPTH -ErrorAction SilentlyContinue |
-  Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint } |
+$scan = New-ScanState -TimeoutSec $TIMEOUT_SEC
+Get-BoundedFiles -Root "$drv\" -MaxDepth $MAX_DEPTH -MaxItems $MAX_ITEMS -State $scan -EmitReparse |
   Select-Object FullName,@{n='Target';e={$_.Target}},LinkType
+[pscustomobject]@{ ReparseSkipped=$scan.Reparse; Truncated=$scan.Truncated; TimedOut=$scan.TimedOut }
 ```
 
-`C:\Users\<u>\AppData\Local\Application Data` 这类自指链接会把递归扫描带进死循环、把同一个目录算两遍。扫描时一律 `-Attributes !ReparsePoint` 过滤或按上面清单跳过，并写进报告：**跳过了哪些、为什么**。
+`C:\Users\<u>\AppData\Local\Application Data` 这类自指链接会把递归扫描带进死循环、把同一个目录算两遍。扫描统一使用 `Get-BoundedFiles`：先判断 `ReparsePoint`，不进入其目标；`-EmitReparse` 只登记清单。报告里写明**跳过/登记了哪些、为什么**。
 
 ### 7. 探针 6：系统保留项（只读分析，不做清理）
 

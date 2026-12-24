@@ -567,6 +567,10 @@ Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue |
 - `ops-win-update-rescue`：更新历史、KB、更新组件、真实待重启和补丁故障交更新急救；安全审计只取补丁/更新服务/待重启摘要，不安装/卸载补丁。
 - `ops-win-service-manager`：服务依赖、启动类型、恢复策略、服务账户/SCM 事件等生命周期排障交服务管理；安全审计只把服务状态与远程管理面做有限交叉。
 - `ops-win-share-acl`：共享权限、NTFS ACL/属主/继承、共享路径链与重解析点、有效访问、多会话/多凭据冲突与 SMB 连接/映射线索的深挖交共享与 ACL；安全审计只保留共享暴露面与远程管理面摘要，不重复枚举凭据目标或客户端映射。
+- `ops-win-process-manager`：进程卡死、高 CPU/内存/句柄/线程、同名多实例、进程树与结束进程前风险评估交进程管家；安全审计只保留异常进程的身份、签名、来源线索与处置摘要。
+- `ops-win-perf-triage`：CPU/内存/磁盘 I/O 的整机占用与瓶颈关联、开机慢和性能总览交性能揪凶；安全审计只做资源异常与安全线索的交叉引用。
+- `ops-win-storage-manager`：磁盘/卷/分区、文件系统健康、SMART/Reliability、Storage Spaces 与坏道 L0 线索的深挖交存储管理；安全审计仅保留与安全暴露面相关的存储摘要。
+- `ops-win-scheduler`：计划任务触发器、运行账户/SID、动作、执行历史与失败事件的深挖交计划任务管家；安全审计只保留高权限/可疑自启线索。
 - `ops-win-adware-audit`：可疑安装、捆绑推广、启动项、快捷方式劫持线索交流氓清道夫；安全审计不把广告软件线索直接定为入侵。
 - `ops-win-newpc-check`：新机硬件、激活、BitLocker 密钥提醒、设备安全交新机验机；安全审计做账户/权限/日志/暴露面等完整安全态势。
 - `ops-win-process-provenance` / `ops-win-service-provenance` / `ops-win-task-provenance`：对高权限/自启/计划任务做来源与签名追溯；安全审计引用其结论并保留证据索引，不重复占用预算。

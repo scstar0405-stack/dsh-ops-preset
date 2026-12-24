@@ -62,6 +62,73 @@ Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=2 OR DriveType=4' | Select-
 - 达到任一上限都要在报告里写清「本卷只覆盖了前 N 层 / 前 N 项」。**不许把截断说成「扫描完毕」**。
 - 全盘扫描比单盘慢一个量级，别用 `-Recurse` 无界遍历整个盘；按卷、按深度分批，每卷单独计时。
 
+```powershell
+$MAX_DEPTH = 3
+$TOPN = 30
+$MAX_ITEMS_PER_VOL = 50000
+$VOL_TIMEOUT_SEC = 180
+$TOTAL_TIMEOUT_SEC = 600
+
+function New-ScanState {
+  param([int]$TimeoutSec)
+  @{
+    Files = 0; Items = 0; Reparse = 0; Truncated = $false; TimedOut = $false
+    Deadline = (Get-Date).AddSeconds($TimeoutSec)
+    Errors = (New-Object System.Collections.ArrayList)
+  }
+}
+
+function New-VolumeScanState {
+  param([datetime]$TotalDeadline)
+  $left = [int][Math]::Floor(($TotalDeadline - (Get-Date)).TotalSeconds)
+  if ($left -le 0) {
+    $s = New-ScanState -TimeoutSec 0
+    $s.TimedOut = $true
+    return $s
+  }
+  New-ScanState -TimeoutSec ([Math]::Min($VOL_TIMEOUT_SEC, $left))
+}
+
+function Get-BoundedFiles {
+  param([string]$Root, [int]$MaxDepth = 3, [int]$MaxItems = 50000,
+    [hashtable]$State, [switch]$EmitReparse)
+  $stack = New-Object 'System.Collections.Generic.Stack[object]'
+  $stack.Push([pscustomobject]@{ Path = $Root; Depth = 0 })
+  while ($stack.Count -gt 0) {
+    if ($State.TimedOut -or $State.Truncated) { break }
+    if ((Get-Date) -ge $State.Deadline) { $State.TimedOut = $true; break }
+    $node = $stack.Pop()
+    try { $entries = @(Get-ChildItem -LiteralPath $node.Path -Force -ErrorAction Stop) }
+    catch {
+      [void]$State.Errors.Add(('{0}: {1}' -f $node.Path, $_.Exception.Message))
+      continue
+    }
+    foreach ($e in $entries) {
+      if ($State.TimedOut -or $State.Truncated) { break }
+      if ((Get-Date) -ge $State.Deadline) { $State.TimedOut = $true; break }
+      if ($State.Items -ge $MaxItems) { $State.Truncated = $true; break }
+      $State.Items = $State.Items + 1
+      if (($e.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+        $State.Reparse = $State.Reparse + 1
+        if ($EmitReparse) { $e }
+        continue
+      }
+      if (-not $EmitReparse -and -not $e.PSIsContainer) {
+        $State.Files = $State.Files + 1
+        $e
+      }
+      if ($e.PSIsContainer -and (($node.Depth + 1) -lt $MaxDepth)) {
+        $stack.Push([pscustomobject]@{ Path = $e.FullName; Depth = $node.Depth + 1 })
+      }
+    }
+  }
+}
+```
+
+- `New-ScanState` 每个探针创建一次；`New-VolumeScanState` 把单卷截止时间限制为 `min(单卷剩余预算, 全盘剩余预算)`，防止只按单卷超时导致总耗时失控。每卷都在 `$totalDeadline` 前开始，达到总时限的卷标「未覆盖」。
+- `Get-BoundedFiles` 逐层枚举（不传 `-Recurse`），先判断 `ReparsePoint` 再决定是否下钻；`-EmitReparse` 只列出链接、不进入。`Reparse`、`Truncated`、`TimedOut`、`Errors` 必须带进报告。
+- 底层单次目录枚举若在系统中长时间阻塞，PowerShell 不能强杀该调用；返回后检查截止时间并不再继续遍历。全盘统计不能改成无界递归或常驻后台扫描。
+
 ### 2. 容量与使用率总表（先给结论，再给明细）
 
 ```powershell
@@ -84,27 +151,47 @@ Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | ForEach-Object {
 ### 3. 每卷一级目录占用（`-Depth $MAX_DEPTH`）
 
 ```powershell
-$vol='D:\'
-Get-ChildItem $vol -Directory -Force -ErrorAction SilentlyContinue | ForEach-Object {
-  $s = (Get-ChildItem $_.FullName -Recurse -File -Force -Depth 3 -ErrorAction SilentlyContinue |
-        Measure-Object -Property Length -Sum)
-  [pscustomobject]@{ Path=$_.FullName; GB=[math]::Round($s.Sum/1GB,2); Files=$s.Count }
-} | Sort-Object GB -Descending | Select-Object -First 30
+$vol = 'D:\'
+$totalDeadline = (Get-Date).AddSeconds($TOTAL_TIMEOUT_SEC)
+$volState = New-VolumeScanState -TotalDeadline $totalDeadline
+Get-ChildItem $vol -Directory -Force -ErrorAction SilentlyContinue |
+  Where-Object { ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -eq 0 } |
+  ForEach-Object {
+    if ($volState.TimedOut -or $volState.Truncated) { return }
+    $d = $_
+    $files = @(Get-BoundedFiles -Root $d.FullName -MaxDepth $MAX_DEPTH -MaxItems $MAX_ITEMS_PER_VOL -State $volState)
+    $s = $files | Measure-Object -Property Length -Sum
+    [pscustomobject]@{ Path=$d.FullName; GB=[math]::Round($s.Sum/1GB,2); Files=$s.Count }
+  } | Sort-Object GB -Descending | Select-Object -First $TOPN
+[pscustomobject]@{ ScannedItems=$volState.Items; Files=$volState.Files; ReparseSkipped=$volState.Reparse;
+  Truncated=$volState.Truncated; TimedOut=$volState.TimedOut; ErrorDirs=$volState.Errors.Count }
 ```
 
+- `$volState` 必须跨该卷所有一级目录共享；输出状态行，截断/超时后不再扫后续目录，不能把截断值当完整总量。
 - 系统盘扫这层时**排除 S3 区**（`Windows\WinSxS`、`Windows\System32`、`Windows\SysWOW64`、`Program Files\WindowsApps`、`System Volume Information`），否则又慢又只能得出一堆「不可动」的数字；这些区单独按 §二 的锁死口径说明即可。
 - 非系统盘一级目录往往就是业务目录（`Projects`、`VMs`、`Media`、`Backup`）——**这类目录只统计、不判定**，定级交给 §二 的跨盘数据保护规则。
 
-### 4. 全盘大文件排行（≥ 1 GB，Top 50）
+### 4. 全盘大文件排行（≥ 1 GB，Top 50；深度上限内）
 
 ```powershell
+$totalDeadline = (Get-Date).AddSeconds($TOTAL_TIMEOUT_SEC)
+$hits = @(); $scanLog = @()
 Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | ForEach-Object {
-  Get-ChildItem ($_.DeviceID + '\') -Recurse -File -Force -ErrorAction SilentlyContinue |
-    Where-Object Length -ge 1GB
-} | Sort-Object Length -Descending | Select-Object -First 50 FullName,
-    @{n='GB';e={[math]::Round($_.Length/1GB,2)}}, LastWriteTime
+  $vol = $_.DeviceID + '\'
+  $state = New-VolumeScanState -TotalDeadline $totalDeadline
+  Get-BoundedFiles -Root $vol -MaxDepth $MAX_DEPTH -MaxItems $MAX_ITEMS_PER_VOL -State $state |
+    Where-Object { $_.Length -ge 1GB } |
+    ForEach-Object {
+      $hits += [pscustomobject]@{ Volume=$vol; FullName=$_.FullName; GB=[math]::Round($_.Length/1GB,2); LastWriteTime=$_.LastWriteTime }
+    }
+  $scanLog += [pscustomobject]@{ Volume=$vol; ScannedItems=$state.Items; Files=$state.Files; ReparseSkipped=$state.Reparse;
+    Truncated=$state.Truncated; TimedOut=$state.TimedOut; ErrorDirs=$state.Errors.Count }
+}
+$hits | Sort-Object GB -Descending | Select-Object -First 50
+$scanLog
 ```
 
+- 只覆盖每卷 `MAX_DEPTH` 层以内；更深的大文件不在这张表里，必须在扫描盲区写「深度截断」。每卷的条目上限、超时、重解析点与错误数都写入 `$scanLog`，报告不得省略。
 - 全盘大文件清单是最容易引发误删的一张表：`*.vhdx`/`*.vmdk`/`*.qcow2` 是虚拟机磁盘、`*.mp4`/`*.mov` 是素材、`*.bak`/`*.zip` 可能是唯一备份。表里**只出现路径与大小，不出现「建议删除」列**。
 - 排序后按卷分组呈现，不要混成一个 50 行大表让人误以为都该删。
 
@@ -113,34 +200,75 @@ Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | ForEach-Object {
 按卷统计最近修改时间落在 7 天 / 30 天 / 180 天 / 1 年以上 的文件数与占用：
 
 ```powershell
-$cut=(Get-Date).AddDays(-180)
-Get-ChildItem 'E:\' -Recurse -File -Force -Depth 3 -ErrorAction SilentlyContinue |
-  Group-Object { if ($_.LastWriteTime -ge $cut) {'180d内'} else {'180d以上'} } |
-  ForEach-Object { [pscustomobject]@{ 区间=$_.Name; 文件数=$_.Count } }
+$totalDeadline = (Get-Date).AddSeconds($TOTAL_TIMEOUT_SEC)
+$now = Get-Date
+$buckets = [ordered]@{ '7d' = 7; '30d' = 30; '180d' = 180; '1y+' = 3650 }
+$stateLog = @()
+Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | ForEach-Object {
+  $vol = $_.DeviceID + '\'
+  $state = New-VolumeScanState -TotalDeadline $totalDeadline
+  $counts = @{}; $sizes = @{}
+  foreach ($k in $buckets.Keys) { $counts[$k] = 0; $sizes[$k] = 0 }
+  Get-BoundedFiles -Root $vol -MaxDepth $MAX_DEPTH -MaxItems $MAX_ITEMS_PER_VOL -State $state |
+    ForEach-Object {
+      foreach ($k in $buckets.Keys) {
+        if ($_.LastWriteTime -ge $now.AddDays(-$buckets[$k])) {
+          $counts[$k] = $counts[$k] + 1
+          $sizes[$k] = $sizes[$k] + $_.Length
+        }
+      }
+    }
+  foreach ($k in $buckets.Keys) {
+    [pscustomobject]@{ Volume=$vol; Bucket=$k; Files=$counts[$k]; SizeGB=[math]::Round($sizes[$k]/1GB,2) }
+  }
+  $stateLog += [pscustomobject]@{ Volume=$vol; ScannedItems=$state.Items; Files=$state.Files; ReparseSkipped=$state.Reparse;
+    Truncated=$state.Truncated; TimedOut=$state.TimedOut; ErrorDirs=$state.Errors.Count }
+}
+$stateLog
 ```
 
+- 桶为累计口径（7 天内的文件也会落在 30 天/180 天桶），只用于判断活跃度；每卷仍受深度、条目与超时上限约束，`Truncated`/`TimedOut` 的计数只能当下界。
 - 「一年没改」不等于「可以删」：归档、素材母版、冷备都符合这个特征。时间分布只用于排序优先级，不构成删除理由。
 
 ### 6. 镜像与重复候选（跨盘去重的前提）
 
 ```powershell
-# 虚拟化镜像清单（只读）
+# 虚拟化镜像清单（只读；仍受深度/条目/超时上限约束）
+$totalDeadline = (Get-Date).AddSeconds($TOTAL_TIMEOUT_SEC)
+$imageExt = @('.vhdx', '.vhd', '.vmdk', '.qcow2', '.vdi', '.ova')
+$images = @(); $scanLog = @()
 Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | ForEach-Object {
-  Get-ChildItem ($_.DeviceID + '\') -Recurse -File -Force -ErrorAction SilentlyContinue -Include *.vhdx,*.vhd,*.vmdk,*.qcow2,*.vdi,*.ova
-} | Select-Object FullName, @{n='GB';e={[math]::Round($_.Length/1GB,2)}}, LastWriteTime
+  $vol = $_.DeviceID + '\'
+  $state = New-VolumeScanState -TotalDeadline $totalDeadline
+  Get-BoundedFiles -Root $vol -MaxDepth $MAX_DEPTH -MaxItems $MAX_ITEMS_PER_VOL -State $state |
+    Where-Object { $imageExt -contains $_.Extension } |
+    ForEach-Object {
+      $images += [pscustomobject]@{ Volume=$vol; Name=$_.Name; FullName=$_.FullName;
+        GB=[math]::Round($_.Length/1GB,2); LastWriteTime=$_.LastWriteTime }
+    }
+  $scanLog += [pscustomobject]@{ Volume=$vol; ScannedItems=$state.Items; Files=$state.Files; ReparseSkipped=$state.Reparse;
+    Truncated=$state.Truncated; TimedOut=$state.TimedOut; ErrorDirs=$state.Errors.Count }
+}
+$images | Sort-Object GB -Descending
+$scanLog
 
 # 同名大文件（>=100MB）跨盘撞名，可能是重复拷贝
-... | Group-Object Name | Where-Object Count -gt 1
+$images | Where-Object { $_.GB -ge 0.1 } | Group-Object Name | Where-Object Count -gt 1
 ```
 
 - 撞名 + 同大小只说明「可能是同一份」，**不是**删除依据。去重要先确认哪份是活的（虚拟机是否注册、仓库是否在用），再走 `变更护栏.skill` 的变更单流程（移动而非删除优先）。
+- 镜像枚举同样只覆盖前 `MAX_DEPTH` 层；`$scanLog` 的 `Truncated`/`TimedOut` 与更深路径必须写入扫描盲区，不要为追求覆盖率改成无界递归。
 
 ### 7. 重解析点与符号链接（防重复计数与死循环）
 
 ```powershell
-Get-ChildItem 'D:\' -Recurse -Directory -Force -Depth 3 -ErrorAction SilentlyContinue |
-  Where-Object { $_.Attributes -match 'ReparsePoint' } |
-  Select-Object FullName, LinkType, Target
+$totalDeadline = (Get-Date).AddSeconds($TOTAL_TIMEOUT_SEC)
+$vol = 'D:\'
+$state = New-VolumeScanState -TotalDeadline $totalDeadline
+Get-BoundedFiles -Root $vol -MaxDepth $MAX_DEPTH -MaxItems $MAX_ITEMS_PER_VOL -State $state -EmitReparse |
+  Select-Object FullName, LinkType, @{n='Target';e={$_.Target}}
+[pscustomobject]@{ ReparseSkipped=$state.Reparse; ScannedItems=$state.Items; Truncated=$state.Truncated;
+  TimedOut=$state.TimedOut; ErrorDirs=$state.Errors.Count }
 ```
 
 - 遍历必须跳过重解析点，否则 `C:\Users\...\AppData\Local\Application Data` 这类循环链接会把统计量翻几倍，甚至递归到超时。
@@ -284,7 +412,7 @@ Get-WinEvent -FilterHashtable @{LogName='System'; StartTime=(Get-Date).AddMinute
 ### 2. 给懂 Windows 的开发者/运维（受控）
 
 - 占用定位：`WizTree` / `TreeSize Free`（只读）、资源监视器「磁盘」页、`handle.exe -p <pid>`、`RAMMap`（看 standby/working set，不产生删除）。
-- 目录统计：`Get-ChildItem -Recurse -File -Depth N | Measure-Object Length -Sum`；大批量用 `robocopy /L /NJH /NJS /NC /NS /BYTES /E` 只列不拷（`/L` 是只读列举）。
+- 目录统计：用本技能 §一 的 `Get-BoundedFiles`（逐层、有深度/条目/超时上限、跳过重解析点），不要把 `Get-ChildItem -Recurse -File -Depth N` 当默认长任务；大批量用 `robocopy /L /NJH /NJS /NC /NS /BYTES /E` 只列不拷（`/L` 是只读列举）。
 - 重解析点：`Get-ChildItem -Attributes ReparsePoint`、`fsutil reparsepoint query`。
 - 卷影核账（只读）：`vssadmin list shadowstorage`、`vssadmin list shadows`。
 - 组件存储核账（只读）：`dism /online /cleanup-image /analyzecomponentstore`；**`/StartComponentCleanup` 属 L2 写操作**，须走变更单。

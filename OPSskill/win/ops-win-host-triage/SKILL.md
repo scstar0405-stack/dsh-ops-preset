@@ -57,6 +57,8 @@ Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name | S
 
 `Get-Counter` 必须带 `-MaxSamples`（否则就是 `-Continuous` 伪只读）。看 `CommandLine` 而不是只看进程名：同名进程带不同参数是两件事。
 
+**深挖交接**：可疑进程、异常来源、持续资源占用、同名多实例、句柄/线程/等待链盲区或结束进程前风险评估交 `ops-win-process-manager`，来源与启动链交 `ops-win-process-provenance`；整机 CPU/内存/磁盘 I/O 瓶颈关联交 `ops-win-perf-triage`。
+
 ## D4 端口、连接与对外暴露面
 
 「有进程在监听」≠「外面能连」，必须交叉验证五步：
@@ -98,6 +100,8 @@ Get-Disk | Select-Object Number,FriendlyName,PartitionStyle,HealthStatus,Operati
 
 阈值写数字：`Free% = SizeRemaining/Size`。另看**写入是否还在往下掉**：同一命令隔 10 分钟再跑一次，比单点更有说服力。
 
+**深挖交接**：SMART/Reliability、Storage Spaces、坏道 L0 直接证据、分区/卷/文件系统异常交 `ops-win-storage-manager`；整机磁盘 I/O 延迟、IOPS 与队列瓶颈关联交 `ops-win-perf-triage`。
+
 ## D6 内存、页面文件与转储配置
 
 ```powershell
@@ -108,6 +112,8 @@ Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\CrashControl' | Select-
 ```
 
 `CrashDumpEnabled`：0=无、1=完整、2=内核、3=小型、7=自动。**0x9F / 0xA 这类内核崩溃要完整 dump 时，2GB 页面文件往往不够**——先记下配置，别急改（改页面文件是 L4）。
+
+**深挖交接**：持续内存压力、分页/硬错误与进程/磁盘 I/O 的关联分析交 `ops-win-perf-triage`；可疑进程占用交 `ops-win-process-manager`；崩溃 dump/cdb 分析交 `ops-emulator-vmm-bsod`。
 
 ## D7 崩溃与蓝屏证据
 
@@ -182,6 +188,8 @@ Get-ScheduledTaskInfo -TaskName TASK_NAME | Select-Object LastRunTime,LastTaskRe
 ```
 
 `LastTaskResult` 非 0 就是失败；`Actions.Execute` 指向用户目录/`Temp`/脚本解释器是常见驻留点，记路径与账号，别删（删是 L3）。
+
+**深挖交接**：任务运行账户/SID、触发器、动作、执行历史与失败事件的核对交 `ops-win-scheduler`；任务来源与启动链交 `ops-win-task-provenance`；可疑自启、捆绑残留交 `ops-win-adware-audit`。
 
 ## D11 网络、DNS、代理与时间同步
 

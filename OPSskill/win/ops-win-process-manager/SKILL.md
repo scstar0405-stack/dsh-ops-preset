@@ -261,6 +261,8 @@ try { $h.Threads = @(Get-Process -Id $TargetPid -ErrorAction Stop | Select-Objec
 
 模块只保留最多 80 条；线程明细只读有上限的字段；没有 Sysinternals `handle.exe`、Windows Performance Toolkit 或其他经批准工具时，句柄/等待链明细标 `工具缺失`。不安装新工具、不附加调试器、不枚举无上限内核对象。`Get-Process -Module` 失败通常与权限或保护级别有关，不能当作进程异常证据。
 
+**工具盲区口径**：当前 L0 只取有界句柄数、线程明细（最多 80 条 `ThreadState/WaitReason`）与模块名；不枚举句柄明细，也不构造完整等待链。句柄数或线程数只能作为趋势线索，不能单独推断句柄泄漏、死锁或异常等待链；完整句柄明细、等待链和内核对象依赖需要经批准工具或专项，未取得时保留盲区并标 `工具缺失`。
+
 ### G8 交叉验证与汇总（8 秒/4 探针）
 
 目标：把 G0–G7 的身份、资源、状态、树、事件、安全和映射合并，给出结论卡、8 状态、已检查/未检查与最小提案。交叉检查示例：
@@ -435,6 +437,7 @@ try { $h.Threads = @(Get-Process -Id $TargetPid -ErrorAction Stop | Select-Objec
 ## 11. 与其他技能的衔接
 
 - `ops-win-process-provenance`：来源、启动链、svchost 拆解、任务/Run/服务追溯；本技能只做实时状态与处置，不重复展开。
+- **异常进程交接**：可疑进程的启动链、父链和来源交 `ops-win-process-provenance`；疑似恶意、防护绕过或安全基线线索交 `ops-win-security-audit`；捆绑安装和自启残留交 `ops-win-adware-audit`。完整句柄明细与等待链依赖经批准工具或专项，未取得时只记录 `工具缺失` 盲区，不凭句柄数/线程数推断。
 - `ops-win-perf-triage`：整机卡顿、开机慢、资源总览；本技能只做单个进程/进程树专项，并引用其整机结论。
 - `ops-win-service-manager`：服务状态、启动类型、依赖、账户、恢复策略、服务配置备份/变更；本技能只做服务 PID 映射和只读咨询。
 - `ops-win-service-provenance` / `ops-win-task-provenance`：服务与计划任务的归属、触发器和启动链交它们。
@@ -453,7 +456,7 @@ try { $h.Threads = @(Get-Process -Id $TargetPid -ErrorAction Stop | Select-Objec
 
 - 当前状态：**静态实现完成，独立测试矩阵已建立；隔离 VM 的动态测试尚未执行**。当前没有 Windows 11 镜像，Windows 11 未实测；Server 2022/2025 未覆盖。不得把待执行计划写成动态通过。
 - 方案与盘点日志：`H:\DSH\开发日志\dsh-ops-preset-阶段2后下一项-进程管家盘点与方案-2026-12-22_0507.md`（静态实现前方案）。
-- 独立测试矩阵：`docs/win-process-manager-test-matrix.md`（T01–T12，8 节，UTF-8 无 BOM + LF，≥12,000 B）。
+- 独立测试矩阵：`docs/win-process-manager-test-matrix.md`（T01–T13，8 节，UTF-8 无 BOM + LF，≥12,000 B）。
 - 本 SKILL 维持 12 节结构；`## 这是什么` 是加载入口说明，不另计编号章节。
 - 静态自检：`tools/ops-verify.ps1` 与 `tools/verify.ps1 -Boot` 的本地结果见本轮开发日志；未执行 `git commit` / `git push`，未启动测试 VM。
 - 静态基线依赖：`package.json` 版本保持 `0.2.0-alpha.1`，`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；不新增依赖。

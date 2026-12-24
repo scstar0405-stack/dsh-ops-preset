@@ -66,6 +66,7 @@ description: "Windows 计划任务管家（Windows 10/11 桌面版，PowerShell 
 - `Get-ScheduledTask`、`Get-ScheduledTaskInfo`、`Export-ScheduledTask`（只取得 XML 文本，任务存储保持只读）；
 - 只读读取任务对象的 `State`、`Actions`、`Triggers`、`Principal`、`Settings`、`Author`、`Description` 与 `Get-ScheduledTaskInfo` 的 `LastRunTime`、`LastTaskResult`、`NextRunTime`、`NumberOfMissedRuns` 等字段；
 - `Get-Service Schedule`、`Get-WinEvent`（有界时间窗与最大条数）、`Get-CimInstance Win32_OperatingSystem`、`Get-Command`、`Get-Module`、`Get-TimeZone`、`whoami /user`、`whoami /groups`；
+- 本地账户/组/SID 只读核对：`Get-LocalUser`、`Get-LocalGroup`、`Get-LocalGroupMember`、`Get-CimInstance Win32_UserAccount -Filter "LocalAccount=True"`（只读本地元数据；不连域控制器、不尝试登录、不读密码、凭据或哈希）；
 - 只读文件元数据、`Test-Path`、基本路径存在性与属性检查、受限的只读注册表/CIM 查询（只限任务计划程序相关键值）；
 - 在批准的受控证据目录保存脱敏报告、摘要、受限 XML 片段与哈希；原始证据不进入仓库或公开报告。
 
@@ -119,6 +120,7 @@ description: "Windows 计划任务管家（Windows 10/11 桌面版，PowerShell 
 
 - 单命令 stdout **64 KiB / 120 行**；stderr **16 KiB / 40 行**；单组原始输出 **256 KiB**；全部证据 **1 MiB**；最终报告 **32 KiB / 300 行**；单字段 **200 字符**。
 - 任务清单最多 **200** 条；完整 XML 深挖最多 **8** 个目标（必须精确匹配 `TaskPath + TaskName`）；每个任务最多读取 **32** 个触发器、**16** 个动作；事件默认最近 **7 天**、最长 **30 天**、单次查询 **30** 条、整轮 **240** 条；事件消息每条截断 **2 KiB**。
+- 账户/SID 核对最多 **64 个本地用户、64 个本地组、每组最多 128 个成员**；只保留判定所需字段，不读取密码、凭据或哈希；域账户/未知主体不联网解析。
 - 超过上限时写 `[truncated: ...]`、剩余盲区和"超时或部分完成"；不用结论口吻补全未读内容。用户提供精确任务名时优先深挖该任务，不必全量深挖所有任务。
 - 所有命令应记录退出码、耗时、输出截断状态、时间窗和权限上下文；未执行项不得以空表格或"无异常"代替。
 
@@ -139,7 +141,7 @@ description: "Windows 计划任务管家（Windows 10/11 桌面版，PowerShell 
 
 - 读取 PowerShell 版本、OS Caption/Version/Build、架构、当前用户/是否提升、时区/DST 策略。
 - 读取 `Get-Service Schedule` 的只读状态与启动类型。
-- 检查 `Get-ScheduledTask`、`Get-ScheduledTaskInfo`、`Export-ScheduledTask`、`Get-WinEvent`、`Get-CimInstance` 的可用性。
+- 检查 `Get-ScheduledTask`、`Get-ScheduledTaskInfo`、`Export-ScheduledTask`、`Get-WinEvent`、`Get-CimInstance`、`Get-LocalUser`、`Get-LocalGroup`、`Get-LocalGroupMember` 的可用性。
 - 记录标准用户/管理员边界、权限盲区与工具缺失；不尝试提权。
 
 ```powershell
@@ -150,7 +152,8 @@ Get-TimeZone | Select-Object Id,BaseUtcOffset,SupportsDaylightSavingTime
 whoami /user
 Get-Service Schedule | Select-Object Name,Status,StartType
 Get-Command Get-ScheduledTask,Get-ScheduledTaskInfo,Export-ScheduledTask,
-  Get-WinEvent,Get-CimInstance -ErrorAction SilentlyContinue |
+  Get-WinEvent,Get-CimInstance,Get-LocalUser,Get-LocalGroup,
+  Get-LocalGroupMember -ErrorAction SilentlyContinue |
   Select-Object Name,CommandType,ModuleName
 ```
 
@@ -233,17 +236,54 @@ $task.Actions | ForEach-Object {
 ### G4 运行身份、登录类型、RunLevel 与账户/SID（10 秒 / 7 探针）
 
 - 读取 `Principal.UserId`、`GroupId`、`LogonType`、`RunLevel`、`DisplayName`，与 `Author` 分开。
-- 必要且有权限时核对账户存在/SID；只读查询，不尝试登录、不读密码或凭据。
-- 区分 InteractiveToken、Password、S4U/GroupId 等登录类型及其对登录会话、密码变更的依赖。
-- 用户名/域名输出按 `<redacted>`；受保护主体读不到时记权限盲区，不推断为账户不存在。
+- 必要且有权限时，对 `UserId`/`GroupId` 做本地只读账户或组/SID 核对：只查询本机用户、组与内置主体，不连接域控制器、不尝试登录、不读密码/凭据/哈希；域账户或无法解析的主体记为未验证，不推断为不存在。
+- 区分 InteractiveToken、Password、S4U/GroupId 等登录类型及其对登录会话、密码变更的依赖；`LogonType=Password` 只说明配置需要密码，不代表 L0 能验证密码是否有效。
+- 用户名/域名输出按 `<redacted>`；SID 只在内存中用于核对，报告输出是否解析及脱敏占位，受保护主体读不到时记权限盲区，不推断为账户不存在。
 
 ```powershell
 $task = Get-ScheduledTask -TaskName '<TASK_NAME>' -TaskPath '<TASK_PATH>'
-$task.Principal |
-  Select-Object UserId,GroupId,LogonType,RunLevel,DisplayName
+$principal = $task.Principal
+$principal | Select-Object UserId,GroupId,LogonType,RunLevel,DisplayName
+$known = @{
+  'NT AUTHORITY\SYSTEM' = 'S-1-5-18'
+  'NT AUTHORITY\LOCAL SERVICE' = 'S-1-5-19'
+  'NT AUTHORITY\NETWORK SERVICE' = 'S-1-5-20'
+  'BUILTIN\Administrators' = 'S-1-5-32-544'
+}
+$ids = @($principal.UserId,$principal.GroupId) |
+  Where-Object { $_ } | Select-Object -Unique
+foreach ($entry in $ids) {
+  $sid = $known[[string]$entry]
+  $enabled = $null
+  $resolution = '未验证（域/非本地/无权限/类型不明）'
+  if (-not $sid -and ([string]$entry -match '^S-1-')) {
+    $sid = [string]$entry; $resolution = 'SID 字符串'
+  }
+  if (-not $sid) {
+    $name = ([string]$entry -split '\\')[-1]
+    try {
+      $u = Get-LocalUser -Name $name -ErrorAction Stop
+      $sid = $u.SID.Value; $enabled = [bool]$u.Enabled
+      $resolution = '本地用户'
+    } catch {
+      try {
+        $g = Get-LocalGroup -Name $name -ErrorAction Stop
+        $sid = $g.SID.Value; $resolution = '本地组'
+      } catch {
+        $resolution = '未验证（域/非本地/无权限/类型不明）'
+      }
+    }
+  }
+  $slot = if ($entry -eq $principal.UserId) { 'UserId' } else { 'GroupId' }
+  [pscustomobject]@{
+    Slot = $slot; Identity = '<redacted>'
+    SID = $(if ($sid) { '<redacted>' } else { $null })
+    SIDResolved = [bool]$sid; Enabled = $enabled; Resolution = $resolution
+  }
+}
 ```
 
-说明：`Author` 是任务创建者信息，不等同于执行身份；密码是否仍有效不属于 L0 可验证范围。报告必须把"身份不可用"的证据、推断和未验证项分开。
+说明：完整 SID 仅在受控证据目录确有必要时保留，进入报告前仍须脱敏；`Get-LocalUser`/`Get-LocalGroup` 不可用、权限不足或主体为域账户时分别按工具缺失/无权限/不确定处理。`Author` 是任务创建者信息，不等同于执行身份；密码是否仍有效不属于 L0 可验证范围。报告必须把"身份不可用"的证据、推断和未验证项分开。
 
 ### G5 条件、设置、并发、重启与超时（10 秒 / 7 探针）
 
@@ -260,23 +300,41 @@ $task.Settings | Format-List *
 
 ### G6 历史、最后结果、NextRun 与事件关联（14 秒 / 8 探针）
 
-- 用 `Get-ScheduledTaskInfo` 读取历史字段，并按任务名/时间窗过滤 `Microsoft-Windows-TaskScheduler/Operational` 与 System 相关事件。
+- 用 `Get-ScheduledTaskInfo` 读取历史字段；Operational 事件须在查询端按事件中的 `TaskName`（完整任务路径）过滤，不能先取全局 30 条再按任务筛选。
+- System 通道只做定向查询：`Service Control Manager` 的 Schedule 服务相关事件，按 Provider/EventID/时间窗过滤并保留条数上限；不把 System 全量错误直接当作任务历史。
 - 默认最近 **7 天**、最长 **30 天**、单次 **30 条**、整轮 **240 条**；事件消息每条截断 **2 KiB**。
-- 解析任务启动、动作完成/失败、注册更新、历史关闭等事件；事件 ID 与字段以实际系统、微软文档和动态测试校准，不预先写成结论。
-- 检查任务历史是否开启、日志通道是否可读、事件是否滚动丢失、权限是否受限；没有事件时保留不确定/未检查，不能等同"没有运行"。
+- 解析任务启动、动作完成/失败、注册更新、历史关闭等事件；`TaskName` 字段名、事件 ID 与查询语法以目标系统实际事件和微软文档校准，不预先写成结论。
+- 检查任务历史是否开启、日志通道是否可读、事件是否滚动丢失、权限是否受限；没有事件时保留不确定/未检查，不能等同"没有运行"；事件过滤条件无效或字段缺失也不得回退为无限定事件。
 
 ```powershell
 $since = (Get-Date).AddDays(-7)
+$windowMs = [int]([Math]::Max(0, ((Get-Date) - $since).TotalMilliseconds))
+$fullTask = $TaskPath.TrimEnd('\') + '\' + $TaskName
+$taskEsc = [System.Security.SecurityElement]::Escape($fullTask)
 Get-ScheduledTaskInfo -TaskName '<TASK_NAME>' -TaskPath '<TASK_PATH>' |
   Select-Object LastRunTime,LastTaskResult,NextRunTime,NumberOfMissedRuns
+$xpath = "*[System[Provider[@Name='Microsoft-Windows-TaskScheduler'] and " +
+  "TimeCreated[timediff(@SystemTime) <= $windowMs]] and " +
+  "EventData[Data[@Name='TaskName']='$taskEsc']]"
+try {
+  Get-WinEvent -LogName 'Microsoft-Windows-TaskScheduler/Operational' `
+    -FilterXPath $xpath -MaxEvents 30 -ErrorAction Stop |
+    Select-Object TimeCreated,Id,ProviderName,LevelDisplayName,Message
+} catch {
+  # 区分“无匹配事件”“无权限”“查询语法/字段不支持”；均不得写成任务未运行。
+  $eventState = if ($_.Exception.Message -match 'No events|找不到任何') { '不确定（无匹配事件）' }
+    elseif ($_.Exception.Message -match 'Access|拒绝访问') { '无权限' }
+    else { '不确定（查询失败，保留错误）' }
+}
 Get-WinEvent -FilterHashtable @{
-  LogName = 'Microsoft-Windows-TaskScheduler/Operational';
-  StartTime = $since
+  LogName = 'System'; ProviderName = 'Service Control Manager'
+  Id = 7000,7009,7011,7031,7036,7045; StartTime = $since
 } -MaxEvents 30 -ErrorAction SilentlyContinue |
+  Where-Object { $_.Message -match 'TaskScheduler|Schedule|任务计划' } |
   Select-Object TimeCreated,Id,ProviderName,LevelDisplayName,Message
 ```
 
-说明：只读取事件必要字段并对消息中的账户/路径/参数脱敏；`-MaxEvents 30` 和 7 天窗口必须保留。事件通道不存在、历史关闭或权限不足分别记录为无权限/未检查/不确定。
+说明：Operational 的 XPath 用完整 `TaskPath + TaskName` 在事件端过滤，避免同一通道内其他任务的事件占满 30 条窗口；如果目标系统没有 `TaskName` 字段、XPath 不兼容或通道被禁用，按不确定/工具缺失/无权限记录并停止该查询，不改用无过滤全量事件代替。System 查询只针对 SCM 的指定 ID/时间窗，消息过滤仅用于保留 Schedule 服务相关项，条数达到上限时写部分完成。只读取事件必要字段并对消息中的账户/路径/参数脱敏；`-MaxEvents 30` 和 7 天窗口必须保留。
 
 ### G7 失败层次与交叉验证（9 秒 / 6 探针）
 
@@ -501,7 +559,7 @@ Get-WinEvent -FilterHashtable @{
 
 - 当前没有 Windows 11 镜像，Windows 11 未实测；所有 Windows 11 行为、UI 差异和新字段均须在获得授权后用隔离 VM 验证。
 - Server 2022/2025 的任务路径、默认任务、组策略和服务依赖不同，本技能只标未覆盖。
-- 静态自检只能证明文件/计数/菜单/断言一致，不等于 T01–T12 动态验收；动态测试在隔离 VM、经单独授权后填写实际状态。
+- 静态自检只能证明文件/计数/菜单/断言一致，不等于 T01–T14 动态验收；动态测试在隔离 VM、经单独授权后填写实际状态。
 - 每个动态用例须记录 VM 标识、OS/构建、时区、权限会话、快照名、开始/结束时间、探针数、耗时和证据 SHA256。
 
 ---
@@ -528,7 +586,7 @@ Get-WinEvent -FilterHashtable @{
 
 ## 12. 测试摘要与引用
 
-- 独立测试矩阵：`docs/win-scheduler-test-matrix.md`（8 节，T01–T12；本技能静态实现阶段创建）。
+- 独立测试矩阵：`docs/win-scheduler-test-matrix.md`（8 节，T01–T14；含 T13 账户/SID 与任务过滤事件、T14 查询边界；本技能静态实现阶段创建）。
 - 当前状态：静态实现完成；独立测试矩阵已建立；隔离 VM 的动态测试未执行；Windows 11 未实测，Server 2022/2025 未覆盖。
 - 静态自检不等于动态验收，不能在矩阵中预填 PASS；动态测试须在经单独授权的隔离 Windows VM 上执行，保存快照、证据和缺陷记录。
 - 只读验证命令设计应始终遵守：90 秒总预算、顶层探针 ≤60、G0–G8 分组预算、输出截断、对象上限、`<redacted>` 脱敏与 8 个统一状态。
@@ -641,6 +699,6 @@ Get-WinEvent -FilterHashtable @{
 ## 附录 C：静态与动态测试分离
 
 - 静态阶段验证：YAML frontmatter、12 节结构、`G0–G8`、90 秒/60 探针、8 状态与优先级、24 条误判、L0–L4 与三道闸门、脱敏/截断/证据边界、与技能路由/计数/矩阵引用的一致性。
-- 动态阶段验证：在 `pre-win-scheduler` 快照的隔离 Windows 10/11 VM 上执行 T01–T12，记录实际探针数、耗时、事件 ID、错误码、权限与证据；当前静态阶段不得预填动态 PASS。
+- 动态阶段验证：在 `pre-win-scheduler` 快照的隔离 Windows 10/11 VM 上执行 T01–T14，记录实际探针数、耗时、事件 ID、错误码、权限与证据；当前静态阶段不得预填动态 PASS。
 - 动态测试中如发现静态设计偏差，先记录缺陷与边界，再修订技能/矩阵；不得用静态自检掩盖动态失败。
 

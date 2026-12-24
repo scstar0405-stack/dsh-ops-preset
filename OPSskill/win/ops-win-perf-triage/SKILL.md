@@ -1,6 +1,6 @@
 ---
 name: ops-win-perf-triage
-description: "Windows 电脑卡顿揪凶技能：CPU/内存/磁盘瓶颈、风扇狂转、开机慢、不知道哪个进程能关、哪些开机自启该禁的 L0 只读诊断。先给大白话结论再附证据：总体负载 → Top 进程（带采样上限）→ 进程人话翻译 → 自启与计划任务盘点 → 开机耗时与电源计划；结束进程、禁用自启、改电源与服务属 L1–L3 写入，必须走三道闸门并给回滚。仅在用户说「电脑卡 / 风扇很响 / 开机慢 / 能关哪个进程」时加载正文。"
+description: "Windows 电脑卡顿揪凶技能：CPU/内存/磁盘瓶颈（含按物理盘延迟/IOPS/队列与进程 I/O 关联）、风扇狂转、开机慢、不知道哪个进程能关、哪些开机自启该禁的 L0 只读诊断。先给大白话结论再附证据：总体负载 → Top 进程（带采样上限）→ 进程人话翻译 → 自启与计划任务盘点 → 开机耗时与电源计划；结束进程等级以 ops-win-process-manager 为准（L2–L4），禁用自启/改电源为 L2、改服务/页面文件为 L3，写入必须走三道闸门并给回滚。仅在用户说「电脑卡 / 风扇很响 / 开机慢 / 能关哪个进程」时加载正文。"
 ---
 
 # 卡顿揪凶（Windows）
@@ -11,7 +11,7 @@ description: "Windows 电脑卡顿揪凶技能：CPU/内存/磁盘瓶颈、风�
 
 出发点不是「给一堆 PID 让他自己看」，而是**先翻成人话**：`svchost.exe` 占 20% CPU 正常吗？`MsMpEng.exe` 能不能结束？`ArmouryCrate` 是驱动还是推广？——这些问题在 §三 有对照表。
 
-诊断全程 **L0 只读**；结束进程、禁用自启、改电源计划都在 §五 定级并走闸门。默认态度：**能不动系统进程就不动，先把「用户感觉到的卡」翻译成具体的一两类瓶颈**。
+诊断全程 **L0 只读**；结束进程、禁用自启、改电源计划都在 §五 定级并走闸门。结束进程的执行、句柄/等待链和风险等级以 `ops-win-process-manager` 为准，本技能只给建议与交接。默认态度：**能不动系统进程就不动，先把「用户感觉到的卡」翻译成具体的一两类瓶颈**。
 
 **交付物**：一份 `perf_triage-<TAG>-<YYYY-MM-DD>.md`（八节）+ 一句人话结论。
 
@@ -149,11 +149,49 @@ Get-CimInstance -Namespace root/wmi -ClassName MSAcpi_ThermalZoneTemperature -Er
 - 风扇狂转 + 频率上不去 + 灰尘史 → 优先建议清灰/换硅脂（物理动作，不在软件修复范围内）。
 - `Get-CimInstance Win32_Processor | Select CurrentClockSpeed, MaxClockSpeed` 只能看到瞬时频率，降频要连续采样才能看出来。
 
+### 7. 按物理盘的 I/O 与进程关联（有界短采样）
+
+目标：把“磁盘 100%”拆到具体物理盘，区分活动时间、延迟、IOPS 与队列压力，再与同一时间窗的进程 I/O 排行并列；不能只看 `_Total`。
+
+```powershell
+# 一次组合采样：2 秒 × 3，共约 6 秒；覆盖 PhysicalDisk(*) 与 Process(*)。
+$paths = @(
+  '\PhysicalDisk(*)\% Disk Time',
+  '\PhysicalDisk(*)\Avg. Disk sec/Read',
+  '\PhysicalDisk(*)\Avg. Disk sec/Write',
+  '\PhysicalDisk(*)\Disk Reads/sec',
+  '\PhysicalDisk(*)\Disk Writes/sec',
+  '\PhysicalDisk(*)\Current Disk Queue Length',
+  '\Process(*)\IO Data Bytes/sec'
+)
+$samples = Get-Counter -Counter $paths -SampleInterval 2 -MaxSamples 3 -ErrorAction SilentlyContinue
+$all = @($samples | ForEach-Object { $_.CounterSamples })
+$diskStats = $all | Where-Object Path -match '^\\physicaldisk\\' |
+  Group-Object InstanceName, Path | ForEach-Object {
+    [pscustomobject]@{
+      Instance = $_.Group[0].InstanceName
+      Counter  = ($_.Group[0].Path -replace '^.*\\','')
+      Avg      = ($_.Group | Measure-Object CookedValue -Average).Average
+    }
+  }
+$topProcIo = $all | Where-Object { $_.Path -match '^\\process\\' -and $_.InstanceName -ne '_total' } |
+  Group-Object InstanceName | ForEach-Object {
+    [pscustomobject]@{ Instance=$_.Name; AvgMBps=[math]::Round((($_.Group | Measure-Object CookedValue -Average).Average)/1MB,2) }
+  } | Sort-Object AvgMBps -Descending | Select-Object -First 10
+```
+
+- 按实例合并展示 `% Disk Time`、`Avg. Disk sec/Read`/`Avg. Disk sec/Write`、`Disk Reads/sec + Disk Writes/sec`（IOPS）和 `Current Disk Queue Length`；延迟换算为毫秒（秒值 × 1000）。能映射 `Get-Disk -Number` 就标出磁盘号/友好名，映射失败保留实例名并标“未映射”。
+- 判读以延迟、队列、IOPS 和时间窗交叉为主：活动时间高不等于盘坏；仅在延迟升高、队列持续偏高或 IOPS 异常且与用户卡顿时间重合时提示磁盘压力。阈值只能作线索，须与介质类型（HDD/NVMe/RAID/虚拟盘）和基线对比，不写“坏盘/坏道”。
+- `IO Data Bytes/sec` 是所有 I/O（文件、网络、管道等）的进程级总量，不是“某进程对某物理盘”的实时 IOPS；`Process(*)` 也不能可靠映射 PID 或同名多实例。只能写“同一时间窗的总体 I/O 排行与磁盘压力关联线索”；要做逐进程-逐盘归因，须说明需要 ETW/Resource Monitor 等额外证据，不在本技能 L0 自动执行。
+- 组合采样失败、实例缺失或采样不足时写“未检查/不确定（采样不足或工具缺失）”；不得用 `_Total` 一项代替所有物理盘，也不得改用常驻采样。
+
+测试矩阵：`docs/win-perf-triage-test-matrix.md`（仅静态设计与本地自检，未执行隔离 VM 动态测试）。
+
 ## 三、判定表
 
 | 证据组合 | 结论 | 下一步 |
 |---|---|---|
-| CPU 总占用 > 85%，单进程占大头 | 单进程打满 | 查该进程来源；必要时结束（L1） |
+| CPU 总占用 > 85%，单进程占大头 | 单进程打满 | 查该进程来源；必要时按 `ops-win-process-manager` 评估（正常关闭 L2 / 强制结束 L3） |
 | CPU 不高、内存可用 < 10%、磁盘忙 | 内存不足换页 | 加内存 / 关大内存程序 / 扩页面文件（L2） |
 | CPU 不高、磁盘活动 100%、IO 大户是索引/更新/杀毒 | 磁盘瓶颈 | 等它跑完；缩小索引范围（L2） |
 | 磁盘健康但开机慢、自启几十个 | 自启堆积 | 分批禁用（L2，记原状态） |
@@ -162,19 +200,21 @@ Get-CimInstance -Namespace root/wmi -ClassName MSAcpi_ThermalZoneTemperature -Er
 
 ## 四、报告结构
 
-`perf_triage-<TAG>-<YYYY-MM-DD>.md`，八节：①一句话结论 ②总体负载（4 项计数均值）③Top 进程三榜（注明口径）④进程人话翻译（只列用户问到的与 Top 15）⑤自启分类清单（系统/驱动硬件/第三方）⑥开机耗时与电源计划 ⑦盲区（WMI 不可用、权限不足、采样太短）⑧建议动作（按 L1–L3，每条带回滚）。
+`perf_triage-<TAG>-<YYYY-MM-DD>.md`，八节：①一句话结论 ②总体负载（CPU/内存计数均值与按物理盘延迟/IOPS/队列）③Top 进程三榜（注明口径与同窗 I/O 关联）④进程人话翻译（只列用户问到的与 Top 15）⑤自启分类清单（系统/驱动硬件/第三方）⑥开机耗时与电源计划 ⑦盲区（WMI 不可用、权限不足、采样太短、实例未映射）⑧建议动作（按对应风险分级；结束进程按 `ops-win-process-manager` 的 L2–L4，每条带回滚/复验）。
 
 ## 五、处置动作定级与三道闸门
 
 | 动作 | 级别 | 影响 | 回滚 |
 |---|---|---|---|
-| 结束单个第三方进程（用户级） | L1 | 该程序未保存内容丢失；聊天/下载中断 | 重新打开；必要时重登 |
-| 重启 `explorer.exe` | L1 | 桌面闪一下，任务栏重建 | 自动恢复 |
+| 结束单个第三方进程（用户级） | L2（正常关闭）/ L3（强制结束） | 该程序未保存内容丢失；聊天/下载中断 | 重新打开；必要时重登 |
+| 重启 `explorer.exe` | L3 | 桌面闪一下，任务栏重建 | 自动恢复；按会话影响评估 |
 | 暂停索引（设置里关「搜索索引」） | L2 | 文件搜索变慢 | 重新开启 |
 | 禁用开机自启（任务管理器/计划任务） | L2 | 对应程序开机不自启 | 记原状态（名称+位置+命令），原样恢复 |
 | 改电源计划 | L2 | 续航/噪音变化 | `powercfg /setactive` 原 GUID |
 | 改服务启动类型（如 `SysMain`、`WSearch`） | L3 | 影响系统缓存/搜索行为，可能需要重启 | 记录原 `StartType`，`Set-Service` 改回；建还原点 |
 | 扩/关页面文件 | L3 | 需重启；影响崩溃转储 | 记录原设置 |
+
+**风险等级以 `ops-win-process-manager` §5 为准**：本技能不直接执行结束进程、重启桌面或服务操作，只输出分级建议并交接；正常关闭与强制结束、会话影响、系统/业务进程的边界不得降级。其他动作仍按上表 L2–L3 定级。
 
 **三道闸门（原文）**：核对校验 → 危险操作确认 → 人工最后授权。
 

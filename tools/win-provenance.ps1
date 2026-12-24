@@ -83,10 +83,81 @@ function Format-IsoUtc {
     catch { return [string]$Value }
 }
 
+# 统一脱敏：覆盖常见口令、Token、密钥、Authorization/Cookie 及命令行凭据形态。
+# 这是保守的凭据模式清洗，不替代用户对输出内容的复核。
+function Protect-SensitiveText {
+    param([AllowNull()][string]$Value)
+    if ([string]::IsNullOrEmpty($Value)) { return $Value }
+    $s = $Value
+
+    # 快速路径：无敏感关键词/形态时不做后续替换。
+    if ($s -notmatch '(?i)(?:pass|pwd|secret|token|api[_-]?key|apikey|access[_-]?key|private[_-]?key|bearer|basic|://|-----BEGIN|gh[pousr]_|github_pat_|AKIA|ASIA|eyJ|securestring|authorization|cookie|credential|connection[_-]?string|\bpat\b)') {
+        return $s
+    }
+
+    $keys = 'passwords?|passwd|pwd|passcodes?|secrets?|tokens?|api[_-]?keys?|apikeys?|access[_-]?keys?|secret[_-]?keys?|private[_-]?keys?|client[_-]?secrets?|subscription[_-]?keys?|credentials?|pat|authorization|proxy-authorization|cookies?|set-cookie|connection[_-]?string|access[_-]?tokens?|refresh[_-]?tokens?|auth[_-]?tokens?|id[_-]?tokens?|sas[_-]?tokens?|session[_-]?tokens?|personal[_-]?access[_-]?tokens?'
+
+    $s = [regex]::Replace($s, '(?is)-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?-----END [A-Z0-9 ]*PRIVATE KEY-----', '<redacted-private-key>')
+    $s = [regex]::Replace($s, '(?i)(\b[a-z][a-z0-9+.-]*://)[^/\s:@\x22\x27]+:[^/\s@\x22\x27]+@', '${1}<redacted>@')
+    $s = [regex]::Replace($s, '(?i)\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,}', '${1} <redacted>')
+    $s = [regex]::Replace($s, '(?i)\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|(?:AKIA|ASIA)[A-Z0-9]{16})\b', '<redacted>')
+    $s = [regex]::Replace($s, '(?i)\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b', '<redacted>')
+    $s = [regex]::Replace($s, '(?im)(\b(?:Authorization|Proxy-Authorization|Cookie|Set-Cookie)\s*[:=]\s*)[^\r\n]+', '${1}<redacted>')
+
+    $quoted = '(?i)(\b(?:' + $keys + ')\b["\x27]?\s*[:=]\s*)(\\?["\x27])((?:\\.|(?!\2)[^\\\r\n])*)\2'
+    $s = [regex]::Replace($s, $quoted, '${1}${2}<redacted>${2}')
+    $bare = '(?i)(\b(?:' + $keys + ')\b["\x27]?\s*[:=]\s*)(?!(?:["\x27]|\\["\x27]))([^"\x27\s,;&}]+)'
+    $s = [regex]::Replace($s, $bare, '${1}<redacted>')
+    $cliQuoted = '(?i)((?:^|\s)[-/](?:' + $keys + ')\b\s*[:=]?\s*)(\\?["\x27])((?:\\.|(?!\2)[^\\\r\n])*)\2'
+    $s = [regex]::Replace($s, $cliQuoted, '${1}${2}<redacted>${2}')
+    $cliBare = '(?i)((?:^|\s)[-/](?:' + $keys + ')\b\s*[:=]?\s*)(?!(?:["\x27]|\\["\x27]))([^"\x27\s,;&}]+)'
+    $s = [regex]::Replace($s, $cliBare, '${1}<redacted>')
+    $xml = '(?is)(<(?=[^>]*(?:' + $keys + '))[A-Za-z0-9_.:-]+[^>]*>).*?(</[A-Za-z0-9_.:-]+>)'
+    $s = [regex]::Replace($s, $xml, '${1}<redacted>${2}')
+    $secure = '(?i)(ConvertTo-SecureString\s+(?:-String\s+)?)(\\?["\x27])((?:\\.|(?!\2)[^\\\r\n])*)\2'
+    $s = [regex]::Replace($s, $secure, '${1}${2}<redacted>${2}')
+    return $s
+}
+
+function Test-SensitivePropertyName {
+    param([AllowNull()][string]$Name)
+    if ([string]::IsNullOrWhiteSpace($Name)) { return $false }
+    $probe = $Name + '=x'
+    return ((Protect-SensitiveText $probe) -ne $probe)
+}
+
+function Protect-ReportStrings {
+    param($InputObject)
+    if ($null -eq $InputObject) { return $null }
+    if ($InputObject -is [string]) { return (Protect-SensitiveText $InputObject) }
+    if ($InputObject -is [System.Collections.IDictionary]) {
+        $d = [ordered]@{}
+        foreach ($k in @($InputObject.Keys)) {
+            if (Test-SensitivePropertyName ([string]$k)) { $d[$k] = '<redacted>' }
+            else { $d[$k] = Protect-ReportStrings $InputObject[$k] }
+        }
+        return $d
+    }
+    if ($InputObject -is [System.Collections.IEnumerable]) {
+        $a = New-Object 'System.Collections.Generic.List[object]'
+        foreach ($v in $InputObject) { $a.Add((Protect-ReportStrings $v)) | Out-Null }
+        return ,([object[]]$a.ToArray())
+    }
+    if ($InputObject -is [System.Management.Automation.PSCustomObject]) {
+        $d = [ordered]@{}
+        foreach ($p in $InputObject.PSObject.Properties) {
+            if (Test-SensitivePropertyName ([string]$p.Name)) { $d[$p.Name] = '<redacted>' }
+            else { $d[$p.Name] = Protect-ReportStrings $p.Value }
+        }
+        return [pscustomobject]$d
+    }
+    return $InputObject
+}
+
 function Get-CleanText {
     param([string]$Value)
     if ($null -eq $Value) { return '' }
-    return (($Value -replace "[\r\n\t]+", ' ') -replace '\s{2,}', ' ').Trim()
+    return (Protect-SensitiveText ((($Value -replace "[\r\n\t]+", ' ') -replace '\s{2,}', ' ').Trim()))
 }
 
 function Truncate-Text {
@@ -2754,7 +2825,7 @@ try {
             taskGradeSummary = $taskGradeSummary.ToArray()
             scheduledTasks = $scheduledTasks.ToArray(); runEntries = $runTriggers.ToArray(); startupEntries = $startupEntries.ToArray(); networkRows = @($netRows)
         }
-        $rawJson = ConvertTo-Json -InputObject $rawReport -Depth 14
+        $rawJson = ConvertTo-Json -InputObject (Protect-ReportStrings $rawReport) -Depth 14
         [IO.File]::WriteAllText($rawPath, $rawJson, $script:Utf8NoBom)
         [Console]::Error.WriteLine('已写入全量原始 JSON：' + $rawPath)
     }
@@ -2967,8 +3038,8 @@ try {
         provenanceScaleNote = 'L1-L5 / S1-S5 / T1-T5 是溯源级别，不是变更风险定级；清理/禁用任务、服务或自启需走 ops-change-safety。'
     }
 
-    if ($Format -eq 'Json') { $text = ConvertTo-Json -InputObject $report -Depth 14 }
-    else { $text = $sb.ToString() }
+    if ($Format -eq 'Json') { $text = ConvertTo-Json -InputObject (Protect-ReportStrings $report) -Depth 14 }
+    else { $text = Protect-SensitiveText ($sb.ToString()) }
 
     if ($Output) {
         $outPath = [IO.Path]::GetFullPath($Output)

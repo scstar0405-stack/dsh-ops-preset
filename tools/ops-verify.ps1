@@ -427,15 +427,17 @@ $skillSpec = @(
       'S0', 'S1', 'S2', 'S3', 'WinSxS', 'System32', 'SysWOW64', 'WindowsApps', 'DriverStore',
       '卷影', '系统区锁死', '三道闸门', '核对校验', '危险操作确认', '人工最后授权',
       'analyzecomponentstore', 'disk_scan-<TAG>-<YYYY-MM-DD>.md', '占用', '跳过',
-      '按需加载', '不主动', 'diskpart clean') }
+      '按需加载', '不主动', 'diskpart clean',
+      'Get-BoundedFiles', 'New-ScanState', 'ReparsePoint', 'MAX_ITEMS') }
   @{ Name = 'ops-win-fulldisk-clean'; Dir = 'win'; MinBytes = 18000; Needles = @(
       '全盘', 'DriveType=3', '扫描盲区', '重解析点', '伪只读', 'MAX_DEPTH', 'TOPN',
-      'VOL_TIMEOUT_SEC', 'TOTAL_TIMEOUT_SEC', '覆盖状态',
+      'VOL_TIMEOUT_SEC', 'TOTAL_TIMEOUT_SEC', 'MAX_ITEMS_PER_VOL', '覆盖状态',
       'S0', 'S1', 'S2', 'S3', 'WinSxS', 'System32', 'SysWOW64', 'WindowsApps', 'System Volume Information',
       '系统区锁死', '三道闸门', '核对校验', '危险操作确认', '人工最后授权', '逐盘', '不覆盖',
       '仓库', '镜像', '媒体', '数据库', '归档', '备份', '云同步', '保护',
       'fulldisk_scan-<TAG>-<YYYY-MM-DD>.md', 'md2docx', 'archive-host-info',
-      '占用', '跳过', '按需加载', '不主动', '附属技能', '系统盘清理.skill', 'diskpart clean') }
+      '占用', '跳过', '按需加载', '不主动', '附属技能', '系统盘清理.skill', 'diskpart clean',
+      'Get-BoundedFiles', 'New-ScanState', 'New-VolumeScanState', 'ReparsePoint') }
   @{ Name = 'ops-win-net-rescue'; Dir = 'win'; MinBytes = 11000; Needles = @(
       'L0', '结论卡', 'A. 本地没连上', 'B. 网通了', 'C. 代理/加速器残留', 'D. 目标侧',
       '网关', '223.5.5.5', 'Resolve-DnsName', 'Test-NetConnection', 'curl', '--max-time',
@@ -451,8 +453,10 @@ $skillSpec = @(
       'Win32_StartupCommand', 'Get-ScheduledTask', 'Logon', 'Automatic',
       '系统核心', '驱动/硬件工具', '第三方自启', 'BootMs',
       'powercfg', 'MSAcpi_ThermalZoneTemperature', '盲区',
-      'L1', 'L2', 'L3', '三道闸门', '核对校验', '危险操作确认', '人工最后授权',
-      '回滚', 'perf_triage-<TAG>-<YYYY-MM-DD>.md', '未保存', '按需加载', '常见误判') }
+      'L2', 'L3', 'L4', '三道闸门', '核对校验', '危险操作确认', '人工最后授权',
+      '回滚', 'perf_triage-<TAG>-<YYYY-MM-DD>.md', '未保存', '按需加载', '常见误判',
+      '物理盘', 'Avg. Disk sec/Read', 'Disk Reads/sec', 'IO Data Bytes/sec',
+      'ops-win-process-manager', 'L2–L4', 'docs/win-perf-triage-test-matrix.md') }
   @{ Name = 'ops-win-adware-audit'; Dir = 'win'; MinBytes = 16000; Needles = @(
       '弹窗广告', 'L0 只读侦察', '时间窗', '上限', 'Win32_StartupCommand', 'Get-ScheduledTask',
       'Get-AuthenticodeSignature', 'NotSigned', 'HashMismatch', 'WScript.Shell', '随机名',
@@ -464,7 +468,8 @@ $skillSpec = @(
       'Get-StorageReliabilityCounter', 'PowerOnHours', 'batteryreport', 'FULL CHARGE CAPACITY', 'CycleCount',
       'BitLocker', '恢复密钥', '48 位', 'Confirm-SecureBootUEFI', 'Get-MpComputerStatus',
       'L1', 'L2', 'L3', 'L4', '三道闸门', '核对校验', '危险操作确认', '人工最后授权',
-      '盲区', '人工待确认', 'newpc_check-<TAG>-<YYYY-MM-DD>.md', '误判', '按需加载') }
+      '盲区', '人工待确认', 'newpc_check-<TAG>-<YYYY-MM-DD>.md', '误判', '按需加载',
+      'RecoveryPasswordPresent', 'RecoveryPasswordLength') }
   @{ Name = 'ops-win-process-provenance'; Dir = 'win'; MinBytes = 11000; Needles = @(
       '进程溯源', 'L1–L5', 'L4', 'L5', 'svchost', 'rundll32', 'dllhost',
       '计划任务', 'Run', '启动文件夹', '孤儿', 'ServiceDll', '盲区',
@@ -507,19 +512,22 @@ $skillSpec = @(
       'L0–L4', '三道闸门', '<redacted>', '带外控制台', '延时回滚', 'VM 快照',
       '24 条', 'docs/win-process-manager-test-matrix.md', 'WindowsProcessManager.skill',
       'Windows 10/11', 'Server 2022/2025', 'ops-change-safety',
-      'Get-Process', 'Win32_Process', 'Responding') }
+      'Get-Process', 'Win32_Process', 'Responding',
+      '工具盲区口径', '异常进程交接', 'T01–T13') }
   @{ Name = 'ops-win-scheduler'; Dir = 'win'; MinBytes = 40000; Needles = @(
       'Windows 计划任务管家', 'G0–G8', '90 秒', '顶层探针 ≤60', '8 个统一状态',
       'L0–L4', '三道闸门', '<redacted>', '带外控制台', '延时回滚', 'VM 快照',
       '24 条', 'docs/win-scheduler-test-matrix.md', 'WindowsScheduler.skill',
       'Windows 10/11', 'Server 2022/2025', 'ops-change-safety',
-      'Get-ScheduledTask', 'Get-ScheduledTaskInfo', 'LastTaskResult') }
+      'Get-ScheduledTask', 'Get-ScheduledTaskInfo', 'LastTaskResult',
+      'Get-LocalUser', 'Win32_UserAccount', 'FilterXPath', 'System 通道', 'T01–T14') }
   @{ Name = 'ops-win-storage-manager'; Dir = 'win'; MinBytes = 40000; Needles = @(
       'Windows 存储管理', 'G0–G8', '90 秒', '顶层探针 ≤60', '8 个统一状态',
       'L0–L4', '三道闸门', '<redacted>', '带外控制台', '延时回滚', 'VM 快照',
       '24 条', 'docs/win-storage-manager-test-matrix.md', 'WindowsStorageManager.skill',
       'Windows 10/11', 'Server 2022/2025', 'ops-change-safety',
-      'Get-Disk', 'Get-Volume', 'Get-StorageReliabilityCounter') }
+      'Get-Disk', 'Get-Volume', 'Get-StorageReliabilityCounter',
+      'FilterXPath', 'StorageSpaces-Driver/Operational', '坏道 L0 直接证据口径', 'T01–T14') }
   @{ Name = 'ops-linux-host-triage'; Dir = 'linux'; MinBytes = 12000; Needles = @(
       'Linux 主机 14 维', 'D14', 'systemctl --failed', 'ss -lntup', 'journalctl', 'nft list ruleset',
       'df -i', 'oom-kill', '/var/crash', 'lsmod', '判定阈值与分级', '盲区与假设',
@@ -730,6 +738,11 @@ foreach ($s in $skillSpec) {
   foreach ($n in $s.Needles) {
     Check ("技能 {0} 含「{1}」" -f $name, $n) ($text.Contains($n))
   }
+}
+$newPcSkillPath = Join-Path $BundleRoot 'OPSskill\win\ops-win-newpc-check\SKILL.md'
+if (Test-Path $newPcSkillPath) {
+  $newPcSkill = [IO.File]::ReadAllText($newPcSkillPath, [Text.Encoding]::UTF8)
+  Check '新机验机 BitLocker 恢复密码仅输出存在性/长度而不回显原值' (-not $newPcSkill.Contains('RecoveryPassword=$_.RecoveryPassword') -and $newPcSkill.Contains('RecoveryPasswordPresent') -and $newPcSkill.Contains('RecoveryPasswordLength'))
 }
 # ── 5c. Linux 网络急救测试矩阵（Ubuntu 24.04.3 Server） ──────────────────
 $netRescueDocPath = Join-Path $BundleRoot 'docs\linux-net-rescue-test-matrix.md'
@@ -1201,6 +1214,7 @@ if (Test-Path $winSecuritySkillPath) {
   Check 'Windows 安全审计常见误判恰为 24 条' ($winSecurityMisjudgments -eq 24) ("实际 {0} 条" -f $winSecurityMisjudgments)
   $winSecuritySection11 = [regex]::Match($winSecuritySkill, '(?ms)^## 11\..*?(?=^## 12\.)').Value
   Check 'Windows 安全审计 §11 交接共享与 ACL 凭据冲突深挖' ($winSecuritySection11.Contains('ops-win-share-acl'))
+  Check 'Windows 安全审计 §11 交接进程/性能/存储/计划任务 manager 深挖' ($winSecuritySection11.Contains('ops-win-process-manager') -and $winSecuritySection11.Contains('ops-win-perf-triage') -and $winSecuritySection11.Contains('ops-win-storage-manager') -and $winSecuritySection11.Contains('ops-win-scheduler'))
 }
 
 # ── 5i. Windows 共享与 ACL 测试矩阵（Windows 10/11；Server 未覆盖） ─────────
@@ -1232,6 +1246,11 @@ if (Test-Path $winShareAclSkillPath) {
     $winHostTriageSkill = [IO.File]::ReadAllText($winHostTriageSkillPath, [Text.Encoding]::UTF8)
     $winHostD14 = [regex]::Match($winHostTriageSkill, '(?ms)^## D14\b.*?(?=^## )').Value
     Check 'Windows 主机分诊 D14 交接共享与 ACL 凭据冲突深挖' ($winHostD14.Contains('ops-win-share-acl') -and $winHostD14.Contains('ops-win-security-audit'))
+    $winHostD3 = [regex]::Match($winHostTriageSkill, '(?ms)^## D3\b.*?(?=^## )').Value
+    $winHostD5 = [regex]::Match($winHostTriageSkill, '(?ms)^## D5\b.*?(?=^## )').Value
+    $winHostD6 = [regex]::Match($winHostTriageSkill, '(?ms)^## D6\b.*?(?=^## )').Value
+    $winHostD10 = [regex]::Match($winHostTriageSkill, '(?ms)^## D10\b.*?(?=^## )').Value
+    Check 'Windows 主机分诊 D3/D5/D6/D10 交接对应 manager 深挖' ($winHostD3.Contains('ops-win-process-manager') -and $winHostD5.Contains('ops-win-storage-manager') -and $winHostD6.Contains('ops-win-perf-triage') -and $winHostD10.Contains('ops-win-scheduler'))
   }
 }
 
@@ -1243,11 +1262,12 @@ if (Test-Path $winProcDocPath) {
   $winProcDoc = [IO.File]::ReadAllText($winProcDocPath, [Text.Encoding]::UTF8)
   Check 'Windows 进程管家测试矩阵 ≥ 12000 B' ((Get-Item $winProcDocPath).Length -ge 12000) ("实际 {0} B" -f (Get-Item $winProcDocPath).Length)
   foreach ($n in @(
-      'Windows 10/11', 'T01–T12', '8 个统一状态', 'L0–L4', '三道闸门',
+      'Windows 10/11', 'T01–T13', '8 个统一状态', 'L0–L4', '三道闸门',
       '带外控制台', '快照', '回滚', '复验', '工具缺失', '无权限',
-      '不适用', '未检查', '超时或部分完成', '<redacted>', 'T01', 'T12',
+      '不适用', '未检查', '超时或部分完成', '<redacted>', 'T01', 'T12', 'T13',
       'pre-win-process-manager', '恢复', '脱敏', 'Server 2022/2025', '未覆盖',
-      'Windows 11 未实测', '动态测试尚未执行', '静态实现'
+      'Windows 11 未实测', '动态测试尚未执行', '静态实现',
+      '句柄', '等待链', '异常进程交接'
   )) {
     Check ("Windows 进程管家测试矩阵含「{0}」" -f $n) ($winProcDoc.Contains($n))
   }
@@ -1258,6 +1278,8 @@ if (Test-Path $winProcSkillPath) {
   $winProcSection9 = [regex]::Match($winProcSkill, '(?ms)^## 9\..*?(?=^## 10\.)').Value
   $winProcMisjudgments = [regex]::Matches($winProcSection9, '(?m)^\d+\. ').Count
   Check 'Windows 进程管家常见误判恰为 24 条' ($winProcMisjudgments -eq 24) ("实际 {0} 条" -f $winProcMisjudgments)
+  Check 'Windows 进程管家补强句柄/等待链盲区与异常进程交接' ($winProcSkill.Contains('工具盲区口径') -and $winProcSkill.Contains('异常进程交接'))
+  Check 'Windows 进程管家引用 T01–T13 测试矩阵' ($winProcSkill.Contains('T01–T13'))
 }
 
 # ── 5k. Windows 计划任务管家测试矩阵（Windows 10/11；Server 未覆盖） ─────────
@@ -1268,11 +1290,12 @@ if (Test-Path $winSchedulerDocPath) {
   $winSchedulerDoc = [IO.File]::ReadAllText($winSchedulerDocPath, [Text.Encoding]::UTF8)
   Check 'Windows 计划任务管家测试矩阵 ≥ 12000 B' ((Get-Item $winSchedulerDocPath).Length -ge 12000) ("实际 {0} B" -f (Get-Item $winSchedulerDocPath).Length)
   foreach ($n in @(
-      'Windows 10/11', 'T01–T12', '8 个统一状态', 'L0–L4', '三道闸门',
+      'Windows 10/11', 'T01–T14', '8 个统一状态', 'L0–L4', '三道闸门',
       '带外控制台', '快照', '回滚', '复验', '工具缺失', '无权限',
-      '不适用', '未检查', '超时或部分完成', '<redacted>', 'T01', 'T12',
+      '不适用', '未检查', '超时或部分完成', '<redacted>', 'T01', 'T12', 'T13', 'T14',
       'pre-win-scheduler', '恢复', '脱敏', 'Server 2022/2025', '未覆盖',
-      'Windows 11 未实测', '动态测试尚未执行', '静态实现'
+      'Windows 11 未实测', '动态测试尚未执行', '静态实现',
+      '本地账户/SID', '事件端过滤'
   )) {
     Check ("Windows 计划任务管家测试矩阵含「{0}」" -f $n) ($winSchedulerDoc.Contains($n))
   }
@@ -1283,6 +1306,8 @@ if (Test-Path $winSchedulerSkillPath) {
   $winSchedulerSection9 = [regex]::Match($winSchedulerSkill, '(?ms)^## 9\..*?(?=^## 10\.)').Value
   $winSchedulerMisjudgments = [regex]::Matches($winSchedulerSection9, '(?m)^\d+\. ').Count
   Check 'Windows 计划任务管家常见误判恰为 24 条' ($winSchedulerMisjudgments -eq 24) ("实际 {0} 条" -f $winSchedulerMisjudgments)
+  Check 'Windows 计划任务管家补强本地账户/SID 与任务过滤事件' ($winSchedulerSkill.Contains('Get-LocalUser') -and $winSchedulerSkill.Contains('Win32_UserAccount') -and $winSchedulerSkill.Contains('FilterXPath') -and $winSchedulerSkill.Contains('System 通道'))
+  Check 'Windows 计划任务管家引用 T01–T14 测试矩阵' ($winSchedulerSkill.Contains('T01–T14'))
 }
 
 # ── 5l. Windows 存储管理测试矩阵（Windows 10/11；Server 未覆盖） ───────────
@@ -1293,11 +1318,12 @@ if (Test-Path $winStorageDocPath) {
   $winStorageDoc = [IO.File]::ReadAllText($winStorageDocPath, [Text.Encoding]::UTF8)
   Check 'Windows 存储管理测试矩阵 ≥ 12000 B' ((Get-Item $winStorageDocPath).Length -ge 12000) ("实际 {0} B" -f (Get-Item $winStorageDocPath).Length)
   foreach ($n in @(
-      'Windows 10/11', 'T01–T12', '8 个统一状态', 'L0–L4', '三道闸门',
+      'Windows 10/11', 'T01–T14', '8 个统一状态', 'L0–L4', '三道闸门',
       '带外控制台', '快照', '回滚', '复验', '工具缺失', '无权限',
-      '不适用', '未检查', '超时或部分完成', '<redacted>', 'T01', 'T12',
+      '不适用', '未检查', '超时或部分完成', '<redacted>', 'T01', 'T12', 'T13', 'T14',
       'pre-win-storage-manager', '恢复', '脱敏', 'Server 2022/2025', '未覆盖',
-      'Windows 11 未实测', '动态测试尚未执行', '静态实现'
+      'Windows 11 未实测', '动态测试尚未执行', '静态实现',
+      'StorageSpaces', '坏道'
   )) {
     Check ("Windows 存储管理测试矩阵含「{0}」" -f $n) ($winStorageDoc.Contains($n))
   }
@@ -1308,6 +1334,29 @@ if (Test-Path $winStorageSkillPath) {
   $winStorageSection9 = [regex]::Match($winStorageSkill, '(?ms)^## 9\..*?(?=^## 10\.)').Value
   $winStorageMisjudgments = [regex]::Matches($winStorageSection9, '(?m)^\d+\. ').Count
   Check 'Windows 存储管理常见误判恰为 24 条' ($winStorageMisjudgments -eq 24) ("实际 {0} 条" -f $winStorageMisjudgments)
+  Check 'Windows 存储管理补强事件端过滤与 Storage Spaces 通道' ($winStorageSkill.Contains('FilterXPath') -and $winStorageSkill.Contains('StorageSpaces-Driver/Operational'))
+  Check 'Windows 存储管理明确坏道 L0 直接证据并引用 T01–T14' ($winStorageSkill.Contains('坏道 L0 直接证据口径') -and $winStorageSkill.Contains('T01–T14'))
+}
+
+# ── 5m. Windows 性能揪凶测试矩阵（Windows 10/11；Server 未覆盖） ─────────────
+$winPerfDocPath = Join-Path $BundleRoot 'docs\win-perf-triage-test-matrix.md'
+$winPerfSkillPath = Join-Path $BundleRoot 'OPSskill\win\ops-win-perf-triage\SKILL.md'
+Check 'docs/win-perf-triage-test-matrix.md 存在' (Test-Path $winPerfDocPath) $winPerfDocPath
+if (Test-Path $winPerfDocPath) {
+  $winPerfDoc = [IO.File]::ReadAllText($winPerfDocPath, [Text.Encoding]::UTF8)
+  Check 'Windows 性能揪凶测试矩阵 ≥ 12000 B' ((Get-Item $winPerfDocPath).Length -ge 12000) ("实际 {0} B" -f (Get-Item $winPerfDocPath).Length)
+  foreach ($n in @(
+      'Windows 10/11', 'T01–T12', '仅静态设计与本地自检，未执行隔离 VM 动态测试',
+      'L0 只读', 'L1–L4', 'ops-win-process-manager', 'pre-win-perf-triage',
+      'Server 2022/2025', '未覆盖', 'Windows 11 未实测', '脱敏', '恢复',
+      '<redacted>', 'T01', 'T12'
+  )) {
+    Check ("Windows 性能揪凶测试矩阵含「{0}」" -f $n) ($winPerfDoc.Contains($n))
+  }
+}
+if (Test-Path $winPerfSkillPath) {
+  $winPerfSkill = [IO.File]::ReadAllText($winPerfSkillPath, [Text.Encoding]::UTF8)
+  Check 'Windows 性能揪凶 SKILL 引用独立测试矩阵' ($winPerfSkill.Contains('docs/win-perf-triage-test-matrix.md'))
 }
 
 # ── 5b. 进程/服务溯源只读采集器 ────────────────────────────────────────────
@@ -1323,6 +1372,7 @@ if (Test-Path $provPs1) {
   Check '溯源脚本输出采样耗时与盲区并支持 -Quiet' ($provText.Contains('sampleSeconds') -and $provText.Contains('blindSpots') -and $provText.Contains('$Quiet'))
   Check '溯源脚本覆盖进程 L1–L5 / 服务 S1–S5 / 任务 T1–T5 分级' ($provText.Contains('L1') -and $provText.Contains('L5') -and $provText.Contains('S1') -and $provText.Contains('S5') -and $provText.Contains('T1') -and $provText.Contains('T5'))
   Check '溯源脚本含计划任务 XML 解析与 ComHandler 套壳拆解' ($provText.Contains('ParseTaskXmls') -and $provText.Contains('ComHandlerAction') -and $provText.Contains('taskGradeCounts'))
+  Check '溯源脚本集中脱敏并覆盖对象、JSON 与 Markdown 输出' ($provText.Contains('function Protect-SensitiveText') -and $provText.Contains('function Test-SensitivePropertyName') -and $provText.Contains('function Protect-ReportStrings') -and $provText.Contains('Protect-ReportStrings $rawReport') -and $provText.Contains('Protect-ReportStrings $report') -and $provText.Contains('Protect-SensitiveText ($sb.ToString())'))
   $provMutators = '(?m)^\s*(Stop-Process|Start-Process|Stop-Service|Set-Service|Remove-Item|Remove-Service|Disable-ScheduledTask|Set-ItemProperty|New-ItemProperty)\b'
   $provHits = @([regex]::Matches($provText, $provMutators) | ForEach-Object { $_.Value.Trim() })
   Check '溯源脚本不含进程/服务/注册表/计划任务的写操作命令' ($provHits.Count -eq 0) ($provHits -join ', ')

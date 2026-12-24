@@ -27,16 +27,17 @@
 | 技能（win） | `OPSskill/win/ops-win-host-triage/SKILL.md` | 21.2 KB |
 | 技能（win） | `OPSskill/win/ops-win-quick-triage/SKILL.md` | 6.0 KB |
 | 技能（win） | `OPSskill/win/ops-emulator-vmm-bsod/SKILL.md` | 11.8 KB |
-| 技能（win） | `OPSskill/win/ops-win-sysdisk-clean/SKILL.md` | 18.2 KB（单系统盘扫描 + S0–S3 清理，阶段一） |
-| 技能（win） | `OPSskill/win/ops-win-fulldisk-clean/SKILL.md` | 21.2 KB（全盘画像 + 跨盘清理，系统盘清理的附属） |
+| 技能（win） | `OPSskill/win/ops-win-sysdisk-clean/SKILL.md` | 18.2 KB（单系统盘扫描 + S0–S3 清理，阶段一；强制深度/数量/超时上限与重解析点保护） |
+| 技能（win） | `OPSskill/win/ops-win-fulldisk-clean/SKILL.md` | 21.2 KB（全盘画像 + 跨盘清理，系统盘清理的附属；强制深度/数量/超时上限与重解析点保护） |
 | 技能（win） | `OPSskill/win/ops-win-adware-audit/SKILL.md` | 17.0 KB（普惠：流氓清道夫） |
-| 技能（win） | `OPSskill/win/ops-win-newpc-check/SKILL.md` | 14.9 KB（普惠：新机验机） |
+| 技能（win） | `OPSskill/win/ops-win-newpc-check/SKILL.md` | 14.9 KB（普惠：新机验机；BitLocker 恢复密码仅输出存在性/长度，不回显明文） |
 | 技能（win） | `OPSskill/win/ops-win-process-provenance/SKILL.md` | 进程溯源（L1–L5 只读来源分级，不结束进程） |
 | 技能（win） | `OPSskill/win/ops-win-service-provenance/SKILL.md` | 服务溯源（S1–S5 只读归属与依赖，不改服务） |
 | 技能（win） | `OPSskill/win/ops-win-task-provenance/SKILL.md` | 任务计划程序追源（T1–T5 只读触发链 / 活跃关联，不禁用、不删除、不修改任务） |
-| 溯源采集器 | `tools/win-provenance.ps1` + `tools/win-provenance-helper.cs` | 只读进程 / 服务 / 计划任务（`-Mode Task`）/ 网络采集，唯一路径去重验签、家族折叠、任务 XML 解析与 ComHandler 解析 |
+| 溯源采集器 | `tools/win-provenance.ps1` + `tools/win-provenance-helper.cs` | 只读进程 / 服务 / 计划任务（`-Mode Task`）/ 网络采集，唯一路径去重验签、家族折叠、任务 XML 解析与 ComHandler 解析；统一脱敏命令行、动作参数、任务 XML 与 JSON 输出 |
 | 技能（win） | `OPSskill/win/ops-win-net-rescue/SKILL.md` | 12.7 KB（普惠：上网急救） |
-| 技能（win） | `OPSskill/win/ops-win-perf-triage/SKILL.md` | 14.5 KB（普惠：卡顿揪凶） |
+| 技能（win） | `OPSskill/win/ops-win-perf-triage/SKILL.md` | 14.5 KB（普惠：卡顿揪凶；物理盘延迟/IOPS/队列与进程 I/O 关联；结束/重启进程风险对齐 ops-win-process-manager） |
+| 测试矩阵 | `docs/win-perf-triage-test-matrix.md` | Windows 10/11 性能揪凶独立测试矩阵（T01–T12；仅静态设计与本地自检，未执行隔离 VM 动态测试） |
 | 技能（linux） | `OPSskill/linux/ops-linux-host-triage/SKILL.md` | 18.0 KB |
 | 技能（linux） | `OPSskill/linux/ops-linux-quick-triage/SKILL.md` | 6.2 KB |
 | 技能（linux） | `OPSskill/linux/ops-linux-net-rescue/SKILL.md` | 41.1 KB（Linux 网络急救，G0–G8 / 8 状态 / L0–L4，0.2.0-alpha.1） |
@@ -63,12 +64,12 @@
 | 测试矩阵 | `docs/win-security-audit-test-matrix.md` | Windows 10/11 本机安全态势审计独立测试矩阵（T01–T12，G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、远程保护/快照恢复；静态实现，未执行动态测试；当前无 Windows 11 镜像，Server 2022/2025 未覆盖） |
 | 技能（win） | `OPSskill/win/ops-win-share-acl/SKILL.md` | Windows 共享与 ACL（`Windows共享与ACL.skill` / `WindowsShareAcl.skill`，`ops-win-share-acl`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 28 条误判，0.2.0-alpha.1；含 SMB 连接/映射与凭据冲突/多身份线索（仅非秘密元数据）；静态实现，动态测试未执行，无 Win11 镜像，Server 2022/2025 未覆盖 |
 | 测试矩阵 | `docs/win-share-acl-test-matrix.md` | Windows 10/11 共享与 ACL 独立测试矩阵（T01–T14，G0–G8、8 状态、预算/截断、脱敏、凭据冲突只读诊断与清理边界、L0–L4 闸门、远程/快照恢复；静态实现，未执行动态测试；当前无 Windows 11 镜像，Server 2022/2025 未覆盖） |
-| 技能（win） | `OPSskill/win/ops-win-process-manager/SKILL.md` | Windows 进程管家（`Windows进程管家.skill` / `WindowsProcessManager.skill`，`ops-win-process-manager`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.1；静态实现，动态测试未执行，无 Win11 镜像，Server 2022/2025 未覆盖 |
-| 测试矩阵 | `docs/win-process-manager-test-matrix.md` | Windows 10/11 本机进程诊断与控制门禁独立测试矩阵（T01–T12，G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、远程/快照恢复；静态实现，未执行动态测试；当前无 Windows 11 镜像，Server 2022/2025 未覆盖） |
-| 技能（win） | `OPSskill/win/ops-win-scheduler/SKILL.md` | Windows 计划任务管家（`Windows计划任务管家.skill` / `WindowsScheduler.skill`，`ops-win-scheduler`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.2；静态实现，动态测试未执行，无 Win11 镜像，Server 2022/2025 未覆盖 |
-| 测试矩阵 | `docs/win-scheduler-test-matrix.md` | Windows 10/11 计划任务程序只读诊断与控制门禁独立测试矩阵（T01–T12，G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、远程/快照恢复；静态实现，未执行动态测试；当前无 Windows 11 镜像，Server 2022/2025 未覆盖） |
-| 技能（win） | `OPSskill/win/ops-win-storage-manager/SKILL.md` | Windows 存储管理（`Windows存储管理.skill` / `WindowsStorageManager.skill`，`ops-win-storage-manager`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.2；静态实现，动态测试未执行，无 Win11 镜像，Server 2022/2025 未覆盖 |
-| 测试矩阵 | `docs/win-storage-manager-test-matrix.md` | Windows 10/11 本机磁盘、分区、卷、挂载、文件系统、SMART / Reliability 与 Storage Spaces 只读取证及变更门禁独立测试矩阵（T01–T12，G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、远程/快照恢复；静态实现，未执行动态测试；当前无 Windows 11 镜像，Server 2022/2025 未覆盖） |
+| 技能（win） | `OPSskill/win/ops-win-process-manager/SKILL.md` | Windows 进程管家（`Windows进程管家.skill` / `WindowsProcessManager.skill`，`ops-win-process-manager`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.1；含句柄/等待链工具盲区与异常进程交接说明；静态实现，动态测试未执行，无 Win11 镜像，Server 2022/2025 未覆盖 |
+| 测试矩阵 | `docs/win-process-manager-test-matrix.md` | Windows 10/11 本机进程诊断与控制门禁独立测试矩阵（T01–T13，G0–G8、8 状态、预算/截断、脱敏、句柄/等待链盲区、异常进程交接、L0–L4 闸门、远程/快照恢复；静态实现，未执行动态测试；当前无 Windows 11 镜像，Server 2022/2025 未覆盖） |
+| 技能（win） | `OPSskill/win/ops-win-scheduler/SKILL.md` | Windows 计划任务管家（`Windows计划任务管家.skill` / `WindowsScheduler.skill`，`ops-win-scheduler`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.2；含本地账户/SID 核对、按任务过滤事件与 System 通道口径；静态实现，动态测试未执行，无 Win11 镜像，Server 2022/2025 未覆盖 |
+| 测试矩阵 | `docs/win-scheduler-test-matrix.md` | Windows 10/11 计划任务程序只读诊断与控制门禁独立测试矩阵（T01–T14，G0–G8、8 状态、预算/截断、脱敏、账户/SID核对、任务过滤与 System 事件、L0–L4 闸门、远程/快照恢复；静态实现，未执行动态测试；当前无 Windows 11 镜像，Server 2022/2025 未覆盖） |
+| 技能（win） | `OPSskill/win/ops-win-storage-manager/SKILL.md` | Windows 存储管理（`Windows存储管理.skill` / `WindowsStorageManager.skill`，`ops-win-storage-manager`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.2；含事件端过滤、Storage Spaces 通道与坏道 L0 直接证据口径；静态实现，动态测试未执行，无 Win11 镜像，Server 2022/2025 未覆盖 |
+| 测试矩阵 | `docs/win-storage-manager-test-matrix.md` | Windows 10/11 本机磁盘、分区、卷、挂载、文件系统、SMART / Reliability 与 Storage Spaces 只读取证及变更门禁独立测试矩阵（T01–T14，G0–G8、8 状态、预算/截断、脱敏、事件端过滤与 Storage Spaces 通道、坏道 L0 证据边界、L0–L4 闸门、远程/快照恢复；静态实现，未执行动态测试；当前无 Windows 11 镜像，Server 2022/2025 未覆盖） |
 | 技能（win） | `OPSskill/win/ops-win-server-triage/SKILL.md` | Windows Server 专项排障（`Windows Server 专项排障.skill` / `WindowsServerTriage.skill`，`ops-win-server-triage`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.2；Windows Server 2022/2025 的角色分支（AD DS、DNS Server、DHCP、Group Policy、IIS、RDS）只读取证与变更门禁；静态实现，动态测试未执行；未覆盖 Win10/11 桌面、K8s/k3s、Linux 容器、Exchange/SQL 与远程扫描 |
 | 测试矩阵 | `docs/win-server-triage-test-matrix.md` | Windows Server 2022/2025 角色分支排障独立测试矩阵（T01–T12；G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、远程/快照恢复；静态实现，未执行动态测试） |
 | 技能（win） | `OPSskill/win/ops-win-backup-recovery/SKILL.md` | Windows 备份与恢复（`Windows备份与恢复.skill` / `WindowsBackupRecovery.skill`，`ops-win-backup-recovery`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.2；Windows 10/11 与 Windows Server 2022/2025 的 VSS、备份作业、Windows Server Backup/`wbadmin`、系统还原、卷影副本、备份目标容量与恢复前核验；静态实现，动态测试未执行 |
@@ -141,7 +142,7 @@ toolcheck-selftest: 63 项全部通过
 全部通过。
 ```
 
-内容自检（`tools/ops-verify.ps1`，当前断言数 **2790**）：`== 全部通过：2790 项检查`。
+内容自检（`tools/ops-verify.ps1`，当前断言数 **2860**）：`== 全部通过：2860 项检查`。
 
 安装器端到端（从零，profile 不存在；`-DshHome` 指向一次性目录以免污染真实 profile）：
 
@@ -732,3 +733,18 @@ powershell -ExecutionPolicy Bypass -File <repo>\tools\install-preset.ps1 `
 - **版本与计数**：`package.json` = `0.2.0-alpha.2`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；技能 40 份（common 4 / win 23 / linux 13），Windows 菜单 27、Linux 菜单 17、allskill 40。
 - **本地自检**：`tools/ops-verify.ps1` → **2766**；`tools/verify.ps1 -Boot` → **4/4**；`git diff --check` 通过；编码检查通过（.ps1 为 UTF-8 with BOM，文本类无 BOM + LF）。未执行 `git commit` / `git push`。
 - **范围约束**：未修改 `package.json`、`engines.dsh`、`tools/verify.ps1`、`tools/win-provenance.ps1` 与其他现有技能正文（仅 `ops-bug-triage` 补 Windows Server Hyper-V 排障分流）。
+
+---
+
+## 阶段6：Windows 资源管理与专项能力补强（静态，2026-12-24）
+
+2026-12-24 完成阶段6 P0/P1 最小补强；不新增/合并技能，保持 40 份（common 4 / win 23 / linux 13），Windows 菜单 27、Linux 菜单 17、allskill 40；版本号、UI 包版本与 `engines.dsh` 均未修改。本轮只做静态实现与本地自检，不启动测试 VM、不执行动态测试。
+
+- **计划任务**：`ops-win-scheduler` 新增本地账户/SID 只读核对、按任务过滤的 Operational 事件查询与 System 通道口径；测试矩阵扩为 T01–T14。
+- **存储管理**：`ops-win-storage-manager` 修复事件“先截断、后过滤”，补 Storage Spaces Operational 通道与坏道 L0 直接证据边界；测试矩阵扩为 T01–T14。
+- **性能揪凶**：`ops-win-perf-triage` 补按物理盘延迟/IOPS/队列及进程 I/O 关联，结束/重启进程风险对齐 `ops-win-process-manager`；新增 `docs/win-perf-triage-test-matrix.md`（T01–T12，仅静态设计与本地自检，未执行隔离 VM 动态测试）。
+- **空间画像**：`ops-win-sysdisk-clean` 与 `ops-win-fulldisk-clean` 落实扫描深度、数量、超时上限及重解析点递归保护。
+- **安全修复**：`tools/win-provenance.ps1` 统一脱敏命令行、动作参数、任务 XML、对象/JSON 与 Markdown 输出；`ops-win-newpc-check` 的 BitLocker 恢复密码改为仅输出存在性/长度，不回显明文。
+- **路由与测试**：`ops-win-process-manager` 补句柄/等待链工具盲区与异常进程交接，测试矩阵扩为 T01–T13；`ops-win-security-audit` §11、`ops-win-host-triage` D3/D5/D6/D10 与 `ops-bug-triage` 补交接/路由。
+- **断言与自检**：`tools/ops-verify.ps1` 更新并新增断言，当前 **2860** 项；`ops-verify.ps1` → `== 全部通过：2860 项检查`，`npm run check` 通过（DSH 0.3.0-rc.5），`tools/verify.ps1 -Boot` 通过（默认 DSH 0.2.2-rc.5；另以 `-DshRoot <npm 工作区根>` 验证 DSH 0.3.0-rc.5 通过），`git diff --check` 通过，编码检查通过。未执行 `git commit` / `git push`。
+- **范围约束**：未修改 `package.json`、`engines.dsh`、`tools/verify.ps1` 或其他无关技能正文；本轮 18 个现有文件 + 1 个新增矩阵文档。

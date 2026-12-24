@@ -135,8 +135,10 @@ try {
   Get-BitLockerVolume | ForEach-Object {
     $v = $_
     $v.KeyProtector | ForEach-Object {
-      [pscustomobject]@{ Volume=$v.MountPoint; Type=$_.KeyProtectorType
-        Id=$_.KeyProtectorId; RecoveryPassword=$_.RecoveryPassword }
+      $rpPresent = -not [string]::IsNullOrWhiteSpace($_.RecoveryPassword)
+      [pscustomobject]@{ Volume=$v.MountPoint; Type=$_.KeyProtectorType; Id=$_.KeyProtectorId
+        RecoveryPasswordPresent=$rpPresent
+        RecoveryPasswordLength=$(if ($rpPresent) { ([string]$_.RecoveryPassword).Length } else { 0 }) }
     }
   } | Format-Table -AutoSize
 } catch { "保护器读取失败：$($_.Exception.Message)" }
@@ -146,7 +148,7 @@ try {
 
 1. **它是什么**：把整个硬盘加密，开机或换环境时要求「解锁」。家用机常见形态是「设备加密」——登录 Microsoft 账户后自动开启，用户往往不知道。
 2. **为什么恢复密钥是命根子**：换主板/硬盘、清 TPM、升级 BIOS、系统修复失败进恢复环境，都会索要 **48 位恢复密钥**。密钥丢了，数据就真的打不开，重装也救不回来。
-3. **密钥在哪找**：Microsoft 账户的设备页（`https://account.microsoft.com/devices/recoverykey`）、公司 AD/Entra（单位电脑）、用户自己打印或存的文件、以及上面的 `RecoveryPassword` 字段（需管理员，属敏感信息，只提示位置、不在报告里抄全）。
+3. **密钥在哪找**：Microsoft 账户的设备页（`https://account.microsoft.com/devices/recoverykey`）、公司 AD/Entra（单位电脑）、用户自己打印或存的文件；本脚本只读 `RecoveryPassword` 保护器的「是否存在 / 长度」，绝不回显恢复密码原文。
 
 结论卡写法：
 

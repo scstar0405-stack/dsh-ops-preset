@@ -154,7 +154,7 @@ OPSskill/
 |---|---|
 | `verify.ps1` | 冷启动/启动验证，支持 `-Boot`；自动探测运行时，可用 `-DshRoot` / `-DshBin` / `-Node` 覆盖 |
 | `install-preset.ps1` | 把预设装进指定 profile（默认 `desktop`；会触发插件重载、刷新会话）；含旧包名迁移逻辑 |
-| `ops-verify.ps1` | 全量内容自检（当前断言数 **2790** 项，含技能/菜单/测试矩阵/编码检查） |
+| `ops-verify.ps1` | 全量内容自检（当前断言数 **2860** 项，含技能/菜单/测试矩阵/编码检查） |
 | `check-preset.mjs` | `npm run check` / `verify` 的校验入口 |
 | `archive-host-info.ps1` | `host_info-*.md` → Word/PDF 归档。Word COM 导出必须 **15 秒超时强杀 + 无头浏览器降级**（实测 Word COM 会挂死 40–79 秒无产物） |
 | `md2docx.py` | Markdown → docx（`python-docx`），保持代码块排版与源 `.md` 校验 |
@@ -205,6 +205,7 @@ OPSskill/
 | Windows Server 故障转移群集排障 | G0–G8 / 90 秒与 60 探针 / 8 状态 / L0–L4 / 24 条误判 / 脱敏 / WSFC 节点-Quorum-网络-角色依赖-共享卷-事件边界 + 独立测试矩阵 | 0.2.0-alpha.2 | **2565** |
 | Linux 备份与恢复 | G0–G8 / 90 秒与 60 探针 / 8 状态 / L0–L4 / 24 条误判 / 脱敏 / 备份任务-调度-目标容量-保留-快照-归档仓库-增量链-恢复就绪性边界 + 独立测试矩阵 | 0.2.0-alpha.2 | **2664** |
 | Windows Server Hyper-V 排障 | G0–G8 / 90 秒与 60 探针 / 8 状态 / L0–L4 / 24 条误判 / 脱敏 / 宿主机-VM-检查点-VHDX-虚拟交换机-资源限额-Integration Services 边界 + 独立测试矩阵 | 0.2.0-alpha.2 | **2766** |
+| Windows 资源管理与专项能力（阶段6） | 账户/SID 与任务过滤事件、Storage Spaces 通道与坏道口径、物理盘 I/O 关联、空间画像有界扫描、溯源统一脱敏、新机恢复密码不回显、句柄/等待链盲区与路由交接 + perf 独立测试矩阵 | 0.2.0-alpha.2 | **2860** |
 
 > 断言数只增不减；每次提交前必须 `verify.ps1 -Boot` 与 `ops-verify.ps1` 双绿。
 > 2026-12-20 `0.2.0-alpha.1`：阶段 1 三项 Linux 技能已完成静态实现、Ubuntu 24.04.3 Server 隔离 VM 的 T01–T12 实测与收口，并恢复各自干净快照：`ops-linux-net-rescue`（首轮与 7 项定向复测，收口自检 966）、`ops-linux-service-manager`（收口修正 `139a2d3`，自检 1065，快照 `pre-service-20261219T232812Z`）、`ops-linux-disk-clean`（静态基线 `404a428`，当前 `ops-verify.ps1` **1174/1174 PASS**，快照 `pre-disk-clean-20261220T003125Z`）。阶段 2 第 1 项 `ops-win-service-manager` 已完成静态实现、计数同步与本地自检（收口时共 22 份技能，`ops-verify.ps1` 1228 项全部通过，`verify.ps1 -Boot` 全部通过）；已完成 Windows 10 Enterprise LTSC 2019 隔离 VM 的 T01–T12 动态实测、修复回填与干净快照恢复，**未全量 PASS**（T04 依赖环被 SCM 以 1059 驳回、T08 `.cmd` 恢复命令未产生 marker 而可执行文件成功，其余缺口见 `docs/win-service-manager-test-matrix.md` 第 8 节），本地收口提交哈希见 `H:\DSH\开发日志\`。
@@ -248,6 +249,8 @@ OPSskill/
 > 2026-12-23 `0.2.0-alpha.2`：阶段 4 下一项 `ops-win-hyperv-triage`（展示名 `Windows Server Hyper-V 排障.skill` / `WindowsHyperVTriage.skill`）完成静态实现与本地自检；新增 12 节技能与独立 T01–T12 测试矩阵，同步 40 份技能计数（common 4 / win 23 / linux 13；Windows 27、Linux 17、allskill 40），`tools/ops-verify.ps1` **2766**，`tools/verify.ps1 -Boot` **4/4**；本轮不启动测试 VM、未执行动态测试；首批基线 Windows Server 2022/2025（Hyper-V 宿主机/虚拟机、检查点、VHDX/AVHDX、虚拟交换机/网络、Integration Services、资源限额、Hyper-V 事件与 Worker；Server Core 与 Desktop Experience 差异），Windows Server 2016/2019 与 Win10/11 客户端仅能力探测，VMware/VirtualBox、K8s/k3s/LXC 与客体操作系统整体深度排障不纳入首批。
 >
 > 2026-12-24 `0.2.0-alpha.2`：阶段 5 `ops-win-share-acl` 静态补强，保持 40 技能（common 4 / win 23 / linux 13）不变；新增 G4.5 受限 L0 凭据冲突/多会话多身份映射线索（仅非秘密元数据与 24 小时内最多 30 条 SMB Operational 事件，禁读秘密/导出、禁远端建连），并同步 L2/L3/L4 清理分级、非秘密回滚与用户重输边界；常见误判 28 条，测试矩阵 T01–T14（新增 T13/T14）。同步 `ops-win-security-audit` §11、`ops-win-host-triage` D14 与 `ops-bug-triage` 交接路由；`tools/ops-verify.ps1` **2790**、`npm run check`、`tools/verify.ps1 -Boot` **4/4**、`git diff --check` 与编码检查通过；未启动测试 VM、未执行动态测试、未 commit/push。
+>
+> 2026-12-24 `0.2.0-alpha.2`：阶段 6 Windows 资源管理与专项能力 P0/P1 最小补强，保持 40 技能（common 4 / win 23 / linux 13）及版本号/UI 包版本/engines 不变；`ops-win-scheduler` 补本地账户/SID 只读核对、任务过滤 Operational 事件与 System 通道口径，测试矩阵 T01–T14；`ops-win-storage-manager` 修复“先截断后过滤”，补 Storage Spaces Operational 通道与坏道 L0 直接证据边界，测试矩阵 T01–T14；`ops-win-perf-triage` 补物理盘延迟/IOPS/队列与进程 I/O 关联并统一进程操作风险等级，新增 `docs/win-perf-triage-test-matrix.md`（T01–T12，仅静态设计与本地自检，未执行隔离 VM 动态测试）；`ops-win-sysdisk-clean`/`ops-win-fulldisk-clean` 落实扫描深度、数量、超时与重解析点递归保护；`tools/win-provenance.ps1` 统一脱敏，`ops-win-newpc-check` 仅输出恢复密钥存在性/长度；`ops-win-process-manager` 补句柄/等待链盲区与异常进程交接（矩阵 T01–T13），并同步 security-audit §11、host-triage D3/D5/D6/D10 与 bug-triage 交接路由。本轮 18 个现有文件 + 1 个新增矩阵文档；`tools/ops-verify.ps1` **2860**、`npm run check`、`tools/verify.ps1 -Boot` **4/4**（另验证 DSH 0.3.0-rc.5）、`git diff --check` 与编码检查通过；未启动测试 VM、未执行动态测试、未 commit/push。
 
 ---
 
