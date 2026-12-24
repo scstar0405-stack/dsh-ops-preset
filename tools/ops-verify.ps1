@@ -498,9 +498,10 @@ $skillSpec = @(
   @{ Name = 'ops-win-share-acl'; Dir = 'win'; MinBytes = 40000; Needles = @(
       'Windows 共享与 ACL', 'G0–G8', '90 秒', '顶层探针 ≤60', '8 个统一状态',
       'L0–L4', '三道闸门', '<redacted>', '带外控制台', '延时回滚', 'VM 快照',
-      '24 条', 'docs/win-share-acl-test-matrix.md', 'WindowsShareAcl.skill',
+      '28 条', 'docs/win-share-acl-test-matrix.md', 'WindowsShareAcl.skill',
       'Windows 10/11', 'Server 2022/2025', 'ops-change-safety',
-      'Get-SmbShareAccess', 'Get-Acl', '有效访问') }
+      'Get-SmbShareAccess', 'Get-Acl', '有效访问',
+      'G4.5', 'Get-SmbConnection', 'Get-SmbMapping', 'cmdkey /list', '凭据冲突') }
   @{ Name = 'ops-win-process-manager'; Dir = 'win'; MinBytes = 40000; Needles = @(
       'Windows 进程管家', 'G0–G8', '90 秒', '顶层探针 ≤60', '8 个统一状态',
       'L0–L4', '三道闸门', '<redacted>', '带外控制台', '延时回滚', 'VM 快照',
@@ -1198,6 +1199,8 @@ if (Test-Path $winSecuritySkillPath) {
   $winSecuritySection9 = [regex]::Match($winSecuritySkill, '(?ms)^## 9\..*?(?=^## 10\.)').Value
   $winSecurityMisjudgments = [regex]::Matches($winSecuritySection9, '(?m)^\d+\. ').Count
   Check 'Windows 安全审计常见误判恰为 24 条' ($winSecurityMisjudgments -eq 24) ("实际 {0} 条" -f $winSecurityMisjudgments)
+  $winSecuritySection11 = [regex]::Match($winSecuritySkill, '(?ms)^## 11\..*?(?=^## 12\.)').Value
+  Check 'Windows 安全审计 §11 交接共享与 ACL 凭据冲突深挖' ($winSecuritySection11.Contains('ops-win-share-acl'))
 }
 
 # ── 5i. Windows 共享与 ACL 测试矩阵（Windows 10/11；Server 未覆盖） ─────────
@@ -1208,11 +1211,12 @@ if (Test-Path $winShareAclDocPath) {
   $winShareAclDoc = [IO.File]::ReadAllText($winShareAclDocPath, [Text.Encoding]::UTF8)
   Check 'Windows 共享与 ACL 测试矩阵 ≥ 12000 B' ((Get-Item $winShareAclDocPath).Length -ge 12000) ("实际 {0} B" -f (Get-Item $winShareAclDocPath).Length)
   foreach ($n in @(
-      'Windows 10/11', 'T01–T12', '8 个统一状态', 'L0–L4', '三道闸门',
+      'Windows 10/11', 'T01–T14', '8 个统一状态', 'L0–L4', '三道闸门',
       '带外控制台', '快照', '回滚', '复验', '工具缺失', '无权限',
-      '不适用', '未检查', '超时或部分完成', '<redacted>', 'T01', 'T12',
+      '不适用', '未检查', '超时或部分完成', '<redacted>', 'T01', 'T14',
       'pre-win-share-acl', '恢复', '脱敏', 'Server 2022/2025', '未覆盖',
-      'Windows 11 未实测', '动态测试尚未执行', '静态实现'
+      'Windows 11 未实测', '动态测试尚未执行', '静态实现',
+      'T13', 'T14', 'G4.5', 'Get-SmbConnection', 'cmdkey /list', '凭据冲突'
   )) {
     Check ("Windows 共享与 ACL 测试矩阵含「{0}」" -f $n) ($winShareAclDoc.Contains($n))
   }
@@ -1222,7 +1226,13 @@ if (Test-Path $winShareAclSkillPath) {
   Check 'Windows 共享与 ACL SKILL 引用独立测试矩阵' ($winShareAclSkill.Contains('docs/win-share-acl-test-matrix.md'))
   $winShareAclSection9 = [regex]::Match($winShareAclSkill, '(?ms)^## 9\..*?(?=^## 10\.)').Value
   $winShareAclMisjudgments = [regex]::Matches($winShareAclSection9, '(?m)^\d+\. ').Count
-  Check 'Windows 共享与 ACL 常见误判恰为 24 条' ($winShareAclMisjudgments -eq 24) ("实际 {0} 条" -f $winShareAclMisjudgments)
+  Check 'Windows 共享与 ACL 常见误判恰为 28 条' ($winShareAclMisjudgments -eq 28) ("实际 {0} 条" -f $winShareAclMisjudgments)
+  $winHostTriageSkillPath = Join-Path $BundleRoot 'OPSskill\win\ops-win-host-triage\SKILL.md'
+  if (Test-Path $winHostTriageSkillPath) {
+    $winHostTriageSkill = [IO.File]::ReadAllText($winHostTriageSkillPath, [Text.Encoding]::UTF8)
+    $winHostD14 = [regex]::Match($winHostTriageSkill, '(?ms)^## D14\b.*?(?=^## )').Value
+    Check 'Windows 主机分诊 D14 交接共享与 ACL 凭据冲突深挖' ($winHostD14.Contains('ops-win-share-acl') -and $winHostD14.Contains('ops-win-security-audit'))
+  }
 }
 
 # ── 5j. Windows 进程管家测试矩阵（Windows 10/11；Server 未覆盖） ─────────────
@@ -1588,6 +1598,7 @@ if (Test-Path $bugSkillPath) {
   Check 'Bug 反馈技能规定本机问题不出报告（A–F 到此结束）' ($bug.Contains('不导出报告'))
   Check 'Bug 反馈技能登记脱敏脚本用法' ($bug.Contains('tools/redact-diag.ps1'))
   Check 'Bug 反馈技能声明四档适配不减免只读与脱敏' ($bug.Contains('低档不减免脱敏'))
+  Check 'Bug 反馈技能路由含凭据冲突与多会话多身份映射线索' ($bug.Contains('凭据冲突/多会话多身份映射线索'))
 }
 # ── 8.7 插件设置卡（ui/，独立客户端包 dsh-ops-preset-ui） ──────────────────
 # 宿主没有「按 volatile 字段自动生成表单」的渲染器，四档必须靠自带的客户端 bundle

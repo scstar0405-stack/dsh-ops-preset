@@ -1,6 +1,6 @@
 ---
 name: ops-win-share-acl
-description: "Windows 共享与 ACL（Windows 10/11 桌面版，PowerShell 5.1 基线）：按 G0–G8 对本机 SMB 共享、共享级权限、NTFS ACL/属主/继承、共享路径祖先链与重解析点、本地身份与有效访问线索、SMB 服务端/客户端安全配置、会话/打开文件摘要及异常共享面做 L0 只读取证；总预算 90 秒、顶层探针 ≤60、输出截断、8 个统一状态与 <redacted> 脱敏。加载即授权 L0；共享权限、ACL、共享配置或 SMB 远程入口的任何写入按 L0–L4 定级并走三道闸门，相关高危变更需带外控制台、可验证 VM 快照和可取消延时回滚。仅在用户点名 Windows共享与ACL.skill / WindowsShareAcl.skill / ops-win-share-acl，或明确询问共享访问异常、共享权限、NTFS ACL/属主/继承、有效访问线索、共享审计/共享暴露面时加载正文。Windows Server 2022/2025 未覆盖；当前没有 Windows 11 镜像可用于动态测试。"
+description: "Windows 共享与 ACL（Windows 10/11 桌面版，PowerShell 5.1 基线）：按 G0–G8 对本机 SMB 共享、共享级权限、NTFS ACL/属主/继承、共享路径祖先链与重解析点、本地身份与有效访问线索、SMB 连接/映射与凭据冲突/多身份映射线索（仅非秘密元数据）、SMB 服务端/客户端安全配置、会话/打开文件摘要及异常共享面做 L0 只读取证；总预算 90 秒、顶层探针 ≤60、输出截断、8 个统一状态与 <redacted> 脱敏。加载即授权 L0；共享权限、ACL、共享配置或 SMB 远程入口的任何写入按 L0–L4 定级并走三道闸门，相关高危变更需带外控制台、可验证 VM 快照和可取消延时回滚。仅在用户点名 Windows共享与ACL.skill / WindowsShareAcl.skill / ops-win-share-acl，或明确询问共享访问异常、共享权限、NTFS ACL/属主/继承、有效访问线索、凭据冲突/多会话多身份映射线索、共享审计/共享暴露面时加载正文。Windows Server 2022/2025 未覆盖；当前没有 Windows 11 镜像可用于动态测试。"
 ---
 
 # Windows 共享与 ACL（ops-win-share-acl）
@@ -9,14 +9,14 @@ description: "Windows 共享与 ACL（Windows 10/11 桌面版，PowerShell 5.1 �
 
 这是一份 **Windows 10/11 桌面本机 SMB 共享与 ACL 的 L0 只读取证与变更前置审计技能**。它回答四个问题：本机有哪些磁盘共享和共享路径；共享级权限与 NTFS ACL/属主/继承各自呈现什么；路径链、重解析点、当前令牌和本地身份线索是否足以支持结论；下一步是补 L0 证据、转入网络/服务/安全分流，还是形成带备份、回滚和复验的 L1–L4 变更提案。
 
-它只读本机，不遍历共享内容、不读取文件内容、不连接远程 SMB 服务器、不建立 UNC 或不使用共享连接、不做网络探测/漏洞利用/口令破解、不读取凭据库/恢复密钥，也不展开 Active Directory、Entra、DFS、NFS、Samba 或 Server 2022/2025 专属共享栈。遇到 Server 写 `未覆盖(reason=server_not_covered)`，不把桌面结论外推到 Server。
+它只读本机，不遍历共享内容、不读取文件内容、不连接远程 SMB 服务器、不建立 UNC 或不使用共享连接、不做网络探测/漏洞利用/口令破解；不读取凭据秘密、凭据库原始存储/导出或恢复密钥，仅在白名单内读取 `Get-SmbConnection`、`Get-SmbMapping`、`cmdkey /list` 的非秘密元数据与有界 SMB Operational 事件；也不展开 Active Directory、Entra、DFS、NFS、Samba 或 Server 2022/2025 专属共享栈。遇到 Server 写 `未覆盖(reason=server_not_covered)`，不把桌面结论外推到 Server。
 
 - **加载即授权 L0**：只读查询、有限读取、汇总、脱敏、受控证据保存与报告，不需要再问「可以开始吗」。只读不等于授权修复。
 - **结论先行**：第一段写方向、已验证证据、未验证项和下一步；命令、原始输出与长证据放在后面。
 - **共享权限与 NTFS ACL 分开**：`Get-SmbShareAccess` 读共享级权限，`Get-Acl` 读 NTFS ACL；远程访问与本地访问的判定条件不同，不合并成一个模糊结论。
 - **证据带状态**：每组和关键子项使用 8 个统一状态；空结果、读受限、工具缺失、超时分别标记。
 - **对象原始状态保持不变**：不增删共享，不授予/撤销/阻止共享权限，不改 NTFS ACL/属主/继承，不改 SMB 服务端或客户端配置，不启用/禁用 SMB1，不重启 LanmanServer，不删除默认管理共享。任何实质改动只做提案，按第 5 节移交 `ops-change-safety`。
-- **加载范围**：仅在用户点名 `Windows共享与ACL.skill` / `WindowsShareAcl.skill` / `ops-win-share-acl`，或明确询问共享访问异常、共享权限、NTFS ACL/属主/继承、有效访问线索、共享审计/共享暴露面时加载。共享可达性同时涉及网络时，先用 `ops-win-net-rescue` 区分链路与防火墙；安全态势摘要用 `ops-win-security-audit`；服务状态用 `ops-win-service-manager`；本技能负责共享/ACL 深层取证。
+- **加载范围**：仅在用户点名 `Windows共享与ACL.skill` / `WindowsShareAcl.skill` / `ops-win-share-acl`，或明确询问共享访问异常、共享权限、NTFS ACL/属主/继承、有效访问线索、凭据冲突/多会话多身份映射线索、共享审计/共享暴露面时加载。共享可达性同时涉及网络时，先用 `ops-win-net-rescue` 区分链路与防火墙；安全态势摘要用 `ops-win-security-audit`；服务状态用 `ops-win-service-manager`；本技能负责共享/ACL 深层取证。
 - **报告与证据**：报告命名 `share_acl-WIN-<DATE>.md`；受控证据目录为 `%ProgramData%\ops-win-share-acl\evidence\<UTC>-<ID>\`；备份目录为 `%ProgramData%\ops-win-share-acl\backups\<UTC>-<ID>\`。报告与聊天只保留最小必要证据；原始证据不进入仓库、公开报告或聊天正文。`<TAG>` 推荐 `WIN` 或不含身份信息的标签，不用真实用户名、完整主机名或真实邮箱。
 - **未覆盖边界**：Windows Server 2022/2025 专属共享栈、域控/AD/Entra 全局策略、DFS/NFS/Samba、远程共享服务器、云文件同步和跨机路径遍历不在本技能承诺范围。当前没有 Windows 11 镜像，Windows 11 未实测；静态实现和测试矩阵不代表动态验收。
 
@@ -56,7 +56,8 @@ description: "Windows 共享与 ACL（Windows 10/11 桌面版，PowerShell 5.1 �
 
 **默认允许的 L0**：
 
-- `Get-SmbShare`、`Get-SmbShareAccess`、`Get-SmbServerConfiguration`、`Get-SmbClientConfiguration`、`Get-SmbSession`、`Get-SmbOpenFile`、`Get-CimInstance Win32_Share`、`Get-Acl -LiteralPath`、`Get-Item -LiteralPath`、`Get-ChildItem -LiteralPath`（仅限有界非递归的路径元数据）、`Test-Path -LiteralPath`、`Get-LocalUser`、`Get-LocalGroupMember`、`whoami /user`、`whoami /groups`、`Get-Service LanmanServer, LanmanWorkstation`、`Get-NetTCPConnection`、`Get-WindowsOptionalFeature` 等只读查询。
+- `Get-SmbShare`、`Get-SmbShareAccess`、`Get-SmbConnection`、`Get-SmbMapping`、`cmdkey /list`、`Get-SmbServerConfiguration`、`Get-SmbClientConfiguration`、`Get-SmbSession`、`Get-SmbOpenFile`、`Get-CimInstance Win32_Share`、`Get-Acl -LiteralPath`、`Get-Item -LiteralPath`、`Get-ChildItem -LiteralPath`（仅限有界非递归的路径元数据）、`Test-Path -LiteralPath`、`Get-LocalUser`、`Get-LocalGroupMember`、`whoami /user`、`whoami /groups`、`Get-Service LanmanServer, LanmanWorkstation`、`Get-NetTCPConnection`、`Get-WindowsOptionalFeature` 等只读查询。
+- 仅对当前存在且可读的 `Microsoft-Windows-SMBClient/Operational`、`Microsoft-Windows-SMBServer/Operational` 做 24 小时内合计最多 30 条的有界 `Get-WinEvent` 查询；只保留时间、事件 ID、级别、来源和脱敏后的事件线索。
 - 只读查看卷/文件系统类型的最小元数据（如 `Get-Volume`、`Get-CimInstance Win32_LogicalDisk`），用于判断路径是否适用 NTFS ACL 语义。
 - 输出与证据的受控保存、脱敏摘要、报告生成和 SHA256 记录属于报告产出，不属于系统配置修改；保存时使用最小必要字段，不把原始会话/用户名/路径全文回显到聊天或仓库。
 - 外部命令只允许保持系统状态原样的只读查询；所有命令记录退出码、耗时、stdout/stderr 截断和状态。PowerShell 5.1 兼容语法优先。
@@ -65,8 +66,9 @@ description: "Windows 共享与 ACL（Windows 10/11 桌面版，PowerShell 5.1 �
 
 - 写共享或权限：`New-SmbShare`、`Set-SmbShare`、`Remove-SmbShare`、`Grant-SmbShareAccess`、`Revoke-SmbShareAccess`、`Block-SmbShareAccess`、`Unblock-SmbShareAccess`、`net share ... /add`、`net share ... /delete`、`net share ... /grant`、`net share ... /remove`。
 - 写 ACL/属主/继承：`Set-Acl`、`icacls /grant`、`icacls /deny`、`icacls /remove`、`icacls /setowner`、`icacls /inheritance`、`icacls /restore`、`icacls /reset`、`takeown`、`SetOwner`。读取 `Get-Acl` 可以；将 ACL 导出为文件属于 L1 受控导出，不纳入 L0。
-- 写 SMB/系统配置：`Set-SmbServerConfiguration`、`Set-SmbClientConfiguration`、`Set-Service LanmanServer`、`Restart-Service LanmanServer`、`Enable-WindowsOptionalFeature`/`Disable-WindowsOptionalFeature`（包括 SMB1）、`Set-ItemProperty`、`reg add/delete`、`netsh advfirewall` 修改命令。
-- 读内容或扩大爆炸半径：共享根下递归遍历（`Get-ChildItem -Recurse`）、读取文件内容、建立远程 SMB/UNC 连接、`net use`、`New-SmbMapping`、网络扫描、端口探测、口令/哈希/密钥/凭据库读取、`Get-ChildItem -Recurse C:\`、无界事件查询、持续采样。
+- 写 SMB/系统配置：`Set-SmbServerConfiguration`、`Set-SmbClientConfiguration`、`Set-Service LanmanServer`、`Restart-Service LanmanServer`、`Enable-WindowsOptionalFeature`/`Disable-WindowsOptionalFeature`（包括 SMB1）、`Set-ItemProperty`、`reg add/delete`、`netsh advfirewall` 修改命令、`cmdkey /add`、`cmdkey /delete`、`Remove-SmbMapping`。
+- 读内容或扩大爆炸半径：共享根下递归遍历（`Get-ChildItem -Recurse`）、读取文件内容、建立远程 SMB/UNC 连接、`net use`、`New-SmbMapping`、网络扫描、端口探测、口令/哈希/密钥/凭据秘密、凭据库原始存储或导出、`Get-ChildItem -Recurse C:\`、无界事件查询、持续采样。
+- 凭据冲突 L0 只读取上述非秘密元数据与有界 SMB Operational 事件；不得调用 `net use`、`New-SmbMapping`、`Remove-SmbMapping`、`cmdkey /add`、`cmdkey /delete` 或访问远端 UNC 来验证，不得读取密码、哈希、DPAPI blob、LSA secret、凭据库原始存储或导出。
 - 伪只读：改名、复制到共享根、改变 ACL 的“临时测试”、修改共享路径或属性来验证访问、递归复制/导出整个共享内容。它们有副作用，不能算 L0。
 - 任何删除默认管理共享、全局开放 ACL、修改 SMB 签名/加密/SMB1、修改远程入口/防火墙的动作，均属于 L4 或需先审核的变更；L0 中只记录提案线索，不执行。
 
@@ -104,19 +106,21 @@ description: "Windows 共享与 ACL（Windows 10/11 桌面版，PowerShell 5.1 �
 - 单个外部命令墙钟上限取“组剩余预算”和 6 秒中的较小值；组剩余不足 4 秒时停止启动新探针；整轮剩余不足 8 秒时停止启动新组；达到 60 个顶层探针后停止追加，剩余项写入 `未检查(reason=probe-cap)` 或 `未检查(reason=budget<8s)`。
 - 每个探针记录：组/子项、实际耗时、探针计数、退出码/`$LASTEXITCODE`、stdout/stderr 截断、状态、关键字段或失败原因。不要用 `-ErrorAction SilentlyContinue` 吞掉权限/模块错误；错误分类后再继续不依赖该结果的后续探针。
 - 不重复用不同窗口刷同一结论；“输出少”不能推断“对象少”。G1–G7 的有界循环由脚本按表内对象上限截断，截断时把状态标为 `超时或部分完成` 或 `部分完成(reason=limit)`。
+- **G4.5 凭据冲突与多身份映射线索**是 G4 的子项：连接、映射、`cmdkey /list` 元数据与 SMB Operational 事件查询各计 1 个顶层探针，必须与 G4 共用 12 秒 / 8 探针上限；按 G4 剩余预算执行，放不下的项写 `未检查(reason=probe-cap)`，不得为它追加组预算，也不得使整轮超过 90 秒 / 60 探针。
 
 ### 2.4 输出截断、采集窗口与对象上限
 
 - 单命令 stdout **64 KiB 或 120 行**；stderr **16 KiB 或 40 行**；单组原样输出 **256 KiB**；原始证据总量 **1 MiB**；最终报告 **32 KiB 或 300 行**。截断写 `[truncated: stdout bytes=65536 limit=64KiB; lines=120]`，超时写 `[timeout: 6000ms]`。
-- 默认事件窗口 24 小时、单次最多 30 条；需要扩到 7 天时必须明确说明并继续受限。当前技能优先不发事件全表查询，只做必要的 SMB/共享审计事件补证。
-- 对象上限：共享 50、共享权限条目 200、NTFS ACL 路径 50、每条路径 ACE 200、路径祖先 20（深度 16）、会话 50、打开文件 50。超过任一项记 `超时或部分完成` 或 `部分完成(reason=limit)`，保留头尾和关键行索引。
+- 默认事件窗口 24 小时、SMB Operational 日志合计最多 30 条（不是每个通道各 30 条）；仅查询 `Microsoft-Windows-SMBClient/Operational`、`Microsoft-Windows-SMBServer/Operational` 中当前存在且可读的通道，只保留时间、事件 ID、级别、来源和脱敏线索。通道不存在、无权限或查询失败时单独记状态，不得写成“无事件/无冲突”；需要扩到 7 天时必须明确说明并继续受限，不做全表查询。
+- 对象上限：共享 50、共享权限条目 200、NTFS ACL 路径 50、每条路径 ACE 200、路径祖先 20（深度 16）、会话 50、打开文件 50、SMB 连接 50、SMB 映射 50、凭据目标元数据 20、SMB Operational 事件 30。超过任一项记 `超时或部分完成` 或 `部分完成(reason=limit)`，保留头尾和关键行索引。
 - 不把被截断的 ACL/共享清单当作完整对象集；在结论卡和报告里写明 `部分完成` 的实际范围。
 
 ### 2.5 脱敏与证据边界
 
-- `<redacted>`：口令/口令哈希、令牌、票据、私钥、API key、完整 UPN/邮箱、用户主目录及含用户名的路径段、远程客户端主机名/用户名、凭据材料；不读取 RecoveryKey、TPM owner auth 或其他秘密。
+- `<redacted>`：口令/口令哈希、令牌、票据、私钥、API key、完整 UPN/邮箱、用户主目录及含用户名的路径段、远程客户端主机名/用户名、SMB 连接/映射中的服务器/共享/本地与远端路径、凭据目标与用户名/域、`cmdkey` 原始输出、凭据材料；不读取 RecoveryKey、TPM owner auth 或其他秘密。
 - 本地账号名、组名、SID、共享名、服务名和策略名是必要的修复标识，可按最小必要保留；报告默认用 `<TAG>` 代替主机名，外部 IP/域名/UNC 目标按脱敏规则处理。会话的客户端主机名/用户名和打开文件完整路径一律脱敏。
-- 原始证据只存受控目录，记录创建时刻与 SHA256；报告只引用脱敏摘要和证据索引；报告采用 UTF-8 可读文本并注明采集时区。不要把原始 `Get-SmbOpenFile.Path`、`Get-SmbSession.ClientUserName` 或 `Get-SmbSession.ClientComputerName` 原样写进聊天或仓库。
+- 原始证据只存受控目录，记录创建时刻与 SHA256；报告只引用脱敏摘要和证据索引；报告采用 UTF-8 可读文本并注明采集时区。不要把原始 `Get-SmbOpenFile.Path`、`Get-SmbSession.ClientUserName`、`Get-SmbSession.ClientComputerName`、`cmdkey /list` 原始文本、SMB 连接/映射的原始目标或凭据目标元数据原样写进聊天或仓库。
+- `cmdkey /list` 只允许在内存中提取条目数量/类型等非秘密元数据，原始输出不得写盘、入库或进入聊天/报告；无法可靠解析（包括本地化未知）时记 `未检查` 或 `工具缺失(reason=parse)`，不得猜测或输出原始文本。
 - 证据目录创建与报告保存是报告产出；不对既有目录、共享或 ACL 做权限写入。需要修改证据目录 ACL 时，按 L1 受控变更处理。
 
 ---
@@ -144,7 +148,7 @@ Get-Date -Format o
 ```
 
 ```powershell
-foreach ($n in @('Get-SmbShare','Get-SmbShareAccess','Get-Acl','Get-LocalGroupMember','Get-SmbServerConfiguration','Get-SmbClientConfiguration','Get-SmbSession','Get-SmbOpenFile')) {
+foreach ($n in @('Get-SmbShare','Get-SmbShareAccess','Get-SmbConnection','Get-SmbMapping','cmdkey.exe','Get-WinEvent','Get-Acl','Get-LocalGroupMember','Get-SmbServerConfiguration','Get-SmbClientConfiguration','Get-SmbSession','Get-SmbOpenFile')) {
   $c = Get-Command $n -ErrorAction SilentlyContinue
   [pscustomobject]@{ Name = $n; Available = [bool]$c; Source = $(if ($c) { $c.Source } else { '' }) }
 }
@@ -152,6 +156,7 @@ foreach ($n in @('Get-SmbShare','Get-SmbShareAccess','Get-Acl','Get-LocalGroupMe
 
 - `whoami /priv` 可用于确认当前令牌是否具备备份/恢复等特权；它只记能力线索，不推断用户是否“有权做所有 ACL 操作”。
 - 若 `Get-SmbShare` 缺失，记录工具缺失；不得通过安装模块、启用服务或修改 SMB 配置“修复”工具。
+- `Get-SmbConnection`、`Get-SmbMapping`、`cmdkey.exe`、`Get-WinEvent` 还受当前用户令牌、模块、日志通道是否存在及输出语言影响；命令/通道不存在记 `工具缺失`，权限不足记 `无权限`，本地化解析失败记 `未检查(reason=parse)`。不得安装模块、改服务或建立远端连接补证；`cmdkey` 只允许 `/list`。
 - OS 为 Server 2022/2025 时在报告开头写 `未覆盖(reason=server_not_covered)`；Windows 11 无镜像时在动态测试状态中写未实测，静态命令仍可记录平台信息但不得写成已验收。
 
 ### 3.2 G1 本机 SMB 共享清单、类型与路径（10 秒 / 7 探针）
@@ -316,6 +321,50 @@ Get-LocalGroupMember -Group 'Administrators' -ErrorAction SilentlyContinue |
 - UAC 分裂令牌：同一管理员账号在提升与非提升会话中的令牌能力不同；不要把“组里有 Administrators”直接写成“当前会话有管理员权限”。
 - 本地账号/组清单最多 50 条；当前令牌组最多 20 条；发现列表截断时标 `超时或部分完成`。
 
+#### G4.5 凭据冲突与多身份映射线索
+
+在 G4 剩余预算内，只读当前用户可见的非秘密连接、映射和保存凭据目标元数据，并与 G6 的脱敏会话汇总交叉；不验证口令、不访问远端 UNC、不建立连接、不读取或导出秘密。连接、映射、`cmdkey /list` 和 SMB Operational 事件查询各计 1 个顶层探针，余量不足时按预算跳过并标记，不追加组预算。
+
+```powershell
+# 原始对象只留在内存；禁止输出原始 cmdkey 文本、ServerName、UserName、RemotePath。
+$conn = @(); $map = @(); $credRaw = @(); $credTargets = @()
+try { $conn = @(Get-SmbConnection -ErrorAction Stop | Select-Object -First 50) }
+catch { [pscustomobject]@{ Probe = 'SMB connection'; State = '无权限或未检查'; Reason = $_.Exception.Message } }
+try { $map = @(Get-SmbMapping -ErrorAction Stop | Select-Object -First 50) }
+catch { [pscustomobject]@{ Probe = 'SMB mapping'; State = '无权限或未检查'; Reason = $_.Exception.Message } }
+try {
+  $credRaw = @(& cmdkey.exe /list 2>&1)
+  $credTargets = @($credRaw | Where-Object { $_ -match '^\s*(Target|目标)\s*:' } | Select-Object -First 20)
+} catch { [pscustomobject]@{ Probe = 'cmdkey'; State = '无权限或未检查'; Reason = $_.Exception.Message } }
+
+$events = @()
+$eventErrors = @()
+$since = (Get-Date).AddHours(-24)
+foreach ($log in @('Microsoft-Windows-SMBClient/Operational','Microsoft-Windows-SMBServer/Operational')) {
+  if ($events.Count -ge 30) { break }
+  try {
+    $events += @(Get-WinEvent -FilterHashtable @{ LogName = $log; StartTime = $since } -MaxEvents (30 - $events.Count) -ErrorAction Stop)
+  } catch {
+    $eventErrors += [pscustomobject]@{ Channel = $log; State = '未检查'; Reason = [string]$_.Exception.Message }
+  }
+}
+
+# 身份与目标的关联只在内存中完成；报告只输出脱敏聚合和线索，不输出原始对象。
+[pscustomobject]@{
+  SmbConnectionCount = $conn.Count
+  SmbMappingCount = $map.Count
+  SavedCredentialTargetCount = $credTargets.Count
+  SmbEventCount = @($events | Where-Object { $_ -is [System.Diagnostics.EventLogEntry] }).Count
+  SmbEventState = $(if ($eventErrors.Count -eq 0) { '已检查' } else { '部分完成或未检查' })
+} | Format-List
+$eventErrors
+```
+
+- 判定只能用“多源交叉线索”：同一服务器/共享出现多个映射或身份、当前连接身份与保存凭据目标不一致、G6 会话汇总出现多身份线索，或 24 小时 SMB Operational 错误事件与上述对象/时间线相符。至少两组相互独立的证据才写“凭据冲突线索待核验”，单条 `cmdkey` 条目、单次登录失败或仅一个映射不能定性为冲突。
+- `cmdkey /list` 只提供非秘密目标元数据，不能验证口令是否有效；“存在保存凭据”不等于“当前正使用”或“发生攻击”。用户名、域、服务器/共享、映射路径和目标名只在内存中关联，报告写脱敏计数、类型或线索，不写原始值。
+- 空结果、无权限、工具缺失、日志通道不存在、本地化解析失败、查询超时必须分别记录，不得写成“无凭据冲突/无事件”。连接、映射、凭据目标或事件被截断时按 `超时或部分完成` / `部分完成(reason=limit)` 上报。
+- 禁止用 `net use`、`New-SmbMapping`、`Remove-SmbMapping`、`cmdkey /add`、`cmdkey /delete`、`Test-Path \\server\share` 或口令验证来做“确认”；禁止读取/导出密码、哈希、DPAPI blob、LSA secret、SAM/SECURITY 秘密或凭据库原始存储。删除映射、删除保存凭据、重建映射或调整 SMB 配置都退出 L0，按第 5 节分级、授权闸门与回滚条件执行。
+
 ### 3.6 G5 SMB 服务端/客户端安全配置（10 秒 / 7 探针）
 
 只读查看 SMB1/SMB2、签名、加密、阻止未加密访问、来宾/空会话线索以及服务端与客户端的差异。以当前 PowerShell 5.1 和 OS 实际返回属性为准，不伪造属性名；不建立 SMB 连接，不测试远程主机。
@@ -399,6 +448,7 @@ Get-NetTCPConnection -State Listen -LocalPort 445 -ErrorAction SilentlyContinue 
 | 本地控制台/进程访问 | 文件系统 ACL/属主/继承 + 当前令牌/组/特权 + UAC 提升状态 + 对象类型 | 只给当前令牌线索；不会用其他身份模拟 |
 | 管理共享/默认共享 | 共享类型、默认性、路径、共享级权限、NTFS ACL、服务与暴露面 | 默认性不等于风险；只列线索 |
 | IPC/Printer 等非磁盘共享 | 共享类型、用途与相关服务/权限 | 不套用磁盘共享 ACL；标 `不适用` 或单独说明 |
+| 凭据冲突/多身份映射 | SMB 连接/映射、非秘密保存凭据目标元数据、有界 SMB Operational 事件、G6 会话汇总（不得读取秘密） | 只读线索；不验证口令、不建立远端连接、不读凭据秘密或原始存储 |
 
 ### 4.2 必须并列判定的条件
 
@@ -409,14 +459,16 @@ Get-NetTCPConnection -State Listen -LocalPort 445 -ErrorAction SilentlyContinue 
 5. **有效访问**：没有访问检查 API、完整令牌/组展开或实际测试时，只写“当前令牌下可能/受限”，不写“已验证 getUserEffectiveAccess”。
 6. **路径与对象类型**：共享路径可能是重解析点、环境变量结果、挂载点或非 NTFS 卷；`Get-SmbShare.Path` 与最终对象、父目录权限分开记录。
 7. **状态与严重度分离**：异常只在命令成功执行且证据明确时使用；“关注/高疑点”不自动等于入侵。无权限、工具缺失、超时与未检查分别报告。
+8. **凭据与多身份映射**：连接、映射、保存凭据目标元数据、G6 会话汇总和 SMB Operational 事件必须至少两组独立来源相互印证；单一来源只能写“不确定/待核验线索”。错误码与事件是线索，不是根因定论。
+9. **凭据元数据最小化**：`cmdkey /list`、SMB 连接/映射中的身份、服务器、共享和路径只在内存中关联；报告只保留脱敏计数与线索类型，不得保存或复制原始 `cmdkey` 输出、凭据目标或秘密。
 
 ### 4.3 交叉验证顺序
 
 1. 先确认 G0 平台/令牌/工具/服务；若 Server 或非 Windows 桌面，写未覆盖边界。
 2. 确认 G1 对象清单并核对共享类型、路径存在性与本地/UNC 属性。
 3. 对同一磁盘共享并列 G2 共享权限与 G3 NTFS ACL/属主/继承；失败项保留状态。
-4. 用 G4 检视路径祖先链、重解析点、卷类型、当前令牌 SID/组线索和 UAC 状态。
-5. 用 G5 检视 SMB 服务端/客户端差异，用 G6 看会话和打开文件，用 G7 列异常/宽权限/暴露面交叉线索。
+4. 用 G4 检视路径祖先链、重解析点、卷类型、当前令牌 SID/组线索和 UAC 状态；在 G4 剩余预算内运行 G4.5，只保留非秘密连接/映射/凭据目标元数据与 SMB Operational 事件的脱敏摘要。
+5. 用 G5 检视 SMB 服务端/客户端差异，用 G6 看会话和打开文件，用 G7 列异常/宽权限/暴露面交叉线索；G4.5 的连接/映射/凭据目标摘要与 G6 会话汇总、有界事件时间线交叉后再下结论。
 6. G8 生成“已验证证据/待核验线索/盲区”，再决定 L0 补证、专项分流或 L1–L4 变更提案。
 
 ---
@@ -429,12 +481,14 @@ Get-NetTCPConnection -State Listen -LocalPort 445 -ErrorAction SilentlyContinue 
 |---|---|---|
 | **L0** | G0–G8 只读查询、只读 ACL/共享/会话读取、脱敏报告和受控证据摘要 | 默认授权；保持共享、ACL、服务与配置原样 |
 | **L1** | 受控导出/备份证据文件（例如将共享权限、ACL 字段或 SMB 配置摘要保存到专用目录），不修改系统配置 | 受控目录、访问限制、哈希/清理计划；按 `ops-change-safety` 流程 |
-| **L2** | 低影响单对象加固：为已确认对象追加/移除一条显式非继承 ACE，可立即回退且不影响登录/远程入口 | 精确对象、备份、三道闸门、独立复验；不带通配符 |
-| **L3** | 共享权限变更、继承/属主变更、共享增删、路径/重解析点相关修复、SMB 服务端配置或远程访问相关策略变更 | 精确对象、变更单、快照/备份、回滚、人工最终授权；影响远程入口时使用带外控制台 |
-| **L4** | 对 Everyone/Anonymous 全面开放、全局放宽 ACL、删除默认管理共享、启用 SMB1/关闭签名或加密、远程管理面或防火墙的无带外变更、批量/无界 ACL 更改 | 带外控制台 + 已验证快照/恢复点 + 可取消延时回滚 + 用户复述目标与风险 + 现场双确认；默认只生成提案 |
+| **L2** | 低影响单对象加固：为已确认对象追加/移除一条显式非继承 ACE，或仅删除当前用户一条已确认 SMB 映射（不删除保存凭据且可重建），可立即回退且不影响登录/远程入口 | 精确对象、备份、三道闸门、独立复验；不带通配符 |
+| **L3** | 共享权限变更、继承/属主变更、共享增删、路径/重解析点相关修复、SMB 服务端配置或远程访问相关策略变更；删除/重建保存凭据、持久映射、SMB 客户端配置或指定会话 | 精确对象、变更单、快照/备份、回滚、人工最终授权；影响远程入口时使用带外控制台 |
+| **L4** | 对 Everyone/Anonymous 全面开放、全局放宽 ACL、删除默认管理共享、启用 SMB1/关闭签名或加密、远程管理面或防火墙的无带外变更、批量/无界 ACL 更改；批量清凭据、跨用户清会话或批量改 SMB 安全配置 | 带外控制台 + 已验证快照/恢复点 + 可取消延时回滚 + 用户复述目标与风险 + 现场双确认；默认只生成提案 |
 
 - 级别存在歧义时按更严格者处理；管理员权限不等于已获用户授权；第 3 节的命令组本身不授权任何写入。
 - `Get-Acl` 读取是 L0；把 ACL 写成文件是 L1 受控导出，不混在只读探针中。工具、模块、服务或远程入口的写入都退出 L0。
+- 凭据冲突清理：仅删除当前用户一条已确认映射且不删除保存凭据，按 L2；删除/重建保存凭据、持久映射、SMB 客户端配置，或关闭指定会话，按 L3；批量清凭据、跨用户清会话、改 SMB1/签名/加密/来宾或远程入口，按 L4。至少要写明对象、当前值/目标值、备份、回滚和人工授权。
+- 口令、哈希、DPAPI blob、LSA secret、凭据库原始存储等秘密不能备份或恢复；删除保存凭据后只能由用户在受控会话重新输入。回滚只能恢复非秘密映射/配置元数据、重建连接并确认用户重新输入成功，不得写成“秘密已恢复”；删除映射导致共享访问或登录异常时立即停止并回滚已备份元数据。
 
 ### 5.2 三道闸门
 
@@ -446,6 +500,7 @@ Get-NetTCPConnection -State Listen -LocalPort 445 -ErrorAction SilentlyContinue 
 
 - 涉及远程访问面时，确认带外控制台当前位于修改路径之外，且不会依赖将要变更的共享、SMB、RDP、WinRM、SSH 或防火墙入口。
 - 涉及共享清空、权限放开、Everyone/Anonymous 变更或删除默认管理共享时，确认数据与用户影响；涉及路径/重解析点时，先确认目标对象与真实解析路径。
+- 涉及凭据删除/重建或映射清理时，先确认用户能在受控会话重新输入，且变更不会影响其他会话或服务账户；不得用登录尝试或口令验证来“确认”。备份只含非秘密元数据，失败后的恢复仍须用户重新输入和独立复验。
 - 缺少已批准备份/快照/带外控制/回滚时，保留提案与 `未执行/待确认`；不在原会话上继续叠加第二个高风险动作。
 - 失败即停：权限不足、读 ACL 异常、继承意外、对象类型不符、远程入口依赖或访问检查失败时，回滚当前唯一对象，不把未执行或回滚失败写成成功。
 
@@ -455,7 +510,7 @@ Get-NetTCPConnection -State Listen -LocalPort 445 -ErrorAction SilentlyContinue 
 
 本技能默认只读；只要后续动作会影响共享访问、SMB 服务、防火墙入站或远程管理面，就按以下顺序准备与执行，避免把操作者锁在机器之外。这里讨论的是已获人工授权并进入 `ops-change-safety` 流程后的变更；L0 报告不执行这些步骤。
 
-1. **保存 L0 基线**：先完成 G0、G1、G2、G3、G5、G6、G7，保存共享清单、共享权限、NTFS ACL、SMB 配置与远程入口基线。基线缺失时只写提案。
+1. **保存 L0 基线**：先完成 G0、G1、G2、G3、G4/G4.5、G5、G6、G7，保存共享清单、共享权限、NTFS ACL、SMB 配置、凭据冲突线索摘要与远程入口基线。基线缺失时只写提案。
 2. **准备带外控制台**：确认控制台不依赖将要修改的 SMB、RDP、WinRM、SSH、共享访问或防火墙入站路径；可以是虚拟化控制台、物理/KVM 控制台或其他已确认独立的本地通道。把“带外控制台可用”写进变更单，并在开始前验证一次。
 3. **创建/核对快照与恢复点**：动态测试 VM 使用命名快照 `pre-win-share-acl`；生产变更准备已验证的恢复点或系统备份。快照/恢复点名称、创建时间、容量与恢复测试结果都要记录。
 4. **注册可取消的延时回滚**：为本次唯一对象准备可取消的回滚任务或自动回滚计划，记录任务身份、权限、参数、触发时间、取消方式与日志路径。回滚任务不得依赖被修改的共享、SMB 或远程入口；执行前验证它能被查询和取消。
@@ -468,6 +523,7 @@ Get-NetTCPConnection -State Listen -LocalPort 445 -ErrorAction SilentlyContinue 
 - 修改共享权限或共享路径前，确认不会移除自己或运维依赖的访问路径；涉及远程管理面时，保留一个独立管理员登录通道。
 - 变更防火墙/远程管理配置属于 L3/L4 的高影响范围，必须使用带外控制台；本技能只读取共享/ACL 证据，不进行此类修改。
 - 变更 SMB1、签名、加密、来宾访问或空会话设置属于 L3/L4；不要把它当作“普通加固”直接套用。是否需要变更应由安全基线、兼容性评估和人工授权决定。
+- 删除保存凭据或清理映射前，确认用户能在受控会话重新输入，且不会影响其他会话、服务账户或独立访问路径；只重建本地映射与配置元数据，不通过远端 UNC 建连测试口令，秘密无法备份恢复。
 - 如果用户要求“立刻生效”“直接清空共享”，仍然先把对象、级别、影响、备份、带外和回滚条件写清；高风险操作进入 L4 确认，未获授权就保留提案。
 
 ---
@@ -480,8 +536,9 @@ Get-NetTCPConnection -State Listen -LocalPort 445 -ErrorAction SilentlyContinue 
 - **共享级权限**：每个共享的账号/组、AccessControlType、AccessRight，保留顺序与来源（本地账户、组或 SID）。遇到未解析 SID 要保留原始字符串，不替换成猜测名称。
 - **NTFS ACL**：对本地共享路径读取 `Get-Acl -LiteralPath`，保存精确 SDDL/ACL：Owner、Group、DACL、ACE 顺序、继承保护标志、继承/传播标志、`IsInherited`、`AccessControlType`。同时记录卷标、文件系统、采集时间和 SHA256。
 - **SMB 配置**：SMB 服务端/客户端当前可读配置摘要、SMB1 功能状态及读取权限状态。
+- **SMB 映射与保存凭据元数据**：当前用户可见的 SMB 连接/映射的本地路径、远端目标、状态、连接类型和保存凭据目标元数据（仅非秘密字段）；只写入受控备份目录并记录哈希。不要把 `cmdkey /list` 原始输出写入文件；不保存口令、哈希、DPAPI blob、LSA secret、凭据库原始存储/导出或任何秘密。
 - **远程入口**：共享/ACL 变更可能影响的远程管理入口、服务状态与带外控制可用性记录。
-- 原始备份含配置细节，只放受控目录；不保存口令、哈希、密钥、TPM owner auth、恢复密钥或凭据材料。
+- 原始备份含配置细节，只放受控目录；不保存口令、哈希、密钥、DPAPI blob、LSA secret、TPM owner auth、恢复密钥、凭据库原始存储或导出；非秘密目标元数据仅按上一条最小化保存。
 
 ### 7.2 受控备份示例（仅在已批准的 L1 阶段使用）
 
@@ -512,12 +569,14 @@ if ($localPath -and $localPath -notlike '\\*') {
 
 - 备份目录创建后按环境既定受控目录策略限制访问；如需额外改 ACL，按 L1 变更处理并留审计记录。
 - 备份完成后重新读取并核对关键字段；哈希文件与原始文件一同保存。备份不可读、哈希不符或对象不一致时，不进入写入阶段。
+- 凭据相关变更的备份只保留非秘密映射/配置和目标元数据索引，绝不保存 `cmdkey` 原始输出或秘密；回滚时由用户在受控会话重新输入保存凭据，不能把恢复秘密当作回滚步骤。
 
 ### 7.3 回滚原则
 
 - **共享配置**：按备份中的精确对象恢复；需要重新创建共享时，先核验该共享当前不存在或只存在已批准的变更，再按原名称、路径、类型、并发与属性恢复。共享级权限按备份逐条恢复，核对 Allow/Deny 与账号/SID。
 - **NTFS ACL**：使用精确恢复，不用 `icacls /reset`、通配符或全盘递归重置。可将备份 SDDL 转回 ACL 对象后应用到同一本地对象；属主、继承保护、DACL 顺序需一并核对。设置属主/特权操作需要相应权限，缺少权限时停止并报告。
 - **SMB 配置**：只恢复变更单列出的精确属性，记录旧值/新值，不把“恢复默认”当成回滚。
+- **SMB 映射与保存凭据**：按备份/变更单重建本地映射或客户端配置，恢复后由用户在受控会话重新输入保存凭据；不得导出、复制或猜测秘密，也不得用口令验证或远端 UNC 建连来“确认”。无法完成重输或独立复验时写明失败，不写成已恢复。
 - **对象级回滚**：一次只回滚一个对象。回滚后再次读取共享权限、NTFS ACL、属主、继承标志和关键 ACE，确认恢复到变更前基线；若回滚失败，保留失败现场并升级，不叠加新的修复。
 
 ### 7.4 复验标准
@@ -528,6 +587,7 @@ if ($localPath -and $localPath -notlike '\\*') {
 4. LanmanServer 服务状态、SMB 配置与必要远程入口与变更单一致；带外控制台和独立管理员会话均可复核。
 5. 未检查、无权限、工具缺失、超时或部分完成项已重新列出，没有被“验证成功”的表述覆盖。
 6. 测试对象或临时共享已清理，回滚任务已结束/取消，证据和审计日志完整，无未授权的后续操作。
+7. 凭据冲突相关变更后：确认映射/连接状态与批准结果一致，删除的保存凭据已由用户在受控会话重新输入并通过独立复核；报告和日志不含 `cmdkey` 原始文本、目标元数据、用户名/域、服务器/共享或映射路径；任一无法恢复时不写成功。
 
 ---
 
@@ -542,7 +602,7 @@ if ($localPath -and $localPath -notlike '\\*') {
 3. **共享证据表**：共享名、类型、路径（脱敏）、共享权限摘要、NTFS ACL 摘要、属主/继承、采集状态。
 4. **NTFS ACL/继承摘要**：关键 ACE、显式 Deny、未解析 SID、继承与传播标志；避免输出原始终极长 ACL。
 5. **路径链与重解析点**：祖先链、卷/文件系统、重解析点线索与未确认目标。
-6. **SMB 配置与使用摘要**：服务端/客户端差异、SMB1/签名/加密/来宾状态；会话与打开文件按脱敏摘要展示。
+6. **SMB 配置与使用摘要**：服务端/客户端差异、SMB1/签名/加密/来宾状态；会话与打开文件按脱敏摘要展示；凭据冲突线索只列脱敏连接/映射数量、多身份线索、保存凭据目标差异和 SMB Operational 事件时间线，不输出原始目标、用户名或 `cmdkey` 文本。
 7. **交叉发现与盲区**：宽权限、默认/隐藏共享、未解析身份、无权限/工具缺失/截断、未检查项。
 8. **L0–L4 风险分级与变更提案**（如有）。
 9. **证据索引与哈希**：脱敏摘要、采集时间、对象数量、命令退出码与状态。
@@ -555,12 +615,14 @@ if ($localPath -and $localPath -notlike '\\*') {
 - `Get-Acl` 成功不等于有效访问已验证；`Get-SmbShareAccess` 成功不等于 NTFS 权限安全。报告结尾明确未覆盖的域组、未知 SID、UAC 分裂、远程访问与文件系统限制。
 - `<redacted>` 字段用于口令/哈希、令牌、凭据、远程客户端主机名/用户名、含用户名的路径段等；不在报告正文输出原始 `Get-SmbOpenFile.Path` 或 `Get-SmbSession` 客户端身份。
 - 报告先给结论，再给证据表与附件索引；同一证据只引用一次，不在正文复制大段原始输出。
+- 凭据冲突只写“多源交叉线索/待核验/未检查”及脱敏计数；不得输出 `cmdkey` 原始文本、原始目标/用户名/域、服务器/共享名、映射远端路径或任何秘密。空结果、无权限、工具缺失、通道缺失和解析失败必须分别写明，不能汇总成“无冲突”。
 
 ### 8.3 变更提案模板
 
 | 字段 | 内容 |
 |---|---|
-| 对象 | 精确共享名/路径/SID/ACE/属性；不用通配符 |
+| 对象 | 精确共享名/路径/SID/ACE/属性，或映射/保存凭据目标的脱敏引用；不用通配符 |
+| 凭据恢复 | 删除/重建的映射或保存凭据目标、用户重新输入条件与独立复验方式；不保存或输出秘密 |
 | 目的 | 要解决的访问或安全需求，关联证据编号 |
 | 当前值 / 目标值 | 共享权限、NTFS ACE、属主/继承或 SMB 属性的精确差异 |
 | 风险级别 | L0–L4；有歧义取更严格者 |
@@ -572,7 +634,7 @@ if ($localPath -and $localPath -notlike '\\*') {
 
 ---
 
-## 9. 常见误判（24 条）
+## 9. 常见误判（28 条）
 
 1. **共享存在就可访问**：忽略 SMB 服务、网络/防火墙、登录、共享权限和 NTFS ACL。
 2. **把 `Get-SmbShareAccess` 当作 NTFS ACL**：共享权限与 NTFS 是两层不同对象。
@@ -598,17 +660,21 @@ if ($localPath -and $localPath -notlike '\\*') {
 22. **把 `Get-SmbShare.Path` 当作最终解析路径**：环境变量、junction、symlink、挂载点等重解析线索都要检查后再判断。
 23. **认为所有共享路径都有 NTFS ACL**：FAT/exFAT、非文件系统或其它卷类型可能不适用，需单独标注。
 24. **看完只读报告就直接修改 ACL/共享权限**：任何 >L0 动作都需级别判定、精确对象、备份/回滚、三道闸门和人工授权。
+25. **把 `cmdkey /list` 当密码、哈希或凭据导出工具**：它只提供非秘密目标元数据，不能验证或恢复口令；原始输出不得写入报告、仓库或磁盘。
+26. **没有当前 SMB 连接就认为没有保存凭据**：连接是瞬时状态，保存凭据可能在但未连接；连接、映射、目标元数据和 G6 会话必须交叉，空结果、无权限、解析失败或通道缺失不能写成“无凭据冲突”。
+27. **用 `net use`、`New-SmbMapping`、`cmdkey /add` 或访问 UNC 来“确认”凭据冲突**：这些动作建立连接、修改映射或凭据，属于 >L0；认证失败还可能触发锁定，不能用口令验证。
+28. **认为删除凭据后能从备份恢复秘密**：备份只保存非秘密映射/配置元数据；删除或重建保存凭据后需用户在受控会话重新输入并独立复核，恢复不了就保留失败与待确认。
 
 ---
 
 ## 10. Windows 基线与环境约束
 
 - 本技能针对 Windows 10/11 桌面版，按 PowerShell 5.1 兼容写法设计；当前测试资产为 Windows 10 Enterprise LTSC 2019，Windows 11 镜像当前不存在，Windows 11 未实测；Server 2022/2025 未覆盖。Server 专用共享栈、域控/AD/Entra 全局策略、DFS/NFS/Samba 与远程共享服务器不在本技能范围。
-- 依赖 Windows 自带的 SmbShare、Security、本地账户和文件系统能力；模块或 CIM provider 缺失时标 `工具缺失`，不安装模块、不改系统服务。
-- `Get-SmbShare`、`Get-SmbShareAccess`、`Get-SmbSession`、`Get-SmbOpenFile`、`Get-SmbServerConfiguration` 及 `Get-Acl` 都可能受当前令牌/权限影响；区分当前令牌、提升管理员会话和对象访问错误。
-- 路径使用 `-LiteralPath`，不越出本地卷边界；对重解析点只记录并限深，避免循环和跨界读取；不连接 UNC 远程路径，不建立一个共享映射。
-- 不依赖本地化文本解析；优先使用对象字段和 SID。域组和未解析 SID 保留原始值并标 `不确定`；不要把名称替换成猜测。
-- 不联网、不读取文件内容、不建立 SMB 连接、不读取 SAM/SECURITY/LSA 秘密、DPAPI、凭据库或恢复密钥。
+- 依赖 Windows 自带的 SmbShare、Security、本地账户、事件日志和文件系统能力；模块、cmdlet、`cmdkey.exe`、日志通道或 CIM provider 缺失时标 `工具缺失`，不安装模块、不改系统服务。
+- `Get-SmbShare`、`Get-SmbShareAccess`、`Get-SmbConnection`、`Get-SmbMapping`、`cmdkey.exe`、`Get-WinEvent`、`Get-SmbSession`、`Get-SmbOpenFile`、`Get-SmbServerConfiguration` 及 `Get-Acl` 都可能受当前令牌/权限影响；区分当前令牌、提升管理员会话和对象访问错误。
+- 路径使用 `-LiteralPath`，不越出本地卷边界；对重解析点只记录并限深，避免循环和跨界读取；不连接 UNC 远程路径，不建立一个共享映射。凭据只读白名单中的非秘密目标元数据与有界 SMB Operational 事件，不能导出原始 `cmdkey` 输出。
+- 不依赖本地化文本解析；优先使用对象字段和 SID。`cmdkey /list` 和事件字段解析不稳定时记 `未检查(reason=parse)`。域组和未解析 SID 保留原始值并标 `不确定`；不要把名称替换成猜测。
+- 不联网、不读取文件内容、不建立 SMB 连接、不读取 SAM/SECURITY/LSA 秘密、DPAPI blob、凭据库原始存储或恢复密钥；`cmdkey /list` 等白名单元数据只按最小必要在内存中处理。
 - 报告默认用 `<TAG>` 代替主机名；会话的客户端名/用户名和打开文件路径按脱敏规则处理。报告与聊天只展示最小必要证据。
 - 加载只授权 L0；任何共享、ACL、属主、继承、SMB 配置或远程入口写入都退出只读流程，按第 5 节分级与 `ops-change-safety` 执行。
 
@@ -616,8 +682,8 @@ if ($localPath -and $localPath -notlike '\\*') {
 
 ## 11. 与其他技能的衔接
 
-- **`ops-win-security-audit` G7**：安全审计只保留共享/远程管理面的摘要；需要共享权限、NTFS ACL、路径链与重解析点深挖时进入本技能，避免两边重复执行相同读取。
-- **`ops-win-host-triage` D14**：主机分诊给出共享/本地账户权限的系统级线索；本技能读取精确共享权限与 ACL 上下文。需要全机安全态势时回到安全审计。
+- **`ops-win-security-audit` G7**：安全审计只保留共享权限、凭据冲突线索与远程管理面的摘要；需要共享权限、NTFS ACL、路径链、重解析点或凭据/多身份映射深挖时进入本技能，避免两边重复执行相同读取。
+- **`ops-win-host-triage` D14**：主机分诊给出共享/本地账户权限的系统级线索；发现共享不可达、ACL 异常、凭据冲突或多会话身份矛盾时，本技能读取精确共享权限、ACL 与凭据冲突上下文。需要全机安全态势时回到安全审计。
 - **`ops-win-net-rescue`**：先区分网络可达性、路由、监听/防火墙与 SMB 层；本技能不把远程不可达直接归因于 ACL，也不进行远程连接测试。
 - **`ops-win-service-manager`**：LanmanServer/LanmanWorkstation 服务异常、启动类型或服务配置由服务管理技能定位；这里只读取服务状态作为共享可用性的交叉证据。
 - **`ops-change-safety`**：>L0 的共享、ACL、属主、继承、SMB 配置或远程入口变更交由变更安全技能；本技能提供对象、证据、级别、备份、回滚和复验条件，并由人工最终授权。
@@ -629,9 +695,9 @@ if ($localPath -and $localPath -notlike '\\*') {
 
 ## 12. 测试摘要与引用
 
-- 独立测试矩阵为 `docs/win-share-acl-test-matrix.md`，包含 T01–T12、静态实现状态、动态测试待执行的边界、统一夹具前缀 `ops-sa-test-`、快照 `pre-win-share-acl`、清理与残留核对要求。
+- 独立测试矩阵为 `docs/win-share-acl-test-matrix.md`，包含 T01–T14、静态实现状态、动态测试待执行的边界、统一夹具前缀 `ops-sa-test-`、快照 `pre-win-share-acl`、清理与残留核对要求。
 - 当前状态为**静态实现，动态测试未执行**：当前测试资产为 Windows 10 Enterprise LTSC 2019 VM；Windows 11 无镜像、未实测；Server 2022/2025 未覆盖。矩阵中的“通过标准”不代表动态 PASS。
-- 本地自检结果：`tools/ops-verify.ps1` **1390 项全部通过**；`tools/verify.ps1 -Boot` **4/4 全部通过**；`git diff --check` 与文本/PS1 编码检查通过。本轮未执行 `git commit` / `git push`。
-- 测试摘要：T01 干净基线与 L0 预算；T02 共享类型/路径；T03 共享权限；T04 NTFS ACL/属主/继承；T05 路径链/重解析点/非 NTFS；T06 身份与有效访问线索；T07 SMB 服务端/客户端配置；T08 会话/打开文件隐私；T09 无权限与工具缺失；T10 超时/预算/截断/探针上限；T11 L0–L4 与闸门；T12 备份/回滚/复验、快照与清理。
+- 本地自检结果：`tools/ops-verify.ps1` **2790 项全部通过**；`tools/verify.ps1 -Boot` **4/4 全部通过**；`git diff --check` 与文本/PS1 编码检查通过。本轮未执行 `git commit` / `git push`。
+- 测试摘要：T01 干净基线与 L0 预算；T02 共享类型/路径；T03 共享权限；T04 NTFS ACL/属主/继承；T05 路径链/重解析点/非 NTFS；T06 身份与有效访问线索；T07 SMB 服务端/客户端配置；T08 会话/打开文件隐私；T09 无权限与工具缺失；T10 超时/预算/截断/探针上限；T11 L0–L4 与闸门；T12 备份/回滚/复验、快照与清理；T13 凭据冲突只读诊断（白名单、脱敏、有界事件、空结果/无权限不误报、禁止建连）；T14 多会话/凭据冲突清理与边界验证（分级、授权闸门、回滚、秘密不备份、用户重输）。
 - 规范引用：`OPSskill/common/ops-change-safety/SKILL.md`、`OPSskill/common/ops-incident-report/SKILL.md`、`OPSskill/win/ops-win-security-audit/SKILL.md`、`OPSskill/win/ops-win-host-triage/SKILL.md`；本技能报告命名 `share_acl-WIN-<DATE>.md`，证据/备份位于 `%ProgramData%\ops-win-share-acl\`。
 - 已知边界：不覆盖 Windows Server 2022/2025 共享池、DFS/NFS/Samba、AD/Entra 全域策略、跨机访问或远程文件服务器；不执行任何共享/ACL/SMB 写入。需要修改时只生成 L1–L4 变更提案并等待人工授权。

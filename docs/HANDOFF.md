@@ -61,8 +61,8 @@
 | 测试矩阵 | `docs/win-update-rescue-test-matrix.md` | Windows 10/11 更新故障诊断独立测试矩阵（T01–T12，`pre-win-update-rescue` 快照与清理要求；2026-12-22 在 Windows 10 Enterprise LTSC 2019 隔离 VM 经 vmrun 执行，部分完成、未全量 PASS；Windows 11 未实测，Server 2022/2025 未覆盖） |
 | 技能（win） | `OPSskill/win/ops-win-security-audit/SKILL.md` | Windows 安全审计（`Windows安全审计.skill` / `WindowsSecurityAudit.skill`，`ops-win-security-audit`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.1；静态实现，动态测试未执行，无 Win11 镜像，Server 2022/2025 未覆盖 |
 | 测试矩阵 | `docs/win-security-audit-test-matrix.md` | Windows 10/11 本机安全态势审计独立测试矩阵（T01–T12，G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、远程保护/快照恢复；静态实现，未执行动态测试；当前无 Windows 11 镜像，Server 2022/2025 未覆盖） |
-| 技能（win） | `OPSskill/win/ops-win-share-acl/SKILL.md` | Windows 共享与 ACL（`Windows共享与ACL.skill` / `WindowsShareAcl.skill`，`ops-win-share-acl`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.1；静态实现，动态测试未执行，无 Win11 镜像，Server 2022/2025 未覆盖 |
-| 测试矩阵 | `docs/win-share-acl-test-matrix.md` | Windows 10/11 共享与 ACL 独立测试矩阵（T01–T12，G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、远程/快照恢复；静态实现，未执行动态测试；当前无 Windows 11 镜像，Server 2022/2025 未覆盖） |
+| 技能（win） | `OPSskill/win/ops-win-share-acl/SKILL.md` | Windows 共享与 ACL（`Windows共享与ACL.skill` / `WindowsShareAcl.skill`，`ops-win-share-acl`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 28 条误判，0.2.0-alpha.1；含 SMB 连接/映射与凭据冲突/多身份线索（仅非秘密元数据）；静态实现，动态测试未执行，无 Win11 镜像，Server 2022/2025 未覆盖 |
+| 测试矩阵 | `docs/win-share-acl-test-matrix.md` | Windows 10/11 共享与 ACL 独立测试矩阵（T01–T14，G0–G8、8 状态、预算/截断、脱敏、凭据冲突只读诊断与清理边界、L0–L4 闸门、远程/快照恢复；静态实现，未执行动态测试；当前无 Windows 11 镜像，Server 2022/2025 未覆盖） |
 | 技能（win） | `OPSskill/win/ops-win-process-manager/SKILL.md` | Windows 进程管家（`Windows进程管家.skill` / `WindowsProcessManager.skill`，`ops-win-process-manager`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.1；静态实现，动态测试未执行，无 Win11 镜像，Server 2022/2025 未覆盖 |
 | 测试矩阵 | `docs/win-process-manager-test-matrix.md` | Windows 10/11 本机进程诊断与控制门禁独立测试矩阵（T01–T12，G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、远程/快照恢复；静态实现，未执行动态测试；当前无 Windows 11 镜像，Server 2022/2025 未覆盖） |
 | 技能（win） | `OPSskill/win/ops-win-scheduler/SKILL.md` | Windows 计划任务管家（`Windows计划任务管家.skill` / `WindowsScheduler.skill`，`ops-win-scheduler`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.2；静态实现，动态测试未执行，无 Win11 镜像，Server 2022/2025 未覆盖 |
@@ -141,7 +141,7 @@ toolcheck-selftest: 63 项全部通过
 全部通过。
 ```
 
-内容自检（`tools/ops-verify.ps1`，当前断言数 **2776**）：`== 全部通过：2776 项检查`。
+内容自检（`tools/ops-verify.ps1`，当前断言数 **2790**）：`== 全部通过：2790 项检查`。
 
 安装器端到端（从零，profile 不存在；`-DshHome` 指向一次性目录以免污染真实 profile）：
 
@@ -483,6 +483,7 @@ powershell -ExecutionPolicy Bypass -File <repo>\tools\install-preset.ps1 `
 - **版本与计数**：`package.json` = `0.2.0-alpha.1`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；技能 25 份（common 4 / win 16 / linux 5），Windows 菜单 20、Linux 菜单 9、allskill 25。
 - **本地自检**：`tools/ops-verify.ps1` → `== 全部通过：1390 项检查`；`tools/verify.ps1 -Boot` → 4/4 全部通过；`git diff --check` 通过；编码检查通过（.ps1 为 UTF-8 with BOM，文本类无 BOM + LF）。未执行 `git commit` / `git push`。
 - **范围约束**：未修改 `package.json`、`engines.dsh`、`tools/verify.ps1`、`tools/win-provenance.ps1` 与其他现有技能正文（仅 `ops-bug-triage` 补 Windows 共享与 ACL 分流）。
+- **2026-12-24 阶段5补强（静态）**：`ops-win-share-acl` 新增 G4.5 凭据冲突与多会话/多身份映射线索的受限 L0 诊断（仅 `Get-SmbConnection`、`Get-SmbMapping`、`cmdkey /list` 非秘密元数据与有界 SMB Operational 事件；禁读秘密/导出、禁远端建连），并补齐 L2/L3/L4 清理分级、非秘密备份、用户重输与回滚边界；常见误判扩为 28 条；测试矩阵扩为 T01–T14（新增 T13/T14）。`ops-win-security-audit` §11、`ops-win-host-triage` D14、`ops-bug-triage` 已补交接/路由；README、RECOVERY_CONTEXT 同步。本轮不新增/合并技能，版本号、UI 版本、engines 与 40 技能总数未变；`ops-verify.ps1` **2790 项全部通过**、`npm run check` 通过、`verify.ps1 -Boot` 4/4 通过、`git diff --check` 通过；未启动测试 VM、未执行 T01–T14 动态测试、未 commit/push。
 
 ---
 

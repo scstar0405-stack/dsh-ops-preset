@@ -154,7 +154,7 @@ OPSskill/
 |---|---|
 | `verify.ps1` | 冷启动/启动验证，支持 `-Boot`；自动探测运行时，可用 `-DshRoot` / `-DshBin` / `-Node` 覆盖 |
 | `install-preset.ps1` | 把预设装进指定 profile（默认 `desktop`；会触发插件重载、刷新会话）；含旧包名迁移逻辑 |
-| `ops-verify.ps1` | 全量内容自检（当前断言数 **2776** 项，含技能/菜单/测试矩阵/编码检查） |
+| `ops-verify.ps1` | 全量内容自检（当前断言数 **2790** 项，含技能/菜单/测试矩阵/编码检查） |
 | `check-preset.mjs` | `npm run check` / `verify` 的校验入口 |
 | `archive-host-info.ps1` | `host_info-*.md` → Word/PDF 归档。Word COM 导出必须 **15 秒超时强杀 + 无头浏览器降级**（实测 Word COM 会挂死 40–79 秒无产物） |
 | `md2docx.py` | Markdown → docx（`python-docx`），保持代码块排版与源 `.md` 校验 |
@@ -246,6 +246,8 @@ OPSskill/
 > 2026-12-23 `0.2.0-alpha.2`：阶段 4 下一项 `ops-win-cluster-triage`（展示名 `Windows Server 故障转移群集排障.skill` / `WindowsFailoverClusterTriage.skill`）完成静态实现与本地自检；新增 12 节技能与独立 T01–T12 测试矩阵，同步 38 份技能计数（common 4 / win 22 / linux 12；Windows 26、Linux 16、allskill 38），`tools/ops-verify.ps1` **2565**，`tools/verify.ps1 -Boot` **4/4**；本轮不启动测试 VM、未执行动态测试；首批基线 Windows Server 2022/2025（WSFC 节点、Quorum/见证、群集网络、群集角色/资源、依赖、群集共享卷、事件与日志；Server Core 与 Desktop Experience 差异），Hyper-V/SQL Server/Exchange 应用级恢复不在首批，Windows Server 2016/2019 仅能力探测。
 >
 > 2026-12-23 `0.2.0-alpha.2`：阶段 4 下一项 `ops-win-hyperv-triage`（展示名 `Windows Server Hyper-V 排障.skill` / `WindowsHyperVTriage.skill`）完成静态实现与本地自检；新增 12 节技能与独立 T01–T12 测试矩阵，同步 40 份技能计数（common 4 / win 23 / linux 13；Windows 27、Linux 17、allskill 40），`tools/ops-verify.ps1` **2766**，`tools/verify.ps1 -Boot` **4/4**；本轮不启动测试 VM、未执行动态测试；首批基线 Windows Server 2022/2025（Hyper-V 宿主机/虚拟机、检查点、VHDX/AVHDX、虚拟交换机/网络、Integration Services、资源限额、Hyper-V 事件与 Worker；Server Core 与 Desktop Experience 差异），Windows Server 2016/2019 与 Win10/11 客户端仅能力探测，VMware/VirtualBox、K8s/k3s/LXC 与客体操作系统整体深度排障不纳入首批。
+>
+> 2026-12-24 `0.2.0-alpha.2`：阶段 5 `ops-win-share-acl` 静态补强，保持 40 技能（common 4 / win 23 / linux 13）不变；新增 G4.5 受限 L0 凭据冲突/多会话多身份映射线索（仅非秘密元数据与 24 小时内最多 30 条 SMB Operational 事件，禁读秘密/导出、禁远端建连），并同步 L2/L3/L4 清理分级、非秘密回滚与用户重输边界；常见误判 28 条，测试矩阵 T01–T14（新增 T13/T14）。同步 `ops-win-security-audit` §11、`ops-win-host-triage` D14 与 `ops-bug-triage` 交接路由；`tools/ops-verify.ps1` **2790**、`npm run check`、`tools/verify.ps1 -Boot` **4/4**、`git diff --check` 与编码检查通过；未启动测试 VM、未执行动态测试、未 commit/push。
 
 ---
 

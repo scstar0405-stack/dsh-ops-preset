@@ -244,6 +244,8 @@ Get-WinEvent -FilterHashtable @{LogName='Security'; Id=4624,4625,4634,4648; Star
 
 审计盲区要显式写：`Elevated=False` 时 `Security` 日志常见只读到部分事件；`SAM`/`SECURITY` 注册表键读不到属预期；`clash_verge_service` 这类第三方服务私有目录 ACL 拒绝，记「路径 + 报错原文 + 提权后补查命令」。
 
+**共享与凭据交接**：D14 只做账号、共享和会话的整机摘要。需要深挖共享权限、NTFS ACL/属主/继承、共享路径链/重解析点，或出现多会话/多身份映射、保存凭据与当前映射不一致等凭据冲突线索时，交 `ops-win-share-acl`；需要全机安全态势、Defender/防火墙/BitLocker 或安全日志深挖时，交 `ops-win-security-audit`。
+
 ---
 
 ## 判定阈值与分级（结论必须落到这张表上）

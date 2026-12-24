@@ -566,6 +566,7 @@ Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue |
 - `ops-win-net-rescue`：网络连通性、DNS、路由、代理、网关、DNS 分层诊断交网络急救；安全审计只保留本机暴露面和防火墙/监听摘要，不远程扫描。
 - `ops-win-update-rescue`：更新历史、KB、更新组件、真实待重启和补丁故障交更新急救；安全审计只取补丁/更新服务/待重启摘要，不安装/卸载补丁。
 - `ops-win-service-manager`：服务依赖、启动类型、恢复策略、服务账户/SCM 事件等生命周期排障交服务管理；安全审计只把服务状态与远程管理面做有限交叉。
+- `ops-win-share-acl`：共享权限、NTFS ACL/属主/继承、共享路径链与重解析点、有效访问、多会话/多凭据冲突与 SMB 连接/映射线索的深挖交共享与 ACL；安全审计只保留共享暴露面与远程管理面摘要，不重复枚举凭据目标或客户端映射。
 - `ops-win-adware-audit`：可疑安装、捆绑推广、启动项、快捷方式劫持线索交流氓清道夫；安全审计不把广告软件线索直接定为入侵。
 - `ops-win-newpc-check`：新机硬件、激活、BitLocker 密钥提醒、设备安全交新机验机；安全审计做账户/权限/日志/暴露面等完整安全态势。
 - `ops-win-process-provenance` / `ops-win-service-provenance` / `ops-win-task-provenance`：对高权限/自启/计划任务做来源与签名追溯；安全审计引用其结论并保留证据索引，不重复占用预算。
