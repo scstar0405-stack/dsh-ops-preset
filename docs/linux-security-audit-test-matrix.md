@@ -2,11 +2,11 @@
 
 > 对应技能：`OPSskill/linux/ops-linux-security-audit/SKILL.md`（`Linux安全审计.skill` / `LinuxSecurityAudit.skill`，slug `ops-linux-security-audit`）
 >
-> 版本基线：`0.2.0-alpha.2` · 目标系统：**Ubuntu 24.04.3 Server**（`ubuntu-24.04.3-live-server-amd64.iso`）· 首批范围：账户/组/sudoers、SSH 有效配置、登录与认证日志、监听端口、防火墙后端、MAC/内核参数、审计可见性、更新与待重启 · 当前阶段：静态实现 + 2026-12-23 隔离 Ubuntu 24.04.3 Server 动态验证（带限制；见第 8 节）
+> 版本基线：`0.2.0-alpha.2` · 目标系统：**Ubuntu 24.04.3 Server**（`ubuntu-24.04.3-live-server-amd64.iso`）· 首批范围：账户/组/sudoers、SSH 有效配置、登录与认证日志、监听端口、防火墙后端、MAC/内核参数、审计可见性、更新与待重启 · 当前阶段：静态实现 + 2026-12-23 隔离 Ubuntu 24.04.3 Server 动态验证（带限制；见第 8 节）+ 2026-12-25 L-06 补充只读批次（T03/T04 分支、T13 静态复核；见 §8.1）
 >
 > 当前技能计数口径（静态实现与 2026-12-23 动态同步核对后）：40 份 = common 4 / win 23 / linux 13；Windows 视图 27、Linux 视图 17、allskill 40。
 
-本矩阵定义 Linux 安全审计技能在隔离环境中的 T01–T13 验证。T01–T12 沿用既有静态设计与 2026-12-23 隔离 Ubuntu 24.04.3 Server VM 动态结果（含隔离夹具；结果与限制见第 8 节）；T13 为非 systemd 边界与 RHEL/SUSE 补丁能力探测/交接的静态设计，未执行动态。测试全过程遵循 12 节技能的 G0–G8、总预算 **90 秒**、顶层探针 **≤60** 条、**8 个统一状态**、L0–L4 风险分级、三道闸门、带外控制台、可验证快照、延时回滚与 `<redacted>` 脱敏规则。24 条误判的静态核对项见技能第 9 节及 T12。
+本矩阵定义 Linux 安全审计技能在隔离环境中的 T01–T13 验证。T01–T12 沿用既有静态设计与 2026-12-23 隔离 Ubuntu 24.04.3 Server VM 动态结果（含隔离夹具；结果与限制见第 8 节）；2026-12-25 L-06 补充只读批次覆盖 T03/T04 分支并完成 T13 静态复核（见 §8.1）；整体仍未全量动态 PASS。测试全过程遵循 12 节技能的 G0–G8、总预算 **90 秒**、顶层探针 **≤60** 条、**8 个统一状态**、L0–L4 风险分级、三道闸门、带外控制台、可验证快照、延时回滚与 `<redacted>` 脱敏规则。24 条误判的静态核对项见技能第 9 节及 T12。
 
 ## 1. 目标与边界
 
@@ -14,7 +14,7 @@
 - 只验证 L0 只读取证、证据分级、变更提案与门禁；测试主机、账号、日志、SSH 密钥和包状态均为隔离 VM 夹具，不使用真实生产账号或机密。
 - 全程不读取/输出口令哈希、私钥正文、令牌或完整 auth 日志；敏感夹具只用于验证 `<redacted>`。
 - RHEL/SUSE 只做工具、服务与能力探测，补丁明细交 `ops-linux-package-manager`；非 systemd 的单元/日志检查按不适用/未检查/工具缺失记录，不套用 systemctl/journalctl；Windows、Kubernetes/k3s、容器内全量审计、远程扫描不在首批范围。
-- 动态测试必须获得用户单独授权；2026-12-23 的 T01/T11/T12 已执行通过，T03/T04 存在**未执行**/不可见分支，T02–T10 其余按第 8 节记录，不得把局部覆盖写成全量动态通过。
+- 动态测试必须获得用户单独授权；2026-12-23 的 T01/T11/T12 已执行通过，T02–T10 其余按第 8 节记录；2026-12-25 L-06 补充只读批次覆盖 T03/T04 分支并完成 T13 静态复核（见 §8.1）；整体仍非全量动态 PASS。
 
 ## 2. 环境、快照与前置条件
 
@@ -192,3 +192,20 @@
 | T13 | 静态设计 | — | 静态设计·未执行动态 | — | — | 非 systemd 边界与 RHEL/SUSE 补丁明细交接；待授权后做动态验证 |
 
 > 说明：2026-12-23 的动态结果来自隔离 Ubuntu 24.04.3 Server VM（用户单独授权）。T03/T04 存在未执行或不可见分支，不得写成全量通过；完整过程、夹具与证据见 `H:\DSH\开发日志\dsh-ops-preset-阶段4实机动态验证-Ubuntu-P0安全审计与容器排障-2026-12-23_1340.md`。
+
+### 8.1 L-06 补充只读批次（2026-12-25）
+
+- **本批环境**：Ubuntu 24.04.3 LTS Server，内核 `6.8.0-155-generic`，systemd、OpenSSH 9.6p1；基线提交 `cee4a0dee4db91aa588f59cdbccf7569443cca25`，版本/UI/engines 与 40 技能不变。
+- **起始快照与环境偏差**：矩阵预设 `pre-linux-security-audit-03` 不存在；按本步授权使用现存干净快照 `pre-stage4-sec-container-20261223T1235`，未新建快照，偏差在此记录。测试后已恢复该快照并关闭 VM，`vmrun list` 为 `Total running VMs: 0`。
+- **证据目录**：`stage12-ubuntu-security-audit/out/`（正式报告与 T13 静态复核）、`out/vm-out/`（原始输出）、`scripts/`（只读/受控夹具脚本）。正式报告 `out/security-audit-LINUX-2026-12-25.md`，T13 复核 `out/t13-static-review.md`。
+- **边界**：仅 L0 只读与隔离 VM 临时夹具；未修改 SSH/账户/sudoers/防火墙/MAC/内核，未重启 sshd、未安装/升级/删除包、未执行远程扫描或 L4；未启动 Windows VM。
+
+| 用例 | 本批状态 | 证据与覆盖 | 限制 |
+|---|---|---|---|
+| T03 | 通过（补充覆盖） | `out/vm-out/10-t03-fixtures.out`、`11-t03-root.out`：plain/include 两种夹具的 6 个 `sshd -T` 上下文，Match/Include 可复核；真实有效配置与密钥元数据只读；`private_key_body_read=no` | 使用复制配置和本地上下文，不改真实 SSH 配置或重启 sshd |
+| T04 | 通过（补充覆盖，有限制） | `out/vm-out/12-t04-fixtures.out`、`13-t04-root.out`、`14-t04-read-user.out`：空/缺失/不可读/样例/轮转状态正确；500 行/425,176 B 大日志受行/字节上限（78 行/65,373 B）；`last`/`lastb`/24h journal 可见性与计数 | 未新构造成功/失败登录；真实 auth.log 行数随系统增长；普通用户 `lastb` 输出权限受限，不计作失败次数 |
+| T13 | 静态复核通过（动态未执行） | `out/vm-out/15-t13-static.out`：PID 1=systemd，systemctl/journalctl 存在，受限 PATH 下 tool_missing 不能证明非 systemd；dnf/zypper 缺失；补丁交接 `ops-linux-package-manager` | 真实非 systemd 与 RHEL/SUSE 主机未验证，不能宣称 T13 全量动态通过 |
+
+- **脱敏与截断**：合成哨兵在夹具中出现 1 次，脱敏副本中 0 次、`<redacted>` 标记 1 次；大日志读取触发上限；最终报告、矩阵与 H 日志使用占位符，不写实际主机/用户/IP/私钥正文。
+- **当前状态（2026-12-25 本批后）**：2026-12-23 的 T01/T11/T12 通过及其他历史记录保持不变；L-06 补充 T03/T04 分支并完成 T13 静态复核，但真实非 systemd、RHEL/SUSE、新登录事件及 L1–L4 未执行，**整体仍非全量动态 PASS**。未发现需修改 SKILL 代码的新缺陷。
+- 动态结果写入 H 日志与本表，不用静态检查或模拟数据替代真实 VM 结果。
