@@ -7,7 +7,7 @@ description: "Windows 共享与 ACL（Windows 10/11 桌面版，PowerShell 5.1 �
 
 ## 这是什么
 
-这是一份 **Windows 10/11 桌面本机 SMB 共享与 ACL 的 L0 只读取证与变更前置审计技能**。它回答四个问题：本机有哪些磁盘共享和共享路径；共享级权限与 NTFS ACL/属主/继承各自呈现什么；路径链、重解析点、当前令牌和本地身份线索是否足以支持结论；下一步是补 L0 证据、转入网络/服务/安全分流，还是形成带备份、回滚和复验的 L1–L4 变更提案。
+这是一份 **Windows 10/11 桌面本机 SMB 共享与 ACL 的 L0 只读取证与变更前置审计技能**。它回答四个问题：本机有哪些文件共享和共享路径；共享级权限与 NTFS ACL/属主/继承各自呈现什么；路径链、重解析点、当前令牌和本地身份线索是否足以支持结论；下一步是补 L0 证据、转入网络/服务/安全分流，还是形成带备份、回滚和复验的 L1–L4 变更提案。
 
 它只读本机，不遍历共享内容、不读取文件内容、不连接远程 SMB 服务器、不建立 UNC 或不使用共享连接、不做网络探测/漏洞利用/口令破解；不读取凭据秘密、凭据库原始存储/导出或恢复密钥，仅在白名单内读取 `Get-SmbConnection`、`Get-SmbMapping`、`cmdkey /list` 的非秘密元数据与有界 SMB Operational 事件；也不展开 Active Directory、Entra、DFS、NFS、Samba 或 Server 2022/2025 专属共享栈。遇到 Server 写 `未覆盖(reason=server_not_covered)`，不把桌面结论外推到 Server。
 
@@ -31,7 +31,7 @@ description: "Windows 共享与 ACL（Windows 10/11 桌面版，PowerShell 5.1 �
 | 方向 | 人话解释 | 关键证据组合 | 下一步 |
 |---|---|---|---|
 | **A. 未见用户共享或仅默认管理共享** | 共享清单可读，未见用户创建的数据共享，或仅有系统默认共享 | G1 共享/类型/路径 × G2 共享权限 × G6 会话 | 明写已检查范围；默认共享和系统共享单列，不据此判断整机安全 |
-| **B. 共享存在但当前不可用** | 共享路径缺失、对象类型非磁盘、服务未运行或文件系统不支持 | G0 服务状态 × G1 ShareType/Path × G3 文件系统 | 区分共享配置问题、服务问题与对象不适用；按网络/服务分流 |
+| **B. 共享存在但当前不可用** | 共享路径缺失、对象类型非文件共享、服务未运行或文件系统不支持 | G0 服务状态 × G1 ShareType/Path × G3 文件系统 | 区分共享配置问题、服务问题与对象不适用；按网络/服务分流 |
 | **C. 共享权限与 NTFS ACL 分层冲突** | 共享级权限与 NTFS 权限分别指向不同结论 | G2 共享权限 × G3 NTFS ACL × G4 路径链 × 账号/SID | 远程访问取更严格的重叠结果；本地访问看 NTFS，不做简单相加 |
 | **D. 权限宽泛或远程暴露线索** | Everyone/Users/Anonymous/Guest 等宽权限，或共享与远程入口同时暴露 | G2/G3 权限 × G6 会话/打开文件 × 外部网络/防火墙证据 | 列为风险线索；按敏感数据、网络入口和账号条件复核，不当作入侵定论 |
 | **E. 路径、重解析点或对象异常** | 共享路径为 junction/symlink/重解析点，祖先链异常，或路径指向异常位置 | G1 路径 × G3 属主/继承 × G4 祖先链/重解析点 | 确认目标对象与 NTFS 边界；修复路径前做快照与回滚设计 |
@@ -76,12 +76,12 @@ description: "Windows 共享与 ACL（Windows 10/11 桌面版，PowerShell 5.1 �
 
 | 状态 | 含义 | 本技能示例 |
 |---|---|---|
-| **正常** | 命令真实执行、对象完整且值符合当前基线 | G1 磁盘共享清单完整，G2 共享权限可读，G3 目标路径 NTFS ACL 可读，无截断 |
+| **正常** | 命令真实执行、对象完整且值符合当前基线 | G1 文件共享清单完整，G2 共享权限可读，G3 目标路径 NTFS ACL 可读，无截断 |
 | **异常** | 真实结果证明存在配置偏离或共享与 ACL 不一致，且证据明确 | 共享路径不存在；已知对象读取成功且权限状态与变更基线不一致；某项 ACL 被取消继承但仍有未解释的宽 ACE |
 | **不确定** | 有线索但缺少关键交叉证据，或证据矛盾 | 域组或未知 SID 无法解析；重解析点指向目标未确认；共享权限和 NTFS ACL 给出了不同信号 |
 | **未检查** | 未执行、预算耗尽、探针上限、范围外，且没有结果 | 剩余预算不足 8 秒，G7 未运行；记录 `未检查(reason=budget<8s)` |
 | **无权限** | 工具存在但当前令牌读取受限 | 标准用户读 `Get-SmbShareAccess` 被拒；`Get-SmbSession` 管理员权限不足；ACL 路径被拒绝 |
-| **不适用** | 对象在当前平台/对象类型上不适用，且有明确依据 | IPC/Printer 共享不适用磁盘共享 ACL；FAT/exFAT 路径不适用 NTFS ACL 语义 |
+| **不适用** | 对象在当前平台/对象类型上不适用，且有明确依据 | IPC/Printer 共享不适用文件共享 ACL；FAT/exFAT 路径不适用 NTFS ACL 语义 |
 | **工具缺失** | 所需命令、模块、CIM provider 或功能不存在 | `Get-SmbShareAccess` 模块缺失；`Get-LocalGroupMember` 不存在；卷查询 provider 缺失 |
 | **超时或部分完成** | 预算/超时/截断导致只取得部分结果，或组内子项部分失败 | 共享超过 50 条；共享权限超过 200 条；ACE 超过 200；命令超时；探查达到 60 个探针 |
 
@@ -161,7 +161,7 @@ foreach ($n in @('Get-SmbShare','Get-SmbShareAccess','Get-SmbConnection','Get-Sm
 
 ### 3.2 G1 本机 SMB 共享清单、类型与路径（10 秒 / 7 探针）
 
-只读枚举共享，最多 50 个，记录名称、范围、路径、描述、类型、并发上限、加密缓存等字段，并区分磁盘共享与非磁盘共享。`CurrentUsers` 等字段如果不支持，记录为不可用。
+只读枚举共享，最多 50 个，记录名称、范围、路径、描述、类型、并发上限、加密缓存等字段。`Get-SmbShare` 返回的 `ShareType` 是字符串：文件共享类型为 `FileSystemDirectory`（并兼容旧枚举的 `Disk`）；`InterprocessCommunication`、`Print`/`PrintQueue`、`CommunicationDevice`、`Unknown` 等是非文件共享，标 `不适用` 或单独说明，不进入文件共享权限/ACL/路径主流程，也不据此认定异常或恶意。`Win32_Share.Type` 的数字映射与 `Get-SmbShare` 不同，不能直接替代这里的字符串判断。`CurrentUsers` 等字段如果不支持，记录为不可用。
 
 ```powershell
 $shares = @(
@@ -175,8 +175,8 @@ $shares | Select-Object Name, ShareType, Path, Description, ConcurrentUserLimit
 
 ```powershell
 $pathRows = foreach ($s in $shares) {
-  if ($s.ShareType -ne 'Disk') {
-    [pscustomobject]@{ Name = $s.Name; ShareType = $s.ShareType; Path = $s.Path; Exists = $null; Note = '不适用：非磁盘共享' }
+  if ($s.ShareType -notin @('FileSystemDirectory', 'Disk')) {
+    [pscustomobject]@{ Name = $s.Name; ShareType = $s.ShareType; Path = $s.Path; Exists = $null; Note = '不适用：非文件共享' }
     continue
   }
   $exists = $false
@@ -188,16 +188,16 @@ $pathRows
 
 - `Get-SmbShare` 失败时，可用 `Get-CimInstance Win32_Share -ErrorAction Stop | Sort-Object Name | Select-Object -First 50 Name, Path, Description, Type, MaximumAllowed, AllowMaximum` 做有限补证；`Win32_Share.Type` 的数字映射与 `Get-SmbShare` 不同，报告中注明来源和映射不确定。
 - `net share` 只作为人工兜底，输出依赖本地化，不解析其文本；使用 `net share` 的组标 `超时或部分完成` 或 `不确定`，并写明原因。
-- 以 `$` 结尾的名称是隐藏共享属性，不是恶意结论；`ADMIN$`、`C$` 等默认管理共享单独列示，`IPC$` 等非磁盘共享标 `不适用`，并记录类型。
+- 以 `$` 结尾的名称是隐藏共享属性，不是恶意结论；`ADMIN$`、`C$` 等默认管理共享单独列示，`IPC$` 等非文件共享标 `不适用`，并记录类型。
 - 只读取路径字符串和存在性；不列出共享根下文件，不读取文件内容，不递归。
 
 ### 3.3 G2 共享级权限（10 秒 / 7 探针）
 
-对每个磁盘共享逐个读取共享级权限，最多 50 个共享、最多 200 条共享权限；明确 Allow/Deny、账号/组和权限级别。共享权限只影响通过 SMB 发起的网络访问，不等同于 NTFS ACL；本地文件访问不以共享权限为门禁。
+对每个文件共享逐个读取共享级权限，最多 50 个共享、最多 200 条共享权限；明确 Allow/Deny、账号/组和权限级别。共享权限只影响通过 SMB 发起的网络访问，不等同于 NTFS ACL；本地文件访问不以共享权限为门禁。
 
 ```powershell
 $sharePerms = New-Object System.Collections.ArrayList
-foreach ($s in ($shares | Where-Object { $_.ShareType -eq 'Disk' })) {
+foreach ($s in ($shares | Where-Object { $_.ShareType -in @('FileSystemDirectory', 'Disk') })) {
   try {
     $rows = @(Get-SmbShareAccess -Name $s.Name -ErrorAction Stop |
       Select-Object AccountName, AccessControlType, AccessRight)
@@ -221,10 +221,10 @@ $sharePerms | Format-Table -AutoSize
 
 ### 3.4 G3 NTFS ACL、属主与继承（12 秒 / 8 探针）
 
-对每个本地磁盘共享路径执行 `Get-Acl -LiteralPath`，最多 50 个路径、每条路径最多 200 个 ACE。提取属主、属组、继承保护标志、ACE 顺序、`IdentityReference`、`FileSystemRights`、`AccessControlType`、`IsInherited`、`InheritanceFlags` 与 `PropagationFlags`。只读 ACL，不读取文件内容，不施加 ACL，不把 `Get-Acl` 结果当成完整的有效访问结论。
+对每个本地文件共享路径执行 `Get-Acl -LiteralPath`，最多 50 个路径、每条路径最多 200 个 ACE。提取属主、属组、继承保护标志、ACE 顺序、`IdentityReference`、`FileSystemRights`、`AccessControlType`、`IsInherited`、`InheritanceFlags` 与 `PropagationFlags`。只读 ACL，不读取文件内容，不施加 ACL，不把 `Get-Acl` 结果当成完整的有效访问结论。
 
 ```powershell
-$targets = @($shares | Where-Object { $_.ShareType -eq 'Disk' -and $_.Path } | Select-Object -First 50)
+$targets = @($shares | Where-Object { $_.ShareType -in @('FileSystemDirectory', 'Disk') -and $_.Path } | Select-Object -First 50)
 $aclRows = New-Object System.Collections.ArrayList
 $aceRows = New-Object System.Collections.ArrayList
 foreach ($s in $targets) {
@@ -447,7 +447,7 @@ Get-NetTCPConnection -State Listen -LocalPort 445 -ErrorAction SilentlyContinue 
 | 远程 SMB 访问 | 共享级权限 + NTFS ACL + 账号/令牌/登录 + SMB 服务 + 网络与防火墙 + SMB 配置 | 只读取本机两套权限与配置；不实际建立远程连接 |
 | 本地控制台/进程访问 | 文件系统 ACL/属主/继承 + 当前令牌/组/特权 + UAC 提升状态 + 对象类型 | 只给当前令牌线索；不会用其他身份模拟 |
 | 管理共享/默认共享 | 共享类型、默认性、路径、共享级权限、NTFS ACL、服务与暴露面 | 默认性不等于风险；只列线索 |
-| IPC/Printer 等非磁盘共享 | 共享类型、用途与相关服务/权限 | 不套用磁盘共享 ACL；标 `不适用` 或单独说明 |
+| IPC/Printer 等非文件共享 | 共享类型、用途与相关服务/权限 | 不套用文件共享 ACL；标 `不适用` 或单独说明 |
 | 凭据冲突/多身份映射 | SMB 连接/映射、非秘密保存凭据目标元数据、有界 SMB Operational 事件、G6 会话汇总（不得读取秘密） | 只读线索；不验证口令、不建立远端连接、不读凭据秘密或原始存储 |
 
 ### 4.2 必须并列判定的条件
@@ -466,7 +466,7 @@ Get-NetTCPConnection -State Listen -LocalPort 445 -ErrorAction SilentlyContinue 
 
 1. 先确认 G0 平台/令牌/工具/服务；若 Server 或非 Windows 桌面，写未覆盖边界。
 2. 确认 G1 对象清单并核对共享类型、路径存在性与本地/UNC 属性。
-3. 对同一磁盘共享并列 G2 共享权限与 G3 NTFS ACL/属主/继承；失败项保留状态。
+3. 对同一文件共享并列 G2 共享权限与 G3 NTFS ACL/属主/继承；失败项保留状态。
 4. 用 G4 检视路径祖先链、重解析点、卷类型、当前令牌 SID/组线索和 UAC 状态；在 G4 剩余预算内运行 G4.5，只保留非秘密连接/映射/凭据目标元数据与 SMB Operational 事件的脱敏摘要。
 5. 用 G5 检视 SMB 服务端/客户端差异，用 G6 看会话和打开文件，用 G7 列异常/宽权限/暴露面交叉线索；G4.5 的连接/映射/凭据目标摘要与 G6 会话汇总、有界事件时间线交叉后再下结论。
 6. G8 生成“已验证证据/待核验线索/盲区”，再决定 L0 补证、专项分流或 L1–L4 变更提案。
@@ -532,7 +532,7 @@ Get-NetTCPConnection -State Listen -LocalPort 445 -ErrorAction SilentlyContinue 
 
 ### 7.1 备份对象
 
-- **共享配置**：每个磁盘共享的名称、ScopeName、Path、Description、ShareType、ConcurrentUserLimit、EncryptData、CachingMode、FolderEnumerationMode 等当前可读字段；记录采集时间、来源模块和截断情况。
+- **共享配置**：每个文件共享的名称、ScopeName、Path、Description、ShareType、ConcurrentUserLimit、EncryptData、CachingMode、FolderEnumerationMode 等当前可读字段；记录采集时间、来源模块和截断情况。
 - **共享级权限**：每个共享的账号/组、AccessControlType、AccessRight，保留顺序与来源（本地账户、组或 SID）。遇到未解析 SID 要保留原始字符串，不替换成猜测名称。
 - **NTFS ACL**：对本地共享路径读取 `Get-Acl -LiteralPath`，保存精确 SDDL/ACL：Owner、Group、DACL、ACE 顺序、继承保护标志、继承/传播标志、`IsInherited`、`AccessControlType`。同时记录卷标、文件系统、采集时间和 SHA256。
 - **SMB 配置**：SMB 服务端/客户端当前可读配置摘要、SMB1 功能状态及读取权限状态。

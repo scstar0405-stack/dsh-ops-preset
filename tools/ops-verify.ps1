@@ -762,6 +762,8 @@ foreach ($s in $skillSpec) {
     Check ("技能 {0} 含「{1}」" -f $name, $n) ($text.Contains($n))
   }
 }
+$winShareAclSkillForTypes = [IO.File]::ReadAllText((Join-Path $BundleRoot 'OPSskill\win\ops-win-share-acl\SKILL.md'), [Text.Encoding]::UTF8)
+Check 'Windows 共享与 ACL 文件共享类型回归：FileSystemDirectory/Disk allowlist 且移除 ShareType 单值 Disk 过滤' (($winShareAclSkillForTypes.Contains('FileSystemDirectory')) -and ($winShareAclSkillForTypes.Contains('InterprocessCommunication')) -and (-not ($winShareAclSkillForTypes -match "ShareType\s+-(?:eq|ne)\s+'Disk'")))
 $newPcSkillPath = Join-Path $BundleRoot 'OPSskill\win\ops-win-newpc-check\SKILL.md'
 if (Test-Path $newPcSkillPath) {
   $newPcSkill = [IO.File]::ReadAllText($newPcSkillPath, [Text.Encoding]::UTF8)
