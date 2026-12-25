@@ -1,10 +1,13 @@
 # ops-win-storage-manager 测试矩阵（T01–T14）
 
-- 适用范围：`ops-win-storage-manager` / `Windows存储管理.skill` / `WindowsStorageManager.skill`
-- 目标平台：**Windows 10/11 桌面本机**；**Windows Server 2022/2025 未覆盖**；**当前无 Windows 11 镜像，Windows 11 未实测**
-- Windows 10 隔离 VM 基线：PowerShell 5.1；后续动态测试使用独立 VM 与可验证的 `pre-win-storage-manager` 快照
-- 本阶段状态：**静态实现完成、独立测试矩阵已建立；动态测试尚未执行**。本页所有动态用例的结果默认未填写，不能以静态自检替代 VM 实测，也不写全量 PASS。
-- 当前没有 `v0.2.0-alpha.1` 发行版/Tag；当前版本为 `0.2.0-alpha.2`；版本与 `engines.dsh`（`>=0.2.2-rc.5 <=0.3.0-rc.5`）保持当前声明值。
+> 对应技能：`OPSskill/win/ops-win-storage-manager/SKILL.md`。本矩阵沿用 8 节结构，适用于 Windows 10/11 桌面本机磁盘、分区、卷、挂载、文件系统、SMART/Reliability、Storage Spaces 只读取证；Windows Server 2022/2025 未覆盖，当前没有 Windows 11 镜像，Windows 11 未实测。**W-06 已动态执行（管理员、PS5.1，Session 0），部分完成、未全量 PASS；无标准用户、单盘且无 Storage Spaces/故障/写夹具，T11/T12 仅验证 L0 无写与证据边界；无新增技能缺陷，逐项结果与证据见第 8 节。**
+
+- 设计基线：`0.2.0-alpha.1`；本次实测包：`0.2.0-alpha.3`（commit `19308ef1012c96b15ad3e44b685be0d2708949b5`）；`engines.dsh` 为 `>=0.2.2-rc.5 <=0.3.0-rc.5`（本轮未改版本号）。
+- 技能：`ops-win-storage-manager`（`Windows存储管理.skill` / `WindowsStorageManager.skill`）
+- 目标平台：Windows 10/11 桌面版，PowerShell 5.1 基线；预设动态测试快照 `pre-win-storage-manager`
+- 环境基线：PowerShell 5.1（管理员/非管理员会话）；2026-12-25 W-06 在 Windows 10 Enterprise LTSC 2019 隔离 VM 执行（实际使用既有快照 `pre-win-update-rescue`；`pre-win-storage-manager` 不存在），仅管理员 Session 0、PowerShell 5.1；无标准用户会话；本批仅用 PS5.1 执行，未重新预置 Node/DSH/pwsh，也未把先前批次记录当本批重验。
+- 当前状态：**W-06 已动态执行（管理员、PS5.1，Session 0），部分完成、未全量 PASS；无标准用户、Windows 11 未实测、Server 2022/2025 未覆盖、T11/T12 未演练 L1–L4**。逐项结果与证据见第 8 节，不写全量 PASS，不以静态检查冒充运行时验证。
+- 配套技能：`OPSskill/win/ops-win-storage-manager/SKILL.md`。
 
 ## 1. 测试目标与硬边界
 
@@ -18,7 +21,7 @@
 - 不执行初始化、格式化、分区/磁盘状态修改、文件系统修复、Storage Spaces 结构变更、驱动/固件、BitLocker/TPM 等写操作；这些只能作为 L1–L4 提案，经 `ops-change-safety` 三道闸门和人工最后授权后另行执行。
 - 不接管 `ops-win-newpc-check`、`ops-win-perf-triage`、`ops-win-sysdisk-clean`、`ops-win-fulldisk-clean`、`ops-win-share-acl`、`ops-win-security-audit`、`ops-win-service-manager` 的专项职责；测试要检查边界路由而不重复深挖其他技能。
 - 测试用对象和报告使用脱敏别名（如 `<redacted>`）；原始证据只保存在受控证据目录。
-- 测试期间不启动测试 VM；后续动态测试只在明确授权与镜像可用时进行，并使用 `pre-win-storage-manager` 快照。
+- 静态实现阶段不启动测试 VM；后续动态测试只在明确授权与镜像可用时进行，设计快照为 `pre-win-storage-manager`。W-06 为单独授权后的 L0 只读首轮，实际使用既有 `pre-win-update-rescue` 快照（`pre-win-storage-manager` 不存在），技能/探针不启动或切换 VM，见第 8 节。
 
 ## 2. 环境、权限与测试资产
 
@@ -64,7 +67,7 @@
 ### 3.2 平台与职责边界
 
 - Windows 10/11 桌面为主；Server 2022/2025 标为未覆盖。
-- 当前没有 Windows 11 镜像，Windows 11 未实测；动态测试尚未执行。
+- 当前没有 Windows 11 镜像，Windows 11 未实测；W-06 为 Windows 10 管理员 PS5.1、Session 0 首轮只读实测（部分完成、未全量 PASS，见第 8 节）。
 - `ops-win-newpc-check`：新机基线；本技能承接故障分层与门禁。
 - `ops-win-perf-triage`：I/O 性能；本技能用于分层交叉而非性能采样。
 - `ops-win-sysdisk-clean` / `ops-win-fulldisk-clean`：容量清理；本技能分流容量压力。
@@ -128,12 +131,45 @@
 - [ ] 清理测试生成的临时目录、会话、输出与脱敏证据；检查无残留任务/服务/脚本。
 - [ ] 清理后重新计算基线状态；若无法恢复，标记“超时或部分完成/异常”并写残余风险。
 
-## 8. 动态实测回填
+## 8. 动态实测结果回填（2026-12-25）
 
-- Windows 10 Enterprise LTSC 2019 隔离 VM：**尚未执行**；结果留待后续明确授权与测试资产齐备后回填。
-- Windows 11：**未实测**（当前无 Windows 11 镜像）。
-- Windows Server 2022/2025：**未覆盖**。
-- 动态测试回填字段：VM/快照、权限、T01–T14 实际结果、失败用例、8 状态覆盖、探针/耗时、截断/超时、脱敏与证据路径、清理与恢复验证、残余问题。
-- 当前只完成静态实现与本地结构自检；**不填全量 PASS**。静态自检结果与自检时间仅用于结构/编码/规则验证，不等同于存储故障动态验收。
+### 8.1 W-06：Windows 10（存储管理首轮只读批次）
 
-> 本矩阵只覆盖 L0 只读与变更门禁的设计验证；L1–L4 的真实写操作必须在独立变更流程中按 `ops-change-safety` 授权执行，并单独记录结果。
+- 批次/边界：W-06，覆盖 T01–T14 首轮只读；T11/T12 仅核对 L0 无写操作、evidence/backups 分离与门禁文案，未演练 L1–L4。仅 L0 只读；未执行初始化、格式化、分区、联机/只读、chkdsk/Repair-Volume、Storage Spaces、驱动/固件或 BitLocker/TPM 写操作；未构造多盘、离线/只读、数据卷/挂载路径、Storage Spaces 池、故障、标准用户、权限、长输出/超时等夹具。
+- 环境：Windows 10 Enterprise LTSC 2019（10.0.17763，zh-CN）；管理员令牌、Session 0 非交互（VMware guest operations），PowerShell 5.1.17763.2268（Desktop）；时区 China Standard Time（Offset 08:00:00，DST False）。无标准用户会话。本批仅用 PS5.1 执行，未重新预置 Node/DSH/pwsh，也未把先前批次的 DSH/pwsh 记录作为本批重验。
+- VM/快照：隔离 VM 实际使用既有快照 `pre-win-update-rescue`（预设 `pre-win-storage-manager` 不存在）。批次前由操作者带外启动；批后 `vmrun stop ... soft` 退出 0、`revertToSnapshot pre-win-update-rescue` 退出 0，`vmrun list` 返回 `Total running VMs: 0`；详见 `stage12-win10-p0/out/vm-w06-restore.txt`。
+- 正式运行与证据：
+  - 报告：`stage12-win10-p0/evidence/20261221T185939Z-S12W06/storage-WIN-2026-12-25.md`（79 行、7381 B，SHA256 `14E1F49D3ACCFC24F51AEC4F8F1D46CC609C05AB338F14B15ADCC41AD5002001`）。
+  - JSON：`stage12-win10-p0/evidence/20261221T185939Z-S12W06/w06-storage-S12W06.json`（31608 B，SHA256 `83AE45850A1438458F94163966FAF2AA60B553742A4CC4C8EF3CC8685AAA4B33`）；manifest：`w06-manifest-S12W06.txt`（565 B，SHA256 `2B1A40BB79D3D0BA156FF8C6A05F84C461B9356A7CEB13E77B0CBDF4B6B9B082`）。
+  - 探针 24/60，实际总耗时 4.33/90 秒；guest `2026-12-22T02:59:39+08:00`，host `2026-12-25T20:59:43+08:00`，时钟偏差 5375.8 分钟；总体判定 `部分完成（未全量 PASS）`、方向 `I`；JSON/report 脱敏命中均 0。
+- 结果：**部分完成，未全量 PASS**。G0–G8 状态：G0 正常（4/4，2.70s）、G1 不确定（4/8，0.47s）、G2 正常（3/8，0.16s）、G3 正常（2/8，0.12s）、G4 不确定（2/7，0.28s）、G5 不适用（3/7，0.15s）、G6 不确定（3/8，0.30s）、G7 不确定（1/6，0.01s）、G8 正常（2/4，0.07s）。
+- 观测：单个 NVMe 物理盘 64,424,509,440 B、GPT、Healthy/Online、启动+系统、非只读/离线；`Get-Partition` 4 个分区（Recovery 523,239,424；System 103,809,024；Reserved 16,777,216；C: 63,778,586,624）和 2,097,152 B 未分配；WMI 显示 3 分区且磁盘大小 64,420,392,960，缺 Reserved。C: NTFS 63,778,582,528 B、剩余 43,221,671,936 B；保留卷 NTFS 523,235,328 B；系统卷 FAT32 99,614,720 B；D: CD-ROM 0；C 卷比分区小 4,096 B。`fsutil dirty query C:` 为未损坏、`fsutil fsinfo volumeinfo C:` 为 NTFS/可读写。Reliability 对象存在：Temperature=30、Wear=0；读写错误计数和 PowerOnHours 为空，不能按健康外推。Storage Spaces 仅有 1 个 Primordial 池，0 虚拟盘/0 Tier。System 存储事件用 provider+Level+7 天 XPath，返回无匹配（0）；StorageSpaces-Driver/Operational 启用、记录 20、错误级 7 天 0；PnP 匹配 146、问题设备 3；服务链缺少 `storport`（驱动名而非服务名）。行/字节/对象截断自测为 True。
+- 备注：本批为只读、无故障/写夹具、单盘/无 Storage Spaces、无标准用户；`Get-Partition` 与 WMI 的保留分区差异按不确定保留。无新增 SKILL 功能缺陷；W-06 通过项与未覆盖项见下表。
+
+| 用例 | 本轮状态 | 说明 |
+|---|---|---|
+| T01 | 部分通过 / 未检查 | 管理员 Session 0、Windows 10 工作站、PS5.1、工具齐全；无标准用户会话；Windows 11/Server 未覆盖。 |
+| T02 | 部分通过 / 未检查 | 行/字节/对象上限自测通过；未构造真实大对象、长输出和命令超时夹具。 |
+| T03 | 部分通过 / 不确定 | 单盘基线：Get-Partition 4 分区（含 Reserved）、WMI 3 分区；2 MiB 未分配；无多盘/离线/只读夹具。 |
+| T04 | 部分通过 / 正常 | C:/保留卷/系统卷/DVD 可区分；无盘符卷不判丢失；无数据盘、挂载路径和 FAT32/exFAT 数据卷变体。 |
+| T05 | 部分通过 / 正常 | C: fsutil dirty query 为未损坏、fsinfo 为读写；无 dirty/只读/结构故障夹具。 |
+| T06 | 部分通过 / 不确定 | Reliability 对象存在；Temperature=30、Wear=0；读写错误计数和 PowerOnHours 为空；仅 1 个虚拟物理盘。 |
+| T07 | 通过（不适用） / 不适用 | 无用户 Storage Spaces 池/虚拟盘/StorageTier；仅 Primordial 池。 |
+| T08 | 部分通过 / 不确定 | System XPath 无匹配事件；Storage Spaces 通道启用的错误级查询无事件；PnP 与存储服务仅作线索；无故障夹具。 |
+| T09 | 部分通过 / 未检查 | 所需 cmdlet 均存在；无标准用户/隐藏模块/超时夹具；storport 服务名不存在。 |
+| T10 | 部分通过 / 不确定 | 仅完成单盘容量/布局/卷/文件系统基线交叉；未构造五类故障、冲突证据或 24 误判场景。 |
+| T11 | 部分通过 / 未检查 | 本脚本只调用 L0 查询并写 evidence；未执行任何 L1–L4 写操作；门禁文案未做动态变更演练。 |
+| T12 | 部分通过 / 未检查 | evidence/backups 分离；backups 当前为空；未执行 L1–L4 备份/回滚/复验；批次后已恢复快照并见外层恢复记录。 |
+| T13 | 部分通过 / 未检查 | 使用 provider+Level+时间窗 XPath，0 条匹配；Storage Spaces 通道 enabled、记录 20、错误级 7 天 0；无 >30 无关事件或受限会话夹具。 |
+| T14 | 部分通过 / 不确定 | 未发现介质错误事件或健康异常；Reliability 读写错误计数为空；未运行 chkdsk，不能把缺失计数当健康。 |
+
+### 8.2 未执行环境与限制
+
+- 标准用户会话、Windows 11、Windows Server 2022/2025、L1–L4 写操作、多盘/大容量未分配/离线/只读/Storage Spaces 池/故障/权限/长输出/超时夹具均未执行。
+- 本批仅使用管理员 Session 0 的 Windows PowerShell 5.1；未重新预置 Node/DSH 0.3.0-rc.5/PowerShell 7，也未把先前批次的 DSH/pwsh 记录当作本批重验。
+- 实际快照为 `pre-win-update-rescue`，未建立 `pre-win-storage-manager`；W-06 无新增 SKILL 功能缺陷，缺口主要来自环境权限、单盘、无池/无故障夹具和只读边界。
+- 后续复测需补齐标准用户/无权限分支、多盘/离线/只读/数据卷/Storage Spaces 池与故障夹具、规模与故障注入、L1–L4 门禁和备份复验；Windows 11、Server 2022/2025 未实测/未覆盖。
+
+---
+
+**边界声明**：本矩阵为 `ops-win-storage-manager` 的配套测试矩阵；2026-12-25 W-06 已在 Windows 10 Enterprise LTSC 2019 隔离 VM 完成 T01–T14 的 L0 只读首轮，部分完成、未全量 PASS（实际使用 `pre-win-update-rescue` 快照；无标准用户、单盘/无 Storage Spaces、无故障与写夹具，T11/T12 未演练 L1–L4；无新增技能缺陷）。Windows 10/11 是目标平台；Windows 11 未实测，Server 2022/2025 未覆盖。技能/探针不启动或切换测试虚拟机，不触碰受保护目录，不使用 `git commit` / `git push`。
