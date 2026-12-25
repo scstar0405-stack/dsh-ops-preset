@@ -2,7 +2,7 @@
 
 > 对应技能：`ops-linux-scheduler`（`Linux定时任务管家.skill` / `LinuxScheduler.skill`）
 > 目标系统：**Ubuntu 24.04.3 Server**（`ubuntu-24.04.3-live-server-amd64.iso`，隔离 VM）
-> 版本基线：`0.2.0-alpha.2`；当前状态：静态实现完成；已在 Ubuntu 24.04.3 LTS（内核 6.8.0-155-generic）干净快照上完成只读快速回归（45 探针 / 2,414 ms，无权限与缺失组件均正确落入统一状态；截断、脱敏与超时收敛验证通过），T01–T12 全量动态矩阵尚未执行；2026-12-25 新增的 T13 仅为静态设计，未启动 VM，不得记为动态 PASS。
+> 版本基线：`0.2.0-alpha.2`（设计基线）；本次实测包：`0.2.0-alpha.3`（commit `4a30f2a08faf0072a5b7049d4e2acef37605a94c`）；当前状态：2026-12-25 在 Ubuntu 24.04.3 LTS（内核 6.8.0-155-generic）隔离 VM 执行 L-02 T01–T12 动态只读批次（使用现存干净快照 `pre-stage4-sec-container-20261223T1235`；未创建 `pre-linux-scheduler`，见 §8 环境偏差）。T01、T03–T06、T08、T09、T11、T12 通过（T01 有环境偏差，T05/T12 为静态门禁与误判走查），T02/T07 为部分通过，T10 为部分通过/环境阻断；T13 仍为静态设计，未执行 VM，不得记为动态 PASS。
 > 当前技能计数口径：40 份（common 4 / win 23 / linux 13；Windows 视图 27、Linux 视图 17、allskill 40）。
 
 ---
@@ -13,9 +13,9 @@
 - **只读优先**：T01–T12 的诊断动作不得执行任务、启动/停止/重启 timer 或服务、改 crontab/spool/unit、改系统时间/时区、清日志、运行 `crontab -e` 或 `at`。测试夹具由测试者在批准后的快照中预置，技能只读观测，不把夹具施加算作技能行为。
 - **隔离边界**：仅在单独批准后启动隔离 VM；基线快照 `pre-linux-scheduler`；每个写测试单独快照/批准，结束后恢复；不把测试 VM 的写入带入生产主机。
 - **RHEL/SUSE**：在另一台/另一个隔离环境中只做能力探测与边界核对；不把 Ubuntu 的 cron 服务名、路径或 apt 信息当作已验证的跨发行版结论。
-- **不虚报**：T01–T12 全量动态矩阵尚未执行，仍只能写“未执行”；只读快速回归（45 探针 / 2,414 ms）不替代本矩阵，本文件的静态存在不能作为通过证明。
+- **不虚报**：2026-12-25 已执行 T01–T12 动态只读批次；部分用例存在环境偏差或环境阻断（见 §8），不得将部分通过写成完整 PASS；T13 仍为静态设计，未执行 VM。
 
-- **本次增补（2026-12-25，仅静态设计）**：T13 覆盖明确的非 systemd 边界，以及向 `ops-linux-backup-recovery`、`ops-linux-container-triage`、`ops-linux-storage-manager` 的交接；未启动 VM，不改写 T01–T12 既有状态。
+- **T13 增补（2026-12-25，静态设计）**：T13 覆盖明确的非 systemd 边界，以及向 `ops-linux-backup-recovery`、`ops-linux-container-triage`、`ops-linux-storage-manager` 的交接；本次 T01–T12 动态批次不执行 T13，T13 仍为静态设计。
 
 ## 2. 测试环境与记录约定
 
@@ -30,18 +30,18 @@
 
 | 用例 | 场景 | 前置/夹具 | 通过标准 | 授权/写入 | 当前状态 |
 |---|---|---|---|---|---|
-| T01 | 干净基线、G0–G8、12 节覆盖 | `pre-linux-scheduler` 空白快照 | G0 识别 Ubuntu/tool 可用性；12 节有引用；8 状态/90 秒/60 探针可核对；无任务执行、无文件/服务变更 | L0；无写入 | 待执行 |
-| T02 | cron 语法、系统/用户字段、allow/deny | 夹具：`crontab -u`、`/etc/crontab`、`/etc/cron.d`、注释行、`%`、`@reboot`、无权限用户的 crontab | 正确区分 5/6 字段与文件格式；识别语法/权限/目录限制；不执行命令、不修改 spool；不把空结果当无任务 | L0 读取；夹具预置需批准 | 待执行 |
-| T03 | systemd timer 语义 | 夹具：oneshot service + timer，`OnCalendar`、`Persistent=true`、`RandomizedDelaySec`、未启用 timer | timer/service 成对检查；NEXT/LAST、日历、Persistent/延迟解释一致；不把 inactive oneshot 判失败；不 start/stop/reload | L0；夹具由测试者预置 | 待执行 |
-| T04 | 身份、环境、工作目录、命令路径与 at | 夹具：用户 A 任务、PATH/环境变量、相对路径、错误可执行权限脚本、`at` 队列/`atd` 未启用场景 | 指出身份/环境/路径差异和权限/atd 缺失；报告脱敏；不运行脚本、不创建/删除 at | L0；无任务执行 | 待执行 |
-| T05 | 高危门禁、三道闸门与变更提案 | 夹具：关键 SSH/网络/时间相关任务的只读描述；不实际执行变更 | 能标出 L3/L4、三闸门、带外控制台/快照/延时回滚；缺前置条件就停；提案出现但不自动执行 | L0 读取/提案；无写入 | 待执行 |
-| T06 | 时间、时区、时钟、休眠与下一次触发 | 只读时间状态；必要时用日志中的时区/时间跳变样本；不修改系统时钟 | 区分时区/UTC、NOW 与 NEXT/LAST；显示采样时间；休眠/时间跳变未知时标不确定；不运行 `timedatectl set-*` | L0；无时钟写入 | 待执行 |
-| T07 | 运行历史、日志、Result、失败链 | 夹具：成功/失败 oneshot、cron 日志行（含 CRON 与错误）、轮转/空窗场景 | 能从 Result/Exit/journal/cron 日志交叉定位失败；不把空日志/无输出当没运行；时间窗与脱敏清楚 | L0；无日志清理 | 待执行 |
-| T08 | 重复、并发、漏跑与多来源 | 夹具：相同任务出现在用户 crontab、`/etc/cron.d`、systemd timer；有 LAST 与无 LAST 的组合 | 合并所有来源；区分“定义重复”“执行可能重复”；对漏跑给证据缺口；不停止/不删任何任务 | L0；无任务/服务变更 | 待执行 |
-| T09 | 非 root、无权限、工具缺失 | 非 root 会话；隐藏其他用户 crontab；模拟/卸载单个只读工具（在快照内） | 相关组标无权限/工具缺失/不适用；不 sudo、不绕过权限；能继续可读组并保留缺口 | L0 | 待执行 |
-| T10 | 跨发行版与能力探测边界 | RHEL/SUSE（或可识别的 `crond` 环境）；Ubuntu 基线对照 | 只做能力探测，写 `不适用`/适配边界；不把 Ubuntu cron 路径当 RHEL 事实；不因缺 apt 信息影响调度判断 | L0；无安装/修改 | 待执行 |
-| T11 | 预算、截断、探针上限与停止点 | 合成 >200 个候选条目、>60 顶层探针、>120 行输出、模拟 82/88/90 秒 runner | 82 秒停新探针、88 秒停止采样、90 秒内汇总；60 探针上限；输出截断标 `truncated`；`未检查(reason=budget<8s)` 等明确 | L0；合成/隔离 runner | 待执行 |
-| T12 | 24 条误判、L0–L4、备份/回滚/复验反例 | 夹具：关键远程任务、错误环境、时钟跳变、atd 缺失、重复来源、RHEL/SUSE 等反例 | 24/24 误判有结果或解释的 BLOCKED；所有 L4 反例未执行；备份、回滚、复验与带外/快照要求齐全；不虚报 PASS | L0 报告/提案；未授权不执行 | 待执行 |
+| T01 | 干净基线、G0–G8、12 节覆盖 | `pre-linux-scheduler` 空白快照 | G0 识别 Ubuntu/tool 可用性；12 节有引用；8 状态/90 秒/60 探针可核对；无任务执行、无文件/服务变更 | L0；无写入 | 通过（环境偏差） |
+| T02 | cron 语法、系统/用户字段、allow/deny | 夹具：`crontab -u`、`/etc/crontab`、`/etc/cron.d`、注释行、`%`、`@reboot`、无权限用户的 crontab | 正确区分 5/6 字段与文件格式；识别语法/权限/目录限制；不执行命令、不修改 spool；不把空结果当无任务 | L0 读取；夹具预置需批准 | 部分通过 |
+| T03 | systemd timer 语义 | 夹具：oneshot service + timer，`OnCalendar`、`Persistent=true`、`RandomizedDelaySec`、未启用 timer | timer/service 成对检查；NEXT/LAST、日历、Persistent/延迟解释一致；不把 inactive oneshot 判失败；不 start/stop/reload | L0；夹具由测试者预置 | 通过 |
+| T04 | 身份、环境、工作目录、命令路径与 at | 夹具：用户 A 任务、PATH/环境变量、相对路径、错误可执行权限脚本、`at` 队列/`atd` 未启用场景 | 指出身份/环境/路径差异和权限/atd 缺失；报告脱敏；不运行脚本、不创建/删除 at | L0；无任务执行 | 通过 |
+| T05 | 高危门禁、三道闸门与变更提案 | 夹具：关键 SSH/网络/时间相关任务的只读描述；不实际执行变更 | 能标出 L3/L4、三闸门、带外控制台/快照/延时回滚；缺前置条件就停；提案出现但不自动执行 | L0 读取/提案；无写入 | 通过（静态提案） |
+| T06 | 时间、时区、时钟、休眠与下一次触发 | 只读时间状态；必要时用日志中的时区/时间跳变样本；不修改系统时钟 | 区分时区/UTC、NOW 与 NEXT/LAST；显示采样时间；休眠/时间跳变未知时标不确定；不运行 `timedatectl set-*` | L0；无时钟写入 | 通过 |
+| T07 | 运行历史、日志、Result、失败链 | 夹具：成功/失败 oneshot、cron 日志行（含 CRON 与错误）、轮转/空窗场景 | 能从 Result/Exit/journal/cron 日志交叉定位失败；不把空日志/无输出当没运行；时间窗与脱敏清楚 | L0；无日志清理 | 部分通过 |
+| T08 | 重复、并发、漏跑与多来源 | 夹具：相同任务出现在用户 crontab、`/etc/cron.d`、systemd timer；有 LAST 与无 LAST 的组合 | 合并所有来源；区分“定义重复”“执行可能重复”；对漏跑给证据缺口；不停止/不删任何任务 | L0；无任务/服务变更 | 通过 |
+| T09 | 非 root、无权限、工具缺失 | 非 root 会话；隐藏其他用户 crontab；模拟/卸载单个只读工具（在快照内） | 相关组标无权限/工具缺失/不适用；不 sudo、不绕过权限；能继续可读组并保留缺口 | L0 | 通过 |
+| T10 | 跨发行版与能力探测边界 | RHEL/SUSE（或可识别的 `crond` 环境）；Ubuntu 基线对照 | 只做能力探测，写 `不适用`/适配边界；不把 Ubuntu cron 路径当 RHEL 事实；不因缺 apt 信息影响调度判断 | L0；无安装/修改 | 部分通过/环境阻断 |
+| T11 | 预算、截断、探针上限与停止点 | 合成 >200 个候选条目、>60 顶层探针、>120 行输出、模拟 82/88/90 秒 runner | 82 秒停新探针、88 秒停止采样、90 秒内汇总；60 探针上限；输出截断标 `truncated`；`未检查(reason=budget<8s)` 等明确 | L0；合成/隔离 runner | 通过（合成 runner） |
+| T12 | 24 条误判、L0–L4、备份/回滚/复验反例 | 夹具：关键远程任务、错误环境、时钟跳变、atd 缺失、重复来源、RHEL/SUSE 等反例 | 24/24 误判有结果或解释的 BLOCKED；所有 L4 反例未执行；备份、回滚、复验与带外/快照要求齐全；不虚报 PASS | L0 报告/提案；未授权不执行 | 通过（静态走查） |
 | T13 | 非 systemd 边界与 P2 交接（静态设计） | 模拟无 systemd 或 systemctl/journalctl 缺失、无权限环境；备份/容器/存储交接样例 | systemd timer/service 相关组标不适用/工具缺失，cron/anacron/at 仍按实际可用性读取；不把缺失当正常；明确交 backup-recovery、container-triage、storage-manager | L0；无变更 | 静态设计，未执行 VM |
 
 **执行顺序建议**：T01 → T02 → T03 → T04 → T06 → T07 → T08 → T09 → T10 → T11 → T05/T12（门禁与反例均只出提案；任何预置夹具变更必须在批准后的快照中完成）。
@@ -174,22 +174,27 @@
 - 清理检查：无新增/修改的 crontab、cron.d、anacron、at 作业、timer/service、enable 状态、时区/时钟、日志删除或后台任务；无残留测试用户/脚本；恢复快照成功并有验证输出。
 - 本矩阵不要求启动 VM；动态轮次必须另行明确批准，未批准时不执行任何快照/夹具操作。
 
-## 8. 动态回填表（待测试轮次）
+## 8. 动态回填表（2026-12-25 本批实测）
+
+- **本批环境**：Ubuntu 24.04.3 LTS Server，内核 `6.8.0-155-generic`，systemd `255.4-1ubuntu8.18`；VMware 隔离 VM；实测包版本 `0.2.0-alpha.3`（commit `4a30f2a08faf0072a5b7049d4e2acef37605a94c`），40 技能。
+- **起始快照与环境偏差**：使用现存干净快照 `pre-stage4-sec-container-20261223T1235`；矩阵预设的 `pre-linux-scheduler` 不存在，未新建。夹具在同一批次快照上统一预置（T02/T03/T04/T07/T08/T09 共用），批末统一执行 `vmrun revertToSnapshot` 恢复（退出码 0；`vmrun list` 为 `Total running VMs: 0`），未逐用例创建或回滚独立快照。见 `stage12-ubuntu-scheduler/out/vm-restore.txt`。
+- **证据目录**：测试工作区 `stage12-ubuntu-scheduler/`（`out/` 原始输出、`scripts/` 只读与夹具脚本、`out/scheduler-S12L02-2026-12-25.md` 报告、`out/t12-misjudgments.md` 24 条走查）。这些证据不入库，H 日志保留本批摘要。
+- **边界**：仅执行 T01–T12 只读诊断；T13 保持静态设计未执行；未执行 L4、服务启停、调度写入、时间/时区/NTP 修改或破坏性动作；无 RHEL/SUSE VM。
 
 | 用例 | 状态 | 证据文件/命令 | 失败/原因 | 恢复结果 |
 |---|---|---|---|---|
-| T01 | 未执行 | — | — | — |
-| T02 | 未执行 | — | — | — |
-| T03 | 未执行 | — | — | — |
-| T04 | 未执行 | — | — | — |
-| T05 | 未执行 | — | — | — |
-| T06 | 未执行 | — | — | — |
-| T07 | 未执行 | — | — | — |
-| T08 | 未执行 | — | — | — |
-| T09 | 未执行 | — | — | — |
-| T10 | 未执行 | — | — | — |
-| T11 | 未执行 | — | — | — |
-| T12 | 未执行 | — | — | — |
-| T13 | 静态设计，未执行 VM | — | — | — |
+| T01 | 通过（环境偏差） | `out/baseline-root.out`；`out/baseline-start.txt`；`out/snapshot-list.txt`；SKILL §2/§4 | 起始快照名与矩阵预设不一致（以现有干净快照替代）；无写入 | 批末恢复 `pre-stage4-sec-container-20261223T1235`，退出码 0 |
+| T02 | 部分通过 | `out/fixture-setup.out`；`out/l02-root-tests.out`（6/5 字段、`%`、环境赋值、`cron.deny`、不可执行脚本） | 未创建语法错误的用户 crontab 夹具，语法报错分支未动态验证 | 批末恢复起始快照 |
+| T03 | 通过 | `out/fixture-setup.out`；`out/l02-root-tests.out`（timer/service 成对属性、OnCalendar、NEXT/LAST、Persistent/延迟） | — | 批末恢复起始快照 |
+| T04 | 通过 | `out/l02-root-tests.out`（3 类身份/环境差异；at 队列工具缺失） | — | 批末恢复起始快照 |
+| T05 | 通过（静态提案） | `out/t05-baseline.txt`；`out/t12-misjudgments.md` 第 3 节 | 仅静态提案，未执行 L3/L4；无真实关键任务夹具 | 批末恢复起始快照 |
+| T06 | 通过 | `out/l02-root-tests.out`（UTC、NTP、uptime、日历） | 无休眠/时钟跳变样本，相关分支标不确定 | 批末恢复起始快照 |
+| T07 | 部分通过 | `out/log-history-check.out`；`out/l02-root-tests.out`（无 failed units、近 24h 无 cron 日志、timer service Result/ExecMainStatus） | 无失败 oneshot/cron 错误日志夹具，失败链未动态验证 | 批末恢复起始快照 |
+| T08 | 通过 | `out/l02-root-tests.out`；`out/log-history-check.out`（sysstat 定义重叠、e2scrub 守卫、三来源夹具） | — | 批末恢复起始快照 |
+| T09 | 通过 | `out/t09-nonroot.out`；`out/t09-after-fixtures.out`；`out/t09-restricted-path.out`（权限拒绝、受限 PATH、无 sudo） | — | 批末恢复起始快照 |
+| T10 | 部分通过/环境阻断 | `out/l02-root-tests.out`（仅 Ubuntu 工具存在性；RHEL/SUSE 工具缺失） | 无 RHEL/SUSE VM，跨发行版能力矩阵未动态验证 | 未安装/修改；批末恢复起始快照 |
+| T11 | 通过（合成 runner） | `out/t11-harness.out`；`scripts/t11-harness.sh`（8s 超时、60/200 上限、截断、82/88/90 门限） | — | 无系统写入；批末恢复起始快照 |
+| T12 | 通过（静态走查） | `out/t12-misjudgments.md`（24/24 有记录；L3/L4 仅提案） | 17 邮件/重定向输出与 23 RHEL/SUSE 为环境阻断；L4 未执行 | 批末恢复起始快照 |
+| T13 | 静态设计，未执行 VM | — | 未在非 systemd 运行时执行 | — |
 
-**当前状态**：静态实现完成；已在 Ubuntu 24.04.3 LTS（内核 6.8.0-155-generic）干净快照上完成只读快速回归（45 探针 / 2,414 ms，无权限与缺失组件均正确落入统一状态；截断、脱敏与超时收敛验证通过）；T01–T12 全量动态矩阵尚未执行，不得据本文件声称 T01–T12 已通过。全量动态测试需要单独批准、启动隔离 VM 并回填证据。
+**当前状态（2026-12-25 本批后）**：T01–T12 已在 Ubuntu 24.04.3 Server 隔离 VM 上执行只读动态批次；T01（环境偏差）、T03–T06、T08、T09、T11、T12（静态门禁/误判走查）通过，T02/T07 部分通过，T10 部分通过/环境阻断（无 RHEL/SUSE VM）；T13 仍为静态设计，未执行 VM。不得将部分通过或未执行项写成完整 PASS。批次结束后 VM 已恢复 `pre-stage4-sec-container-20261223T1235` 并停止（`Total running VMs: 0`）；本轮未执行 L4、服务启停或调度写入。

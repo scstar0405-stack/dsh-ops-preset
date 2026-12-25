@@ -263,6 +263,8 @@ OPSskill/
 >
 > 2026-12-25 `0.2.0-alpha.2`：阶段 10 Linux 专项能力扩展（P2）最小补强，保持 40 技能（common 4 / win 23 / linux 13）及版本号/UI 包版本/engines 不变；`ops-linux-storage-manager` 补 zfs/zpool 只读分支、非 systemd 边界与向 container-triage/backup-recovery 的交接；`ops-linux-container-triage`、`ops-linux-scheduler`、`ops-linux-backup-recovery` 补非 systemd 边界，scheduler 向 backup/container/storage 交接；`ops-linux-quick-triage`、`ops-linux-disk-clean` 补容器/存储/调度/备份四项 P2 深挖入口；5 份现有矩阵扩为 T01–T13/T14/T15（新增项均为静态设计，不改写既有动态结果）；数据库及中间件专项按建议暂缓新增；本轮 15 个现有文件，无新增技能/文件；`tools/ops-verify.ps1` **2998**、`npm run check`、`tools/verify.ps1 -Boot` **4/4**（另验证 DSH 0.3.0-rc.5）、`git diff --check` 与编码检查通过；未启动测试 VM、未执行新的动态测试、未 commit/push。
 
+> 2026-12-25 `0.2.0-alpha.3`：阶段 12 第 2 步 Ubuntu Server 跨环境只读批次 L-02 `ops-linux-scheduler`，保持 40 技能（common 4 / win 23 / linux 13）及版本号/UI 包版本/engines 不变；在 Ubuntu 24.04.3 LTS Server 隔离 VM 执行 T01–T12 只读动态批次（实际快照 `pre-stage4-sec-container-20261223T1235`；矩阵预设 `pre-linux-scheduler` 不存在，未新建，偏差见矩阵 §8）；T01 通过（环境偏差）、T02/T07/T10 部分通过（T10 无 RHEL/SUSE 环境阻断）、T03–T06/T08/T09/T11/T12 通过，T13 静态设计未执行；未执行 L2–L4、服务启停或调度写入；已恢复快照并停止 VM（`vmrun list` 0）。回填 `docs/linux-scheduler-test-matrix.md` §8、README、HANDOFF 与 RECOVERY；`tools/ops-verify.ps1` **2999**、`npm run check`、`tools/verify.ps1 -Boot` **4/4**、`git diff --check` 与编码检查通过；未 commit/push。
+
 ---
 
 ## 8. dsh-move 便携化（并行主线，状态：已出可用产物）
