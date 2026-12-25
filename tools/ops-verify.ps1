@@ -1063,8 +1063,8 @@ if (Test-Path $winBackupDocPath) {
       'Windows 10/11', 'Windows Server 2022/2025', 'Server Core', 'Windows Server Backup', 'vssadmin', 'wbadmin',
       '系统还原', '卷影副本', '备份目标', '恢复前', 'G0–G8', 'T01–T12', '8 个统一状态', 'L0–L4',
       '三道闸门', '带外控制台', '快照', '回滚', '复验', '24 条', '工具缺失', '无权限', '不适用',
-      '未检查', '超时或部分完成', '<redacted>', 'T01', 'T12', 'pre-win-backup-recovery',
-      '恢复', '脱敏', '未执行', 'Exchange/SQL', 'BitLocker'
+      '未检查', '超时或部分完成', '<redacted>', 'T01', 'T12', 'pre-win-update-rescue',
+      '恢复', '脱敏', 'W-07 已动态执行（管理员、PS5.1，Session 0），部分完成、未全量 PASS', 'Exchange/SQL', 'BitLocker'
   )) {
     Check ("Windows 备份与恢复测试矩阵含「{0}」" -f $n) ($winBackupDoc.Contains($n))
   }

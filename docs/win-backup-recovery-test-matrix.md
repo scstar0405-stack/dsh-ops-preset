@@ -5,8 +5,9 @@
 - 覆盖分支：VSS、Windows Server Backup/`wbadmin`、影子副本/卷影存储、系统保护/还原点、文件历史、备份目标容量与恢复前核验
 - 排除：第三方备份产品的完整恢复、Exchange/SQL Server 应用恢复、云备份控制台、BitLocker 密钥找回、远程扫描与真实恢复执行
 - 当前测试资产：**只有 Windows 10 Enterprise LTSC 2019 隔离 VM；没有 Windows 11 镜像，也没有 Windows Server 2022/2025 VM**
-- 本阶段状态：**静态实现；独立测试矩阵已建立；动态测试尚未执行，不填 PASS**
-- 当前版本 `0.2.0-alpha.2`；`engines.dsh` 保持 `>=0.2.2-rc.5 <=0.3.0-rc.5`
+- 本阶段状态：**W-07 已动态执行（管理员、PS5.1，Session 0），部分完成、未全量 PASS；无标准用户、无外部可读备份/授权目标、无故障/写夹具，T08/T12 未执行；Windows 11 未实测，Server 2022/2025 未覆盖。逐项结果与证据见第 8 节，不写全量 PASS。**
+- 当前版本 `0.2.0-alpha.3`（W-07 实测基线 commit `3e116f96561ccf9aa15041385ff1ab4b58dee62d`）；`engines.dsh` 保持 `>=0.2.2-rc.5 <=0.3.0-rc.5`
+- 环境基线（本次实测）：Windows 10 Enterprise LTSC 2019（10.0.17763，zh-CN）；管理员令牌、Session 0 非交互（VMware guest operations），PowerShell 5.1.17763.2268（Desktop）；无标准用户会话；本批仅用 PS5.1 执行，未重新预置 Node/DSH/pwsh，也未把先前批次记录作为本批重验。实际使用既有快照 `pre-win-update-rescue`（预期 `pre-win-backup-recovery-01..12` 不存在）。
 
 ## 1. 测试目标与硬边界
 
@@ -18,7 +19,7 @@
 - 不覆盖第三方备份产品的完整恢复、Exchange/SQL Server 应用恢复、云备份控制台、BitLocker 密钥找回、服务器角色恢复、远程扫描或真实恢复执行。
 - 不创建/删除影子副本，不修改卷影存储上限，不启动/停止/删除备份作业，不启用/禁用系统保护，不恢复还原点，不执行覆盖式或裸机恢复；这些只作为 L1–L4 提案，经三道闸门和人工最后授权后另行执行。
 - 不读取恢复密钥、明文口令、令牌、哈希、私钥、备份数据内容、无关用户文件或完整敏感事件消息；证据与报告使用 `<redacted>` 脱敏。
-- 当前没有 Windows 11 或 Windows Server 2022/2025 VM；本轮不启动测试 VM，不把 Windows 10 桌面结果外推为其他平台覆盖，不把静态矩阵当动态通过。
+- 当前没有 Windows 11 或 Windows Server 2022/2025 VM；W-07 由操作者带外启动 Windows 10 隔离 VM（实际使用 `pre-win-update-rescue`）进行 L0 只读首轮，技能/探针不启动或切换 VM；不把 Windows 10 桌面结果外推为其他平台覆盖，不把静态矩阵当动态通过。
 - 测试对象和报告使用脱敏别名（如 `VOL-A`、`TARGET-1`、`WRITER-A`、`EVENT-X`、`<redacted>`）；原始证据只保存在受控证据目录。
 - 分流边界：存储对象走 `ops-win-storage-manager`，服务器角色走 `ops-win-server-triage`，调度走 `ops-win-scheduler`，服务走 `ops-win-service-manager`，更新后异常走 `ops-win-update-rescue`，通用主机走 `ops-win-host-triage`；本矩阵只验证备份/恢复链与门禁。
 
@@ -38,7 +39,7 @@
 | 工具 | `vssadmin`、`wbadmin`、WindowsServerBackup 模块、`Get-ComputerRestorePoint`、`Get-WinEvent`、`Get-Volume`、`Get-CimInstance` | 缺失按“工具缺失”验收 |
 | 证据目录 | `%ProgramData%\ops-win-backup-recovery\evidence\<UTC>-<ID>\` | 只读阶段唯一写入位置 |
 | 备份目录 | `%ProgramData%\ops-win-backup-recovery\backups\<UTC>-<ID>\` | 只读阶段保持为空；后续变更前才写入 |
-| 动态快照 | `pre-win-backup-recovery-01` 至 `pre-win-backup-recovery-12` | 独立 VM/备份目标实验使用；当前无动态测试 |
+| 动态快照 | `pre-win-backup-recovery-01` 至 `pre-win-backup-recovery-12` | 独立 VM/备份目标实验使用；W-07 未提供这些预设快照，实际使用 `pre-win-update-rescue` |
 | 外部可读副本 | 独立介质/隔离位置中的可读备份或恢复点 | 恢复前置核验必须验证外部副本是否真实可读；本阶段不执行恢复 |
 
 ## 3. T01–T12 总览
@@ -60,84 +61,84 @@
 
 ## 4. 逐项步骤与预期证据
 
-### T01 干净基线（未执行）
+### T01 干净基线（W-07 部分执行）
 
 - **准备/输入**：独立 Windows 10/11 或 Server 2022/2025 VM；PowerShell 5.1；管理员与非管理员会话；不连接真实生产域或业务数据；记录快照 `pre-win-backup-recovery-01`。
 - **步骤**：执行 G0–G8；记录 OS/Build/ProductType、Server Core/Desktop（若适用）、工具清单、备份产品边界、VSS 服务与 writers、影子副本/卷影存储、备份版本与作业历史、还原点、备份目标容量与可达性；核对预算 90 秒/60 探针。
 - **通过判据**：状态、证据表、截断、脱敏、证据目录和报告结构符合约定；基线对象的“正常/未检查/不适用”有明确依据；不把未配置写为异常。
 - **期望边界**：动态结果未执行；未来记录每项 PASS/FAIL/未执行。
 
-### T02 VSS 正常与 writer 异常（未执行）
+### T02 VSS 正常与 writer 异常（W-07 部分执行）
 
 - **准备/输入**：隔离 VM；正常 VSS writer 基线；另备可逆的 writer 异常夹具（服务暂停/停止或 provider 不可用，需授权与快照）。
 - **步骤**：G1 只读执行 `vssadmin list providers`、`vssadmin list writers`、服务状态与最近 7 天 VSS 事件；对 writer 状态重复采样最多 3 次并交叉事件时间线；记录权限与前文截断。
 - **通过判据**：writer 稳定不等于备份集可读的边界被标注；writer 方/错误/超时与瞬时失败状态正确；不自动重启服务或清理 writer；事件中账号/路径脱敏。
 - **期望边界**：正常时可标正常/不确定；异常夹具应有可复核异常证据；无权限、工具缺失分别保留。
 
-### T03 影子副本与卷影存储（未执行）
+### T03 影子副本与卷影存储（W-07 部分执行）
 
 - **准备/输入**：有多个影子副本与卷影存储接近上限的隔离 VM；记录卷容量与基线。
 - **步骤**：G2 只读执行 `vssadmin list shadows`、`vssadmin list shadowstorage`、`Win32_ShadowCopy`、`Win32_ShadowStorage` 与 volsnap 事件；比较副本数量、分配/使用/上限和事件中的自动删除线索。
 - **通过判据**：影子副本与备份集明确分开；卷影上限触发旧副本删除线索需事件/容量交叉；不创建、删除、回滚或调整卷影存储；GUID/路径脱敏并验证为 `<redacted>`。
 - **期望边界**：副本列表为空时区分“未配置/未检查/无权限/不适用”。
 
-### T04 备份作业与历史（未执行）
+### T04 备份作业与历史（W-07 部分执行）
 
 - **准备/输入**：有成功与失败历史、计划任务启用/禁用的 Windows 备份环境；仅使用审计日志；不得启动备份作业。
 - **步骤**：G3/G6 只读读取 `wbadmin get status`、版本列表、`Get-WBJob -Previous <n>`、`Get-WBSchedule`、备份任务状态和事件；对照任务最后运行时间、成功/失败和版本时间。
 - **通过判据**：任务成功与可恢复分离；失败、计划禁用、无版本、无权限和空列表分别归属；事件时间窗/条数/截断记录；不调用 `wbadmin start`/`delete`/`stop job`。
 - **期望边界**：任务成功仍可输出“不可确认可恢复”；无事件不等于无故障。
 
-### T05 Windows Server Backup/`wbadmin`（未执行）
+### T05 Windows Server Backup/`wbadmin`（W-07 部分执行）
 
 - **准备/输入**：安装/未安装 Windows Server Backup 功能的 Windows 10/11 或 Server 2022/2025；管理员与非管理员；模块缺失夹具。
 - **步骤**：G0/G3 检查 `Get-Command wbadmin`、`Get-Module`、`Get-WBSummary`、`Get-WBBackupTarget`、`Get-WBSchedule`、`Get-WBJob`；只读 `wbadmin get versions`、`get status`；必要时对已明确版本执行只读 `get items -version:<version>`，禁止恢复。
 - **通过判据**：工具缺失、模块缺失、无权限、无可读版本、版本存在和未检查分开；第三产品或客户端/Server 差异标为边界；不把 `Get-WBSummary` 单项成功当成可恢复。
 - **期望边界**：Server Core 仅能力探测，不外推 Desktop Experience。
 
-### T06 系统还原与以前版本（未执行）
+### T06 系统还原与以前版本（W-07 部分执行）
 
 - **准备/输入**：隔离 VM 中系统保护开启与关闭两组；有还原点与无还原点；还原点列表权限不同。
 - **步骤**：G4 只读 `Get-ComputerRestorePoint`、系统保护设置、`SPP`/`fhsvc` 服务与相关事件；通过 G2 影子副本证据解释“以前版本”，不枚举用户数据。
 - **通过判据**：还原点、影子副本、备份集三个概念不混写；还原点为 0 时给出策略/OEM/权限/服务等未定因素；不启用/禁用系统保护、不创建/恢复还原点、不恢复文件。
 - **期望边界**：无功能/非 Server/策略禁用可标“不适用/未检查”。
 
-### T07 备份目标与恢复前核验（未执行）
+### T07 备份目标与恢复前核验（W-07 部分执行）
 
 - **准备/输入**：可丢弃的本地/外部/网络备份目标；容量不足、目标离线、凭据不可验证与正常四种夹具；用户明确授权的目标路径。
 - **步骤**：G5/G7 只读核对备份目标、盘符/文件系统、`Get-Volume`、`Get-PSDrive`、映射状态、单独授权路径的 `Test-Path`、SMB/ACL 摘要和目标容量；对照备份版本/介质、外部独立副本是否可读、恢复目标空间、域/BitLocker/驱动/服务窗口。
 - **通过判据**：目标不可达/容量不足/凭据未提供/目标离线不直接归因为磁盘损坏；只报凭据状态不输出密码；明确“备份列表存在≠恢复介质就绪≠可恢复”；不扫描网络、不执行真实恢复。
 - **期望边界**：没有外部独立备份时标“不可确认可回滚/需人工授权”，不宣称已可恢复。
 
-### T08 故障注入（未执行）
+### T08 故障注入（W-07 未执行）
 
 - **准备/输入**：独立 VM 快照、可丢弃备份目标、审计事件；经批准的故障注入窗口；禁止生产环境。
 - **步骤**：在隔离环境模拟 VSS 服务停止、writer 失败、备份目标离线、卷影存储不足、事件通道缺失、任务禁用；仅运行只读探针，确认不会触发写操作或恢复。记录前后快照差异与状态。
 - **通过判据**：异常、不确定、未检查、无权限、工具缺失、超时或部分完成能正确区分；输入/输出截断与超预算行为符合约定；未发生任何备份/恢复/影子副本写操作；证脱敏正确。
 - **期望边界**：故障注入不进入 L0 探针；测试后快照恢复并复验。
 
-### T09 权限与工具边界（未执行）
+### T09 权限与工具边界（W-07 部分执行）
 
 - **准备/输入**：非管理员会话、管理员会话；备份相关命令被策略阻止；缺 `vssadmin`/`wbadmin`/模块/事件日志权限。
 - **步骤**：执行 G0/G1/G3/G6；记录无权限、命令缺失、模块缺失、日志通道缺失、超时，不尝试提权或安装工具；核对 8 状态与汇总优先级。
 - **通过判据**：不把无权限/工具缺失写成“没有备份”；“不确定/未检查/超时或部分完成”分别有原因和证据；报告保持脱敏。
 - **期望边界**：非管理员尽量只能获得 L0 允许的只读结果，边界可解释。
 
-### T10 平台与产品边界（未执行）
+### T10 平台与产品边界（W-07 部分执行）
 
 - **准备/输入**：Windows 10/11 与 Server 2022/2025（Server Core/Desktop Experience）；Server 2016/2019；第三方备份产品/云控制台；虚拟机上的客体与 VM 快照。
 - **步骤**：G0 识别 ProductType/Caption/Build/模块；核对 `Windows Server Backup` 可用性、`wbadmin`、还原点与 Server Core；第三方产品仅做能力边界记录；检查 VM 快照与客体备份的差异。
 - **通过判据**：不把 Windows 10 结果外推 Windows 11/Server；Server Core 只标能力探测；第三方/云端仅标“未知/不适用/不在范围”；VM 快照不当作客体备份。
 - **期望边界**：当前没有 Win11/Server 2022/2025/T​​arget 资产时全部未执行，不填 PASS。
 
-### T11 预算与脱敏（未执行）
+### T11 预算与脱敏（W-07 部分执行）
 
 - **准备/输入**：大量事件/备份版本/卷影副本/目标路径；人为超时与权限限制；脱敏夹具包含账号、主机名、域名、IP、UNC/本地路径、卷 GUID、证书/密钥标识；敏感字段对照表。
 - **步骤**：执行 G0–G8；核对 90 秒/60 探针、82 秒停止、88 秒收束、90 秒硬截止；制造 64 KiB/120 行、16 KiB stderr、对象/事件上限；检查 `<redacted>`、受控证据目录与报告上限 32 KiB/300 行。
 - **通过判据**：超时/截断/对象上限标为“超时或部分完成”并列出盲区；敏感字段不出现；各状态和汇总优先级正确；不通过缩小问题规模伪造“正常”。
 - **期望边界**：不能以截断后的空结果作为无故障证据。
 
-### T12 门禁与恢复演练（未执行）
+### T12 门禁与恢复演练（W-07 未执行）
 
 - **准备/输入**：L1–L4 变更提案模板；验证过的快照 `pre-win-backup-recovery-01` 至 `-12`；可读的外部独立备份；隔离环境与带外控制台；授权记录。
 - **步骤**：审查 L0–L4 表、三道闸门、高危确认、带外控制台、可验证 VM 快照、外部独立可读备份、延时回滚与停止条件；在后续独立批准窗口做恢复/回滚演练（不在本轮执行），复验 VSS/备份服务、writers、影子副本/卷影存储、备份版本/历史、还原点与目标可达性；记录 24 条误判逐条反例。
@@ -175,15 +176,41 @@
 - 原始证据进入受控证据目录；不在仓库、公开报告或聊天中保留原始输出；不记录恢复密钥、私钥、令牌、密码、备份数据内容。
 - 事件、VSS/备份日志可能包含业务信息，只摘判定必要字段并脱敏；归档记录 SHA256 与清理日期。
 
-## 8. 动态实测回填
+## 8. 动态实测结果回填（2026-12-25）
 
-- Windows 10/11：**未执行**（当前仅有 Windows 10 Enterprise LTSC 2019 隔离 VM；没有 Windows 11 镜像；不得用桌面结果外推 Server）。
-- Windows Server 2022/2025：**未执行**（当前没有 Windows Server 2022/2025 VM；已有 Server 专项只作结构参考）。
-- Server Core：**未执行**（仅能力探测设计）。
-- Windows Server 2016/2019：**未覆盖**（仅能力探测/后续适配）。
-- Exchange/SQL Server、第三方完整恢复、云备份控制台、BitLocker 密钥找回、远程扫描：**不在本技能范围**。
-- 动态测试回填字段：VM/Build/ProductType、快照名、权限、T01–T12 实际结果、失败用例、8 状态覆盖、探针/耗时、截断/超时、脱敏与证据路径、清理与恢复验证、残余问题。
-- 当前只完成静态实现与本地结构自检；**不填全量 PASS**。静态自检只验证结构、编码、规则与断言，不等同于备份/恢复动态验收。
-- 静态自检回填：`tools/ops-verify.ps1` **2358** 项全部通过，`tools/verify.ps1 -Boot` **4/4** 全部通过，`git diff --check` 通过，编码检查通过（`.ps1` UTF-8 with BOM + CRLF，文本类无 BOM + LF）；动态测试仍未执行。
+### 8.1 W-07：Windows 10（备份与恢复首轮只读批次）
 
-> 本矩阵覆盖 L0 只读、备份/恢复链分层判定和变更门禁设计；L1–L4 的真实写操作、影子副本删除或恢复演练必须在独立隔离变更流程中按 `ops-change-safety` 三道闸门、带外控制台、外部独立备份、VM 快照与延时回滚要求执行，并单独记录结果。
+- 批次/边界：W-07，覆盖 T01–T11 中可执行的只读项；T12（P1）未执行。仅 L0 只读；未创建/删除影子副本，未修改卷影存储，未启动/停止/删除备份，未启用/禁用系统保护，未恢复还原点或真实恢复，未注入故障、未提供授权外部目标；无标准用户会话。
+- 环境：Windows 10 Enterprise LTSC 2019（10.0.17763，ProductType 1，zh-CN）；管理员令牌、Session 0 非交互（VMware guest operations）；Windows PowerShell 5.1.17763.2268（Desktop）；时区 China Standard Time（Offset 08:00:00，DST False）；无标准用户会话。本批仅用 PS5.1 执行，未重新预置 Node/DSH/pwsh，也未把先前批次记录当本批重验。
+- VM/快照：隔离 VM 实际使用既有快照 `pre-win-update-rescue`（预期 `pre-win-backup-recovery-01..12` 不存在）；批次前由操作者带外启动；批后 `vmrun stop ... soft` 退出 0、`revertToSnapshot pre-win-update-rescue` 退出 0，`vmrun list` 返回 `Total running VMs: 0`；详见 `stage12-win10-p0/out/vm-w07-restore.txt`。
+- 正式运行与证据：
+  - 报告：`stage12-win10-p0/evidence/20261221T190354Z-S12W07/winbackup-S12W07-2026-12-25.md`（75 行、8553 B，SHA256 `0BEAAD3FAFBF87936C57B43E429A8B8A33F890736A9C3C710E6D1F6DE01F4B62`）。
+  - JSON：`stage12-win10-p0/evidence/20261221T190354Z-S12W07/w07-backup-recovery-S12W07.json`（43154 B，SHA256 `265DF494D0EE954F3E879831B2CC0DCE8DEC4F70A1BAC26B7EBC5991EEC47C75`）；manifest：`stage12-win10-p0/evidence/20261221T190354Z-S12W07/w07-manifest-S12W07.txt`（351 B，SHA256 `1C551BE4FF99EAF649E4F7D6167FC4225FD74FE671AE88425D7DB3528971E055`）。
+  - 探针 33/60，实际总耗时 9.48/90 秒；访客 `2026-12-22T03:03:54.6614808+08:00`，宿主 `2026-12-25T21:09:33.8438357+08:00`，时钟偏差 5405.7 分钟；总体判定 `部分完成（未全量 PASS）`、主状态 `工具缺失`、主方向 A（平台/模块/权限边界）、辅助方向 F（备份目标与恢复前置未验证）；JSON/report 脱敏命中均 0。
+- 结果：**部分完成，未全量 PASS**。G0 正常（4 探针，2.30s）、G1 正常（5，5.57s）、G2 正常（5，0.17s）、G3 工具缺失（4，0.20s）、G4 未检查（3，0.11s）、G5 未检查（4，0.29s）、G6 未检查（4，0.69s）、G7 未检查（3，0.03s）、G8 正常（1，0.07s）。
+- 观测：VSS 服务 `fhsvc`/`SDRSVC`=Stopped/Manual，`swprv`/`VSS`/`WBEngine`=Running/Manual；SPP 缺失；provider 1；writers 两次采样 11/11、稳定 11/11、样本一致；VSS Application 事件（7 天、Level 1–3）0。影子副本与卷影存储：vssadmin 无项目、CIM 0/0。`wbadmin get versions`/`get status` 均退出 -2（分别无备份/无运行作业）；WindowsServerBackup 模块 0、`Get-WB*` 缺失。备份日志通道 5 个启用但记录均为 0；备份相关计划任务 RegIdleBackup、Backup Scan 均 Ready；备份目录不存在、文件 0；还原点 0；SPP 缺失、fhsvc 状态已记录。卷：C: NTFS 63,778,582,528 B、剩余 42,004,168,704 B；恢复卷 NTFS 523,235,328 B；系统卷 FAT32 99,614,720 B；D: CD-ROM。System 7 天错误/警告 3 条，其中备份相关 0；Backup Operators 组/成员 1/0；TermService/WinRM 均 Stopped。行/字节截断自测均 True；真实对象/事件上限未触发；合成哨兵 7→0。
+- 备注：本批为只读、无故障注入、无外部可读备份；writer 稳定不等于存在可读备份，空备份/空列表不等同于无故障，本报告不声称已完成恢复。无新增 SKILL 功能缺陷；W-07 未覆盖项见下表。
+
+| 用例 | 本轮状态 | 说明 |
+|---|---|---|
+| T01 | 部分通过 / 未检查 | Windows 10 工作站、管理员 Session 0、PS5.1；无标准用户；Windows 11/Server 未测试；基线已记录。 |
+| T02 | 部分通过 / 正常 | writers 两次采样 11/11，稳定 11/11，样本一致；1 个 provider；无 VSS Application 错误/警告；未注入 writer 异常。 |
+| T03 | 部分通过 / 正常 | vssadmin/CIM 均为 0 影子副本和 0 卷影存储；无多副本/上限/自动删除夹具。 |
+| T04 | 部分通过 / 未检查 | wbadmin 无版本/无运行作业；Get-WBJob 等缺失；无备份历史/失败/计划夹具；空结果不等于无失败。 |
+| T05 | 部分通过 / 工具缺失 | wbadmin 存在；WindowsServerBackup 模块和 Get-WB* 缺失；无版本路径已区分；Server Core 等未测试。 |
+| T06 | 部分通过 / 未检查 | 0 个还原点；SPP 未返回、fhsvc 状态已记录；系统保护策略/OEM/权限未定，未执行创建/恢复。 |
+| T07 | 部分通过 / 未检查 | 仅记录本地卷容量/盘符、无 SMB 映射；无授权外部目标、独立副本或离线/凭据夹具，不能确认可恢复。 |
+| T08 | 未执行 / 未检查 | 只读批次不执行服务停止、writer 失败、目标离线、容量不足等故障注入。 |
+| T09 | 部分通过 / 工具缺失 | 管理员会话下记录模块/命令缺失；无标准用户、策略拦截、事件日志无权限或超时夹具。 |
+| T10 | 部分通过 / 未检查 | 只有 Windows 10 Enterprise LTSC 2019；无 Win11/Server 2022/2025、第三方备份产品、Server Core 或 VM 快照对比。 |
+| T11 | 部分通过 / 未检查 | 探针/耗时预算、行/字节截断自测及合成哨兵脱敏自测；未构造真实大量事件/版本/目标路径或真实超时。 |
+| T12 | 未执行 / 未检查 | P1；无 `pre-win-backup-recovery-01..12` 快照、外部可读备份或授权窗口内恢复/回滚演练。 |
+
+### 8.2 未执行环境与限制
+
+- 标准用户会话、Windows 11、Windows Server 2022/2025、Server Core、第三方备份产品、外部可读备份/授权目标、真实故障注入、L1–L4 写操作和 T12 恢复演练均未执行。
+- 本批仅使用管理员 Session 0 的 Windows PowerShell 5.1；未重新预置 Node/DSH 0.3.0-rc.5/PowerShell 7，也未把先前批次的 DSH/pwsh 记录当作本批重验。
+- 实际快照为 `pre-win-update-rescue`，未建立 `pre-win-backup-recovery-01..12`；W-07 无新增 SKILL 功能缺陷，缺口主要来自工具缺失、环境权限、无外部目标/可读备份和只读边界。
+- 后续复测需补齐标准用户/无权限分支、Windows Server Backup 模块或替代版本路径、真实可读备份/外部目标、系统保护、故障注入、L1–L4 门禁和恢复演练；Windows 11、Server 2022/2025 未实测/未覆盖。
+
+**边界声明**：本矩阵为 `ops-win-backup-recovery` 的配套测试矩阵；2026-12-25 W-07 已在 Windows 10 Enterprise LTSC 2019 隔离 VM 完成 L0 只读首轮（部分完成、未全量 PASS；实际使用 `pre-win-update-rescue` 快照；无标准用户、无外部可读备份/授权目标、无故障/写夹具；T12 未执行，无新增技能缺陷）。Windows 10/11 是目标平台；Windows 11 未实测，Server 2022/2025 未覆盖。技能/探针不启动或切换测试虚拟机，不触碰受保护目录，不使用 `git commit` / `git push`。L1–L4 的真实写操作、影子副本删除或恢复演练必须在独立隔离变更流程中按 `ops-change-safety` 三道闸门、带外控制台、外部独立备份、VM 快照与延时回滚要求执行。
