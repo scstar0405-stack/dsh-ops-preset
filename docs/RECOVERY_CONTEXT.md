@@ -273,6 +273,8 @@ OPSskill/
 
 > 2026-12-25 `0.2.0-alpha.3`：阶段 12 第 6 步 Ubuntu Server 跨环境只读补充批次 L-06 `ops-linux-security-audit`，保持 40 技能（common 4 / win 23 / linux 13）及版本号/UI 包版本/engines 不变；在 Ubuntu 24.04.3 LTS Server 隔离 VM 补齐 T03/T04 分支并完成 T13 静态复核（实际快照 `pre-stage4-sec-container-20261223T1235`；矩阵预设 `pre-linux-security-audit-03` 不存在，未新建，偏差见矩阵 §8.1）；T03/T04 补充覆盖通过（T04 未新构造登录事件、普通用户 lastb 权限受限），T13 静态复核通过、真实非 systemd 与 RHEL/SUSE 动态未执行；未改 SSH/账户/防火墙/MAC/内核，未重启 sshd、未执行 L1–L4；已恢复快照并停止 VM（`vmrun list` 0）。回填 `docs/linux-security-audit-test-matrix.md` §8.1、README、HANDOFF 与 RECOVERY；`tools/ops-verify.ps1` **2999**、`npm run check`、`tools/verify.ps1 -Boot` **4/4**、`git diff --check` 与编码检查通过；未 commit/push。
 
+> 2026-12-25 `0.2.0-alpha.3`：阶段 12 第 7 步 Ubuntu Server 跨环境只读补充批次 L-07 `ops-linux-container-triage`，保持 40 技能（common 4 / win 23 / linux 13）及版本号/UI 包版本/engines 不变；在 Ubuntu 24.04.3 LTS Server 隔离 VM 补齐 T07 OOM 子场景并完成 T13 PATH 失效模拟（实际快照 `pre-stage4-security-fixtures-20261223T1325`；矩阵预设 `pre-linux-container-triage-01` 至 `04` 不存在，未新建，偏差见矩阵 §8.1）；T07 OOM 子场景通过（OOMKilled=true、ExitCode=137、内核 memcg OOM；旧 `ops-t07-oom` 仍为 OOMKilled=false、exit 137），T13 通过（PATH 失效模拟，非真实非 systemd；真实非 systemd、RHEL/SUSE 未执行）；截断 200 行→80 行、合成哨兵原始命中 2→脱敏后 0；未执行服务启停/重启、真实业务容器/卷/镜像/网络变更、备份/恢复/prune、L1–L4；已恢复快照并停止 VM（`vmrun list` 0）。回填 `docs/linux-container-triage-test-matrix.md` §8.1、README、HANDOFF 与 RECOVERY；`tools/ops-verify.ps1` **2999**、`npm run check`、`tools/verify.ps1 -Boot` **4/4**、`git diff --check` 与编码检查通过；未 commit/push。
+
 ---
 
 ## 8. dsh-move 便携化（并行主线，状态：已出可用产物）

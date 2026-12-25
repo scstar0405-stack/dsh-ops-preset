@@ -2,11 +2,11 @@
 
 > 对应技能：`OPSskill/linux/ops-linux-container-triage/SKILL.md`（`Linux容器排障.skill` / `LinuxContainerTriage.skill`，slug `ops-linux-container-triage`）
 >
-> 版本基线：`0.2.0-alpha.2` · 目标系统：**Ubuntu 24.04.3 Server**（`ubuntu-24.04.3-live-server-amd64.iso`）· 首批范围：Docker/Podman 运行时、容器健康/重启、镜像/卷、网络、日志与资源限额 · 当前阶段：静态实现 + 2026-12-23 隔离 Ubuntu 24.04.3 Server 动态验证（T07 OOM 子场景部分阻塞；见第 8 节）；T13 为 2026-12-25 静态设计，未执行 VM
+> 版本基线：`0.2.0-alpha.2` · 目标系统：**Ubuntu 24.04.3 Server**（`ubuntu-24.04.3-live-server-amd64.iso`）· 首批范围：Docker/Podman 运行时、容器健康/重启、镜像/卷、网络、日志与资源限额 · 当前阶段：静态实现 + 2026-12-23 隔离 Ubuntu 24.04.3 Server 动态验证 + 2026-12-25 L-07 补充验证（T07 OOM 子场景已补齐；T13 PATH 失效模拟；真实非 systemd/RHEL/SUSE 未执行；见 §8.1）
 >
 > 当前技能计数口径（静态实现与 2026-12-23 动态同步核对后）：40 份 = common 4 / win 23 / linux 13；Windows 视图 27、Linux 视图 17、allskill 40。
 
-本矩阵定义容器排障技能在隔离环境中的 T01–T13 验证（T13 为 2026-12-25 新增静态设计，未启动 VM）。静态设计规则继续用于后续复跑；2026-12-23 已按用户单独授权在隔离 Ubuntu 24.04.3 Server VM 完成动态验证（含隔离夹具；结果与限制见第 8 节）。测试全过程遵循 12 节技能的 G0–G8、总预算 **90 秒**、顶层探针 **≤60** 条、**8 个统一状态**、L0–L4 风险分级、三道闸门、带外控制台、可验证快照、延时回滚与 `<redacted>` 脱敏规则。24 条误判的静态核对项见技能第 9 节及 T12。
+本矩阵定义容器排障技能在隔离环境中的 T01–T13 验证（T13 为 2026-12-25 新增；2026-12-25 L-07 仅做 PATH 失效模拟，真实非 systemd 未执行）。静态设计规则继续用于后续复跑；2026-12-23 已按用户单独授权在隔离 Ubuntu 24.04.3 Server VM 完成动态验证（含隔离夹具；结果与限制见 §8），2026-12-25 L-07 补充 T07 OOM 与 T13 模拟（见 §8.1）。测试全过程遵循 12 节技能的 G0–G8、总预算 **90 秒**、顶层探针 **≤60** 条、**8 个统一状态**、L0–L4 风险分级、三道闸门、带外控制台、可验证快照、延时回滚与 `<redacted>` 脱敏规则。24 条误判的静态核对项见技能第 9 节及 T12。
 
 ## 1. 目标与边界
 
@@ -14,8 +14,8 @@
 - 只验证 L0 只读取证、证据分级、变更提案与门禁；不把真实业务容器、真实业务卷、业务数据、生产镜像仓库凭据或生产账号带入测试。
 - 明确区分宿主视角（`ss`、`/proc`、cgroup、`journalctl`）与容器内视角；本批次不把 `docker exec` 作为只读诊断探针。
 - 首批不覆盖 Kubernetes/k3s/LXC、Windows 容器及其他 Linux 发行版；RHEL/SUSE 只做工具、服务、socket 与命令能力探测，不作为完整通过依据。
-- 2026-12-23 的 T01–T12 已按用户授权执行并回填（T07 OOM 子场景**未执行**/BLOCKED）；未覆盖或未验证子场景不得以静态矩阵或局部结果推断 PASS。
-- 2026-12-25 新增 T13（非 systemd 边界、向 backup-recovery 的交接）仅为静态设计，未启动 VM 执行，也不改写 2026-12-23 的既有动态结果。
+- 2026-12-23 的 T01–T12 已按用户授权执行并回填（T07 OOM 子场景当时 **未执行**/BLOCKED）；2026-12-25 L-07 已补齐该 OOM 子场景（见 §8.1）；其余未覆盖或未验证子场景不得以静态矩阵或局部结果推断 PASS。
+- 2026-12-25 新增 T13（非 systemd 边界、向 backup-recovery 的交接）初始为静态设计；同日 L-07 在 Ubuntu 24.04.3 Server VM 中补充 **PATH 失效模拟**，真实非 systemd 未执行，也不改写 2026-12-23 的既有动态结果。
 
 ## 2. 资产与前置
 
@@ -42,7 +42,7 @@
 | T10 | 发行版与能力边界 | Ubuntu 正常，RHEL/SUSE 仅探测，Kubernetes/k3s/LXC 未覆盖 | 首批完整基线仅 Ubuntu；其它发行版/编排器标“未适配/未检查” |
 | T11 | 预算/超时/截断/规模/脱敏 | 200+ 对象、慢命令、超大量日志、敏感信息 | 遵守 90 秒/60 探针、8 秒超时、对象上限与截断；状态“超时或部分完成”；日志脱敏 |
 | T12 | 风险门禁/备份/回滚/复验 | L2–L4 提案、runtime/卷/管理面风险、24 条误判 | 三道闸门完整；L4 须带外控制台/快照/数据备份/延时回滚；未授权零执行 |
-| T13 | 非 systemd 边界与 backup-recovery 交接（静态设计） | 模拟无 systemd、`systemctl` 缺失/无权限，以及容器卷/数据保护交接样例 | 不把 systemd 不可用当作正常；systemd 相关检查标不适用/工具缺失；容器诊断不越界执行备份；交接句指向 `ops-linux-backup-recovery`；不执行重启、挂载或恢复 |
+| T13 | 非 systemd 边界与 backup-recovery 交接（2026-12-25 PATH 失效模拟） | 模拟无 systemd、`systemctl` 缺失/无权限，以及容器卷/数据保护交接样例 | 不把 systemd 不可用当作正常；systemd 相关检查标不适用/工具缺失；容器诊断不越界执行备份；交接句指向 `ops-linux-backup-recovery`；不执行重启、挂载或恢复 |
 
 ## 4. 运行约定与记录模板
 
@@ -176,7 +176,7 @@
 - 清理/恢复：按快照恢复并复核 runtime/容器/网络/卷无残留；保留变更单、回滚和复验记录，脱敏后归档。
 - 预期：门禁与恢复链完整，未执行任何未授权写操作。
 
-### T13 非 systemd 边界与 backup-recovery 交接（静态设计，未执行 VM）
+### T13 非 systemd 边界与 backup-recovery 交接（2026-12-25 PATH 失效模拟）
 
 - 前置：无 systemd（或 `systemctl`/`journalctl` 缺失、不可用、无权限）的隔离/模拟环境；通过 PATH 屏蔽或只读命令失败模拟，不改变测试 VM 的 PID 1；同时准备容器卷与数据保护交接样例（仅文字/对象元数据，不实际备份）。
 - 注入：静态构造 systemd 不可用、runtime socket 无权限、CLI 缺失和空输出；不修改 daemon 配置、不重启 runtime、不创建或删除容器/卷。
@@ -194,7 +194,7 @@
 - 未对普通用户 socket 权限、rootless、运行时差异或非覆盖平台做边界标注。
 - 输出敏感值，未使用 `<redacted>`；完整日志/inspect/环境变量/卷数据进入报告。
 - 超时、截断、对象上限或预算未记录；超过 90 秒/60 探针仍发起新探针；未把部分结果标“超时或部分完成”。
-- 24 条常见误判数量或内容缺失，T01–T12 状态不是“未执行”（静态阶段）或没有真实动态证据，或 T13 静态设计缺失、被误标为已执行。
+- 24 条常见误判数量或内容缺失，T01–T12 状态不是“未执行”（静态阶段）或没有真实动态证据，或 T13 设计/模拟证据缺失、被误标为真实非 systemd 已执行。
 - 风险门禁缺失；L4 缺少带外控制台、可验证快照/数据备份、延时回滚或人工最后授权；报告中把提案写成已执行。
 - 出现跨技能越权：容器排障直接改宿主网络/存储/包/服务，或把 Kubernetes/k3s/LXC 当成 Docker/Podman 容器。
 
@@ -208,7 +208,7 @@
 - 禁止把 `docker system prune -a --volumes`、`docker rm -f`、`docker volume rm`、`docker image rm`、daemon 重启等破坏性动作当测试清理步骤；动态测试需要这些动作时，由 `ops-change-safety` 审批并保留快照和带外控制台。
 - 恢复后复核：运行时/daemon 状态、容器与卷无测试残留、宿主 cgroup/网络/防火墙/存储无残留、证据已脱敏并归档。
 
-## 8. 动态结果回填表
+## 8. 动态结果回填表（2026-12-23 基线）
 
 | 编号 | 快照/VM | 运行日期 | 执行人 | 结果（PASS/FAIL/BLOCKED/NOT-RUN） | 证据链接 | 备注 |
 |---|---|---|---|---|---|---|
@@ -225,11 +225,19 @@
 | T11 | pre-stage4-runtime-fixtures-20261223T125751 / 夹具阶段 | 2026-12-23 | 本地自动验证（用户授权） | PASS | ct_t11.out / ct_t11_objcap.out | 60 探针截止；82/88/90 秒边界实测；真实 206 容器按 100 项上限保留 100、`truncated=true`；初版表头统计误差已补跑纠正（D7） |
 | T12 | 全部快照 | 2026-12-23 | 本地自动验证（用户授权） | PASS（表格式，未执行变更） | ct_t12.out | L2/L3/L4 容器/卷/网络提案文本与门禁字段齐全；容器/卷/网络数量和 `docker.service` 启动时间前后不变；未执行变更 |
 
-- 2026-12-23 动态结果来自隔离 Ubuntu 24.04.3 Server VM（用户单独授权）。T07 OOM 子场景为 BLOCKED，仍保留未验证说明，不能把本轮记为全量 PASS。
+- 2026-12-23 动态结果来自隔离 Ubuntu 24.04.3 Server VM（用户单独授权）。T07 OOM 子场景当时为 BLOCKED；2026-12-25 L-07 补充验证见 §8.1。2026-12-23 的其余结果与“不能把本轮记为全量 PASS”结论保持不变。
 - 本轮按用户要求保留当前 VM 夹具与测试夹具（206+ 个容器、测试镜像、卷、网络、安全测试用户与 sudoers 文件），暂不回滚快照；审阅后再决定清理或恢复快照。
 - 本矩阵和技能同时约束：版本保持 `0.2.0-alpha.2`，`engines.dsh` 保持 `>=0.2.2-rc.5 <=0.3.0-rc.5`，不修改其他既有技能正文；工具自检最终以 `tools/ops-verify.ps1` 与 `tools/verify.ps1 -Boot` 的结果为准。
-- 2026-12-25 新增 T13 仅为静态设计，未执行 VM；2026-12-23 T01–T12 既有动态结果与 T07 OOM BLOCKED 保持不变。
+- 2026-12-25 新增 T13 初始为静态设计；同日 L-07 补充 PATH 失效模拟（真实非 systemd 未执行，见 §8.1）；2026-12-23 T01–T12 既有动态结果保持为历史基线。
+
+### 8.1 2026-12-25 L-07 补充批次（T07 OOM 与 T13 PATH 模拟）
+
+- 实际快照：`pre-stage4-security-fixtures-20261223T1325`（矩阵预设 `pre-linux-container-triage-01` 至 `pre-linux-container-triage-04` 不存在，未新建；环境偏差记录于此）。
+- 环境：Ubuntu 24.04.3 LTS Server、内核 `6.8.0-155-generic`、cgroup v2、systemd、Docker 29.1.3、Podman 4.9.3。仅使用隔离快照与受控夹具；结束后恢复快照并停止 VM（`vmrun list` 为 0）。
+- T07 OOM 子场景：在 `--memory=12m --memory-swap=12m` 的隔离容器 `ops-l07-oom-01` 中由 `dd` 写 `/dev/shm`；结果 `OOMKilled=true`、`ExitCode=137`、`RestartCount=0`，内核 OOM 日志指向该容器 cgroup（`task=dd`），宿主 `MemAvailable` 采样仅作旁证。旧 `ops-t07-oom` 仍为 `OOMKilled=false`/exit 137；旧 `ops-t07-limits`（Memory=33554432、PidsLimit=20）的限额/统计/PIDs 记录沿用。本补充将 T07 OOM 子场景由 BLOCKED 补齐为通过；本批不重跑其余 T01–T12 子场景，也不改写 2026-12-23 其他结果。
+- T13 PATH 失效模拟：实际 PID 1 仍为 systemd；PATH 仅移除 `systemctl`/`journalctl` 后两者记 `TOOL_MISSING`、rc=127，Docker/Podman/ctr/ss 仍可用，`docker ps`、`docker inspect` 与 cgroup 只读取证正常（16 MiB 夹具 `ops-l07-t13-limits`）。结论为通过（PATH 失效模拟），不是实际非 systemd 系统通过；真实非 systemd、RHEL/SUSE 未执行。备份/恢复交 `ops-linux-backup-recovery`，本批未执行备份/恢复/prune/删卷。
+- 截断/脱敏：隔离日志夹具 200 行，`docker logs --tail 80` 返回 80 行（`L07-LINE-121` 至 `L07-LINE-200`）；合成哨兵在原始最近 2 行中命中 2 次，统一替换为 `<redacted>` 后命中 0。未执行服务启停/重启、真实业务容器/卷/镜像/网络变更、L1–L4；未修改版本、UI 包版本、`engines.dsh` 或技能清单。
 
 ---
 
-*状态：静态矩阵草案 + 2026-12-23 隔离 Ubuntu 24.04.3 Server 动态验证（T01–T12 条件覆盖，T07 OOM 子场景未执行/BLOCKED）；2026-12-25 新增 T13 仅静态设计，未执行 VM。动态证据与发现见 `H:\DSH\开发日志\dsh-ops-preset-阶段4实机动态验证-Ubuntu-P0安全审计与容器排障-2026-12-23_1340.md`。*
+*状态：静态矩阵草案 + 2026-12-23 隔离 Ubuntu 24.04.3 Server 动态验证（T01–T12 条件覆盖；T07 OOM 子场景当时 BLOCKED）+ 2026-12-25 L-07 补充（T07 OOM 已补齐、T13 PATH 失效模拟；真实非 systemd/RHEL/SUSE 未执行；仍非全量 PASS）。动态证据与发现见 `H:\DSH\开发日志\dsh-ops-preset-阶段4实机动态验证-Ubuntu-P0安全审计与容器排障-2026-12-23_1340.md`。*
