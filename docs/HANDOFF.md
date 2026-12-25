@@ -41,8 +41,8 @@
 | 测试矩阵 | `docs/win-perf-triage-test-matrix.md` | Windows 10/11 性能揪凶独立测试矩阵（T01–T12；2026-12-25 Windows 10 隔离 VM W-01 以管理员 PS5.1/PS7.5 双跑，部分完成、未全量 PASS；非管理员、多物理盘、Windows 11/Server 未执行） |
 | 技能（linux） | `OPSskill/linux/ops-linux-host-triage/SKILL.md` | 20.9 KB（14 维；D13 `dnf --cacheonly`、D2/D14 可执行 `redact`、向四项 P1 主责技能深挖交接） |
 | 技能（linux） | `OPSskill/linux/ops-linux-quick-triage/SKILL.md` | 7.4 KB（5 组快检；向四项 P1 与容器/存储/调度/备份四项 P2 主责技能深挖交接） |
-| 技能（linux） | `OPSskill/linux/ops-linux-net-rescue/SKILL.md` | 54.3 KB（Linux 网络急救，G0–G8 / 8 状态 / L0–L4，阶段8 补 NTP 后端只读取证与服务管理交接，0.2.0-alpha.2） |
-| 测试矩阵 | `docs/linux-net-rescue-test-matrix.md` | 19.4 KB（Ubuntu 24.04.3 Server 隔离 VM，T01–T13；T01–T12 既有实测、T13 为 2026-12-25 静态设计） |
+| 技能（linux） | `OPSskill/linux/ops-linux-net-rescue/SKILL.md` | 54.3 KB（Linux 网络急救，G0–G8 / 8 状态 / L0–L4，阶段8 补 NTP 后端只读取证与服务管理交接，0.2.0-alpha.2；2026-12-25 L-08 对 T13 做 timesyncd 实机与合成条件夹具只读补证，chrony/ntpd 真实环境未执行） |
+| 测试矩阵 | `docs/linux-net-rescue-test-matrix.md` | 19.4 KB（Ubuntu 24.04.3 Server 隔离 VM，T01–T13；T01–T12 既有实测、T13 为 2026-12-25 新增；L-08 完成 T13 timesyncd 实机与合成条件夹具只读补证，chrony/ntpd 真实环境未执行，T13 部分通过、非完整 PASS） |
 | 技能（linux） | `OPSskill/linux/ops-linux-service-manager/SKILL.md` | 67.5 KB（Linux 服务管理，12 节 / G0–G8 / 8 状态 / L0–L4 / 25 条误判；阶段8 补环境脱敏、账户/锁定核对与非 systemd 边界，0.2.0-alpha.2） |
 | 测试矩阵 | `docs/linux-service-manager-test-matrix.md` | 21.2 KB（Ubuntu 24.04.3 Server 隔离 VM，T01–T14；T01–T12 既有实测、T13/T14 为 2026-12-25 静态设计） |
 | 技能（linux） | `OPSskill/linux/ops-linux-disk-clean/SKILL.md` | 53.4 KB（Linux 磁盘清理，12 节 / G0–G8 / 8 状态 / L0–L4 / C0–C3/X / 27 条误判；阶段8 补日志轮转证据、根上限统一与发行版边界，阶段10 补 container/storage/scheduler/backup P2 深挖交接，0.2.0-alpha.2） |
@@ -310,7 +310,7 @@ powershell -ExecutionPolicy Bypass -File <repo>\tools\install-preset.ps1 `
 - **统一状态（8 个）**：正常 / 异常 / 不确定 / 未检查 / 无权限 / 不适用 / 工具缺失 / 超时或部分完成。
 - **变更分级**：网络接口/地址、路由、DNS、防火墙、SSH 的 L0–L4 均在技能第 5 节逐项给出；所有 >L0 走 `ops-change-safety` 与三道闸门。
 - **远程防断连（固定口径）**：带外控制台 + 可取消的延时回滚定时器 + 首选 VM 快照；先备份、后变更、独立客户端/新 SSH 复验，失败或断连即回滚。
-- **测试矩阵**：`docs/linux-net-rescue-test-matrix.md`，T01–T12，覆盖 DNS、默认/策略路由、UFW/nft、SSH socket、非 root、工具缺失、超时截断、IPv6/MTU、管理面断连与重启持久化。执行前需快照、带外控制台、独立客户端。
+- **测试矩阵**：`docs/linux-net-rescue-test-matrix.md`，T01–T13，覆盖 DNS、默认/策略路由、UFW/nft、SSH socket、非 root、工具缺失、超时截断、IPv6/MTU、管理面断连与重启持久化。执行前需快照、带外控制台、独立客户端。2026-12-25 L-08 在 Ubuntu 24.04.3 Server 隔离 VM 补齐 T13 的 timesyncd 实机与合成条件夹具只读补证（实际快照 `pre-stage4-sec-container-20261223T1235`；chrony/ntpd 真实后端未执行，T13 部分通过、非完整 PASS；证据见独立报告与开发日志）。
 - **版本与计数**：`package.json` = `0.2.0-alpha.1`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；技能 19 份（common 4 / win 12 / linux 3），Windows 菜单 16、Linux 菜单 7、allskill 19。
 - **静态自检**：`tools/ops-verify.ps1` → `== 全部通过：939 项检查`。仓库通用自检 `tools/verify.ps1 -Boot` 全部通过；VM 动态验收已完成，收口时内容自检为 966 项。
 - **开发日志**：追加到 `H:\DSH\开发日志\`（本机运行期记录，不入仓库）。

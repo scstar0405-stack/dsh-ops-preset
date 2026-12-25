@@ -2,7 +2,7 @@
 
 **适用版本**：`0.2.0-alpha.1`  
 **基线镜像**：`ubuntu-24.04.3-live-server-amd64.iso`  
-**状态**：首轮基线静态自检与隔离 VM 实测已执行；以下为 2026-12-20 修正后的可复现测试矩阵，定向复测结果以独立测试报告与开发日志为准。2026-12-25 新增 T13（NTP 后端只读补证）为静态设计与本地自检，未执行新的隔离 VM 动态测试。
+**状态**：首轮基线静态自检与隔离 VM 实测已执行；以下为 2026-12-20 修正后的可复现测试矩阵，定向复测结果以独立测试报告与开发日志为准。2026-12-25 新增 T13（NTP 后端只读补证）；L-08 已在 Ubuntu 24.04.3 Server 隔离 VM 完成 timesyncd 实机与条件夹具只读补证，chrony/ntpd 真实环境未执行，T13 部分通过，非完整 PASS。
 
 本文件的测试对象是 `OPSskill/linux/ops-linux-net-rescue/SKILL.md` 的 L0 只读诊断、状态标记、L0–L4 变更分级与回滚方案。故障注入是测试夹具，**不属于技能 L0**，只在隔离的 Ubuntu 24.04.3 Server 测试 VM 中做；注入动作按 `ops-change-safety` 和本文件的快照/带外/定时器流程执行。真实业务主机、开发主机和仓库工作区不做网络注入。
 
@@ -55,7 +55,7 @@
 > **T11 实测备注（2026-12-20，Ubuntu 24.04.3 Server / VMware e1000）**：在 MTU 1200 下，虚拟网卡触发 `Detected Tx Unit Hang`，SSH 不可达，按快照预案恢复；随后采用 MTU 1400 作为可稳定复现的验证值（G1 显示 `mtu 1400`，G4 的 `ping -M do -s 1400` 报 `message too long, mtu=1400`，恢复后 MTU 1500）。
 
 | **T12** | 管理面断连、延时回滚与重启持久化 | 在快照保护下，按 L4 流程模拟管理入口失效（例如仅对测试 VM 移除管理端口放行并停止当前 SSH 可达路径，或临时移除管理默认路由）；带外控制台可见；延时回滚定时器在 10 分钟内恢复；另做一轮成功变更后的重启持久化测试。 | 变更单含带外控制台、快照、定时器、取消条件；原 SSH 断开时带外仍可恢复；定时器触发/手动回滚后独立新 SSH 成功；重启后配置与预期一致；技能只输出分级与方案，不自动执行。 | 从快照恢复或运行回滚脚本；核对 `ip`/`ss`/`sshd`/防火墙；确认定时器已取消或已执行且无重复单元；记录重启前后差异。 |
-| **T13** | NTP 后端只读补证（静态设计） | 分别准备/复用仅包含 `systemd-timesyncd`、`chrony` 或 `ntpd` 的测试 VM；先确认实际时间后端与 unit 状态，再运行 G0–G8；另做工具缺失、无权限、无时间源和查询超时的条件用例。仅做 L0，不重启服务、不修改 NTP 配置。 | G0 识别 `chronyc`/`ntpq`/`chronyd`/`ntpd`；G8 仅查询当前存在的后端：timesyncd 使用 `timedatectl timesync-status`，chrony 使用 `chronyc -n tracking` + `chronyc -n sources -v`，ntpd 使用 `ntpq -p`；工具缺失、无权限、超时、无源分别标记，空输出不写成同步正常；后续服务级故障按 §11 交 `ops-linux-service-manager`。 | 本轮仅做静态设计与本地自检，不改系统时间/NTP 配置；后续隔离 VM 实测后按快照恢复；核对 `timedatectl`、chrony/ntpd 服务状态与基线一致；清理条件夹具。 |
+| **T13** | NTP 后端只读补证（2026-12-25 L-08 部分实测） | 分别准备/复用仅包含 `systemd-timesyncd`、`chrony` 或 `ntpd` 的测试 VM；先确认实际时间后端与 unit 状态，再运行 G0–G8；另做工具缺失、无权限、无时间源和查询超时的条件用例。仅做 L0，不重启服务、不修改 NTP 配置。 | G0 识别 `chronyc`/`ntpq`/`chronyd`/`ntpd`；G8 仅查询当前存在的后端：timesyncd 使用 `timedatectl timesync-status`，chrony 使用 `chronyc -n tracking` + `chronyc -n sources -v`，ntpd 使用 `ntpq -p`；工具缺失、无权限、超时、无源分别标记，空输出不写成同步正常；后续服务级故障按 §11 交 `ops-linux-service-manager`。 | L-08 仅在 timesyncd 实机执行只读观察；chrony/ntpd 真实环境未执行，条件分支含合成夹具；已恢复快照并停止 VM；未改系统时间/NTP 配置。 |
 
 ### T12 的隔离操作模板（仅测试 VM）
 
@@ -117,7 +117,7 @@ nft list ruleset >"$BK/nft.txt" 2>&1 || true
 - **修正后定向复测**：在隔离 Ubuntu 24.04.3 Server VM 上复测 T01 非 root G7、T02b、T03、T06、T07a/T07b、T11，以及 `未检查`/`不适用` 触发分支；每例使用快照、带外控制台与延时回滚保护，复测结束恢复干净基线，证据见独立测试报告与开发日志。
 - **变更与恢复**：T12 的变更单含带外控制台、VM 快照、延时回滚定时器、取消条件、备份、回滚、独立客户端复验；一次定时器恢复成功、一次重启持久化验证通过。T03–T07b、T11 的恢复后证据与注入前基线一致。
 - **报告**：每个用例都能对应到 `net_rescue-<TAG>-<YYYY-MM-DD>.md` 的结论卡、G0–G8 状态表和关键证据；报告中无口令、Token、私钥或完整敏感配置。
-- **T13（2026-12-25 新增，静态设计）**：本轮只完成静态文档与本地自检，不启动 VM；后续若执行，需分别在 timesyncd / chrony / ntpd 基线中验证后端识别、源状态、偏移、工具缺失、无权限、超时和无源分支，并把工具输出与“同步正常/不确定”判定对应起来；不得用 `timedatectl timesync-status` 的空输出或报错当作 chrony/ntpd 的健康结论。
+- **T13（2026-12-25 L-08 部分实测）**：在 Ubuntu 24.04.3 Server 隔离 VM 上以 timesyncd 实机验证 `timedatectl timesync-status`、工具缺失（`chronyc`/`ntpq`/`chronyd`/`ntpd` 均缺失）、非 root 无权限和 G0–G8 回归；无源/超时/截断使用合成条件夹具，200 行截断到 40 行、哨兵脱敏后命中 0。真实 chrony/ntpd 环境与源状态未执行，记部分通过，不宣称完整 PASS；后续若执行需分别准备对应后端并验证源状态、偏移、同步、无权限、超时与无源分支。
 
 ### 阻塞与失败处理
 
@@ -125,3 +125,16 @@ nft list ruleset >"$BK/nft.txt" 2>&1 || true
 - 出现管理面断开且定时器未触发 → 立即从带外控制台恢复快照；记录为失败用例，并在技能第 5–7 节补齐对应触发条件/回滚分支。
 - 一处注入导致其他用例无法继续 → 先恢复干净快照，再继续下一例；不在半恢复状态上叠加测试。
 - 测试完成后的清理：删除临时测试服务、测试 nft 表、测试防火墙规则、临时用户/PATH 夹具、回滚脚本和定时器；保留测试报告与快照元数据（若需要留证）。
+
+---
+
+## 4. 2026-12-25 L-08：T13 NTP 后端只读补证
+
+- 范围：在 Ubuntu 24.04.3 Server 隔离 VM 上对 T13 做 NTP 后端只读补证，不重跑或改写 2026-12-20 的 T01–T12 历史结果。本项不涉及变更/修复，不执行 L1–L4。
+- 实际快照：`pre-stage4-sec-container-20261223T1235`；未使用、未新建 L-08 专用快照，偏差如实记录。快照清单见 `stage12-ubuntu-net-rescue/out/snapshot-list.txt`。
+- 环境：Ubuntu 24.04.3 LTS Server，内核 6.8.0-155-generic，systemd 255.4-1ubuntu8.18，时区 Etc/UTC；`systemd-timesyncd` 已安装且 active/enabled；`chrony`、`ntp`、`ntpsec` 未安装，`chronyc`、`ntpq`、`chronyd`、`ntpd` 在 PATH 中缺失。
+- 实测：`timedatectl` 显示系统时钟已同步、NTP service active；`timedatectl timesync-status` rc=0、13 行，Server 存在，Stratum 4、Offset +7.186 ms、Delay 354.757 ms、Jitter 757.082 ms、Packet count 28。`nobody` 用户可读 `timedatectl` 与 `timesync-status`，`journalctl` 因权限不足 rc=1；该结果记「无权限」，未当作无日志或正常。
+- 合成条件夹具（仅用于测试，不代表真实 chrony/ntpd 后端）：`chronyc` 无源输出 Stratum 0、Leap Not synchronised、`No sources`；`ntpq -p` 输出 st16、reach0；两个查询均以 2 秒超时触发 rc=124、0 行；200 行合成输出去重显示 40 行，合成哨兵原始命中 200、脱敏副本命中 0（显示 `<redacted>`）。
+- G0–G8 回归：普通用户与 root 各 9 组、耗时 6 秒、无截断；用户 G6/G7 因非 root 记「无权限」，root 的 G6/G7 取得实际值；G2 的 IPv6 无默认路由 rc=2 属于环境事实，不判为网卡或网络异常。
+- 状态：**T13 部分通过**（timesyncd 实机 + 条件夹具；真实 chrony/ntpd 后端未执行）；整体不为全量 PASS。未修改时间、NTP、服务、软件包、网络、防火墙或 SSH，未执行服务启停/重启或 L1–L4。
+- 恢复与证据：已恢复快照并关停 VM，`vmrun list` 为 `Total running VMs: 0`。主要证据：`stage12-ubuntu-net-rescue/out/net-rescue-LINUX-2026-12-25.md`、`out/vm-out/`、`out/g0g8-user/`、`out/g0g8-root/`。
