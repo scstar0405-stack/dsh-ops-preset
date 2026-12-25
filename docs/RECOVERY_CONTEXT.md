@@ -279,6 +279,8 @@ OPSskill/
 
 > 2026-12-25 `0.2.0-alpha.3`：阶段 12 第 9 步 Ubuntu Server 跨环境只读补充批次 L-09 `ops-linux-service-manager`，保持 40 技能（common 4 / win 23 / linux 13）及版本号/UI 包版本/engines 不变；在 Ubuntu 24.04.3 LTS Server 隔离 VM 执行 T13/T14 只读补测（实际快照 `pre-stage4-security-fixtures-20261223T1325`；矩阵预设 `pre-t13` / `pre-t14` 不存在，未新建，偏差见矩阵 §4）；T13 通过（补测：`Environment=` 脱敏、本地账户/锁定/NP/缺失/数值 UID/DynamicUser/显式 Group、普通用户无权限与工具缺失；合成哨兵过滤后 0），T14 部分通过（一次性 busybox 容器验证非 systemd 分支；其他 systemd 发行版、SysVinit/OpenRC 等非 systemd 主机及部分空输出未执行）；T01–T12 的 2026-12-20 结论不变，整体未全量 PASS；未执行服务 start/stop/restart、账户/SSH/防火墙/网络/包源写入或 L1–L4；已恢复快照并停止 VM（`vmrun list` 0）。回填 `docs/linux-service-manager-test-matrix.md` §4、README、HANDOFF 与 RECOVERY；`tools/ops-verify.ps1` **2999**、`npm run check`、`tools/verify.ps1 -Boot` **4/4**、`git diff --check` 与编码检查通过；未 commit/push。
 
+> 2026-12-25 `0.2.0-alpha.3`：阶段 12 第 10 步 Ubuntu Server 跨环境只读补充批次 L-10 `ops-linux-disk-clean`，保持 40 技能（common 4 / win 23 / linux 13）及版本号/UI 包版本/engines 不变；在 Ubuntu 24.04.3 LTS Server 隔离 VM 执行 T13/T14 只读补测（实际快照 `pre-disk-clean-20261220T003125Z`，与矩阵预设一致，无偏差）；T13 部分通过（logrotate 3.21.0 配置/timer/状态文件、root 189 行 debug 输出与普通用户权限拒绝；缺失配置、root-only 无权限、工具缺失与合成缺失 timer/cron 分支；真实 timer 禁用/无计划任务未构造），T14 部分通过（10 个候选只选前 6 个实际根扫描、`/usr` 2s 超时；受限 PATH 屏蔽 systemctl/journalctl/logrotate 但保持 systemd 目录，真实非 systemd/其他发行版未执行），T15 静态通过、未动态执行；T01–T12 的 2026-12-20 结论不变，整体未全量 PASS；未执行轮转/清理/删除、服务启停、磁盘/文件系统变更、网络扫描或 L1–L4；已恢复快照并停止 VM（`vmrun list` 0）。回填 `docs/linux-disk-clean-test-matrix.md` §8、README、HANDOFF 与 RECOVERY；`tools/ops-verify.ps1` **2999**、`npm run check`、`tools/verify.ps1 -Boot` **4/4**、`git diff --check` 与编码检查通过；未 commit/push。
+
 ---
 
 ## 8. dsh-move 便携化（并行主线，状态：已出可用产物）

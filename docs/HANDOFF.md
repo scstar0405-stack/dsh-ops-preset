@@ -45,8 +45,8 @@
 | 测试矩阵 | `docs/linux-net-rescue-test-matrix.md` | 19.4 KB（Ubuntu 24.04.3 Server 隔离 VM，T01–T13；T01–T12 既有实测、T13 为 2026-12-25 新增；L-08 完成 T13 timesyncd 实机与合成条件夹具只读补证，chrony/ntpd 真实环境未执行，T13 部分通过、非完整 PASS） |
 | 技能（linux） | `OPSskill/linux/ops-linux-service-manager/SKILL.md` | 67.5 KB（Linux 服务管理，12 节 / G0–G8 / 8 状态 / L0–L4 / 25 条误判；阶段8 补环境脱敏、账户/锁定核对与非 systemd 边界，0.2.0-alpha.2）；2026-12-25 L-09 T13/T14 补测（T13 通过、T14 部分通过，实际快照偏差见矩阵 §4） |
 | 测试矩阵 | `docs/linux-service-manager-test-matrix.md` | 21.2 KB（Ubuntu 24.04.3 Server 隔离 VM，T01–T14；T01–T12 既有实测；2026-12-25 L-09 完成 T13/T14 补测（T13 通过、T14 部分通过，实际快照偏差见 §4；整体未全量 PASS）） |
-| 技能（linux） | `OPSskill/linux/ops-linux-disk-clean/SKILL.md` | 53.4 KB（Linux 磁盘清理，12 节 / G0–G8 / 8 状态 / L0–L4 / C0–C3/X / 27 条误判；阶段8 补日志轮转证据、根上限统一与发行版边界，阶段10 补 container/storage/scheduler/backup P2 深挖交接，0.2.0-alpha.2） |
-| 测试矩阵 | `docs/linux-disk-clean-test-matrix.md` | 22.9 KB（Ubuntu 24.04.3 Server 隔离 VM，T01–T15；T01–T12 既有实测、T13–T15 为 2026-12-25 静态设计，T15 为 P2 深挖交接静态设计） |
+| 技能（linux） | `OPSskill/linux/ops-linux-disk-clean/SKILL.md` | 53.4 KB（Linux 磁盘清理，12 节 / G0–G8 / 8 状态 / L0–L4 / C0–C3/X / 27 条误判；阶段8 补日志轮转证据、根上限统一与发行版边界，阶段10 补 container/storage/scheduler/backup P2 深挖交接，0.2.0-alpha.2；2026-12-25 L-10 在 Ubuntu 24.04.3 Server 隔离 VM 完成 T13/T14 部分只读补测（均部分通过）、T15 静态通过，整体未全量 PASS，见矩阵 §8） |
+| 测试矩阵 | `docs/linux-disk-clean-test-matrix.md` | 27.1 KB（Ubuntu 24.04.3 Server 隔离 VM，T01–T15；T01–T12 既有实测、T13/T14 为 2026-12-25 新增并完成部分只读补测（均部分通过），T15 静态通过、未动态执行；2026-12-25 L-10 实际快照 `pre-disk-clean-20261220T003125Z`，整体未全量 PASS，见矩阵 §8） |
 | 技能（linux） | `OPSskill/linux/ops-linux-perf-triage/SKILL.md` | Linux 性能揪凶（`Linux性能揪凶.skill` / `LinuxPerfTriage.skill`，`ops-linux-perf-triage`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.2；T01–T12 于 Ubuntu 24.04.3 Server 动态只读执行（含部分通过/未执行/环境偏差），T11/T12 静态走查 |
 | 测试矩阵 | `docs/linux-perf-triage-test-matrix.md` | Linux 性能揪凶的 Ubuntu 24.04.3 Server 隔离 VM 测试矩阵（T01–T12，G0–G8、8 状态、预算/截断、脱敏、L0–L4 闸门、备份回滚/复验；2026-12-25 T01–T12 已动态实测，T02/T04 部分通过、T05 NOT-RUN、T11/T12 静态走查，实际快照偏差见 §8） |
 | 技能（linux） | `OPSskill/linux/ops-linux-process-manager/SKILL.md` | Linux 进程管家（`Linux进程管家.skill` / `LinuxProcessManager.skill`，`ops-linux-process-manager`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.2；T01–T12 于 Ubuntu 24.04.3 Server 动态只读执行（T08 部分通过；T01/T02/T06 有环境或夹具限制，T11 合成 runner，T12 静态走查） |
@@ -346,7 +346,7 @@ powershell -ExecutionPolicy Bypass -File <repo>\tools\install-preset.ps1 `
 - **分级**：L0–L4 变更分级（清理、日志 vacuum、包 clean/autoremove、容器 prune/volume 删除、挂载/配额/文件系统变更）；候选按 C0–C3/X（数据价值与可恢复性）标注，所有 >L0 动作走三道闸门（核对校验、危险操作确认、人工最后授权）。
 - **备份与回滚**：默认 `/var/backups/ops-disk-clean/<UTC>-<ID>/`；变更前先展示精确对象、候选级别、备份/快照与回滚步骤，清理后复验 `df`/`df -i`/`du`/`findmnt`/句柄；远程变更固定带外控制台 + 可取消延时回滚定时器 + VM 快照，首选快照恢复。
 - **常见误判**：技能第 9 节共 27 条，覆盖容量与 inode 混淆、`df`–`du` 差异、已删除句柄、非 root 盲区、挂载/绑定/cross-mount、sparse/硬链接、日志缓存、容器卷、btrfs/LVM/配额、只读/I/O、备份与删后延迟回收、通配符风险等。
-- **测试矩阵**：`docs/linux-disk-clean-test-matrix.md`，T01–T12，覆盖干净基线、loop ext4 数据块/inode 耗尽、已删除句柄、挂载/稀疏/只读、日志缓存、容器卷、非 root、工具缺失、超时/预算、文件系统异常、备份回滚与 `pre-disk-clean` 快照恢复。
+- **测试矩阵**：`docs/linux-disk-clean-test-matrix.md`，T01–T15，覆盖干净基线、loop ext4 数据块/inode 耗尽、已删除句柄、挂载/稀疏/只读、日志缓存、容器卷、非 root、工具缺失、超时/预算、文件系统异常、备份回滚、`pre-disk-clean` 快照恢复，以及日志轮转证据、根上限/发行版边界与 P2 深挖交接；2026-12-25 L-10 在 Ubuntu 24.04.3 Server 隔离 VM 完成 T13/T14 部分只读补测（均部分通过）、T15 静态通过（实际快照 `pre-disk-clean-20261220T003125Z`，整体未全量 PASS，详见矩阵 §8）。
 - **版本与计数**：`package.json` = `0.2.0-alpha.1`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；技能 21 份（common 4 / win 12 / linux 5），Windows 菜单 16、Linux 菜单 9、allskill 21。
 - **静态自检**：`tools/ops-verify.ps1` → `== 全部通过：1174 项检查`；`tools/verify.ps1 -Boot` → 全部通过。VM 动态验收已完成，见下文阶段 1 收口记录。
 - **范围约束**：未修改 `package.json`、`engines.dsh`、`tools/verify.ps1`、现有四份 Linux 技能正文与 `ops-change-safety` / `ops-incident-report` / `ops-tool-selfcheck` 正文。
