@@ -312,9 +312,9 @@ description: "Linux 安全审计（Ubuntu 24.04.3 Server 基线，`ubuntu-24.04.
 
 ## 12. 测试摘要、引用与验收计划
 
-- 本阶段只做静态实现；独立测试矩阵位于 `docs/linux-security-audit-test-matrix.md`，覆盖 T01–T13（T13 为非 systemd 边界与 RHEL/SUSE 补丁交接静态设计）。动态测试需单独授权，并在隔离 Ubuntu 24.04.3 Server VM 中进行；不得以静态实现冒充动态通过。
+- 独立测试矩阵位于 `docs/linux-security-audit-test-matrix.md`，覆盖 T01–T13（T13 为非 systemd 边界与 RHEL/SUSE 补丁交接静态设计）。2026-12-23 已在隔离 Ubuntu 24.04.3 Server VM 完成 T01–T12 部分动态验证（T01/T11/T12 通过，其余带限制，详见矩阵 §8）；2026-12-25 L-06 使用快照 `pre-stage4-sec-container-20261223T1235`（矩阵预设 `pre-linux-security-audit-03` 不存在，偏差见矩阵 §8.1）补齐 T03/T04 分支并完成 T13 静态复核：T03/T04 补充通过（T04 未新构造登录事件、普通用户 lastb 权限受限），T13 静态复核通过。真实非 systemd 与 RHEL/SUSE 动态未执行；整体未全量 PASS，不得以静态实现冒充动态通过。
 - 静态验收：12 节、G0–G8 与 90 秒/60 探针、8 个统一状态、L0–L4 与三道闸门、24 条误判、截断/脱敏、备份/回滚/复验、测试矩阵和 `ops-verify.ps1` 断言。
-- 后续快照命名使用 `pre-linux-security-audit-*`；动态执行前应恢复干净快照并记录时间、版本、命令、状态和恢复结果。本轮只读方案不启动 VM、不执行 T01–T13；T13 仅做静态设计核对。
+- 后续快照命名使用 `pre-linux-security-audit-*`；已执行的 2026-12-23、2026-12-25 两轮实际快照、版本与偏差见矩阵 §8、§8.1。不得把静态设计或 T13 复核写成全部动态通过；复测前仍应恢复干净快照并记录恢复结果。
 - 参考：`ops-linux-host-triage`、`ops-linux-quick-triage`、`ops-win-security-audit`、`ops-change-safety`；本技能不替代 `ops-verify.ps1` 的工程自检，自检由仓库工具执行。
 
 ---

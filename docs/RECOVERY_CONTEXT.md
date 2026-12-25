@@ -12,7 +12,7 @@
 
 | 项目 | 值 |
 |---|---|
-| 运维模式仓库 | `<repo>`（本仓库，git 仓库，当前 `package.json` 版本 `0.2.0-alpha.3`（代码基线 `d20c718`）） |
+| 运维模式仓库 | `<repo>`（本仓库，git 仓库，当前 `package.json` 版本 `0.2.0-alpha.3`（代码基线 `51e49b8`）） |
 | 包名 | `dsh-ops-preset`（旧包名 `@dsh-ops/preset` 为历史名，已更名统一，两名称语义等价） |
 | preset id | `ops` / `preset-ops` |
 | 侧边栏子项目 | `dsh-ops-preset/sidebar`（独立仓库，`0.1.0-rc1`） |
@@ -26,12 +26,12 @@
 
 ## 2. 版本号规则（唯一权威，改版本只看这一节）
 
-1. 迭代期统一用 `<X.Y.Z>-alpha.<N>`，`<N>` 为纯数字、从 1 起、每次改动只递增 1，点号不可省；当前为 `0.2.0-alpha.3`（代码基线 `d20c718`）。
+1. 迭代期统一用 `<X.Y.Z>-alpha.<N>`，`<N>` 为纯数字、从 1 起、每次改动只递增 1，点号不可省；当前为 `0.2.0-alpha.3`（代码基线 `51e49b8`）。
 2. 确认正式版时去掉后缀，直接写 `<X.Y.Z>`；不再使用 `rc` / `beta` 通道（历史 `0.1.0-rc.1`、`0.1.0-rc.2` 等仅作旧记录保留）。
 3. 改版本必须同步 `package.json` 的 `version` 与 `CHANGELOG.md` 顶部条目，`tools/ops-verify.ps1` 会校验二者一致；不要硬编码单一版本断言，保持规则正则。
 4. `package.json` 不加 `exports`；版本升级不自动改动 `engines.dsh`。当前声明为 `>=0.2.2-rc.5 <=0.3.0-rc.5`（保留 0.2.2-rc.5 下限，上限锁定在已实测的 0.3.0-rc.5；实际已验证 DSH `0.2.2-rc.5` 与 `0.3.0-rc.5`，DSH `0.3.0` 正式版尚未验证，当前不宣称兼容）。
 5. 仓库文本类文件必须 UTF-8 无 BOM + LF，`.ps1` 必须 UTF-8 with BOM + CRLF；详见 `AGENTS.md` 与 `tools/ops-verify.ps1` 的编码分区。
-> 发布边界（`0.2.0-alpha.3`，代码基线 `d20c718`）：阶段 5–10 新项以静态实现与本地自检为主，尚未执行新的隔离 VM 动态测试；已知 P1 包括 `ops-win-host-triage` D10 的 `-TaskPath`/Args 脱敏、`ops-win-perf-triage` 轻量格式债务、阶段 7 Server 专项暂缓缺口；测试矩阵历史版本头保持原样。
+> 发布边界（`0.2.0-alpha.3`，代码基线 `51e49b8`）：阶段 5–12 已在隔离 VM 中按各测试矩阵分批完成 Windows W-01–W-09、Linux L-01–L-11 及补充验证（均未全量 PASS）；DNF/RPM、ZYPP/RPM、RHEL/SUSE、真实非 systemd、ZFS/zpool、Windows 11、Windows Server 2022/2025、WSFC、Hyper-V、真实备份恢复及删除/保留等场景未覆盖或环境阻断；已知 P1 包括 `ops-win-host-triage` D10 的 `-TaskPath`/Args 脱敏未修、`ops-win-perf-triage` 轻量格式债务、`ops-linux-package-manager` T05、`ops-linux-backup-recovery` T07、`ops-win-scheduler` T11/T12、`ops-win-backup-recovery` T12；`ops-linux-host-triage`、`ops-linux-quick-triage` 尚无独立测试矩阵；测试矩阵历史版本头保持原样。
 
 ---
 

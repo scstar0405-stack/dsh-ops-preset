@@ -374,9 +374,9 @@ timeout 8s journalctl -k -b --since '24 hours ago' -n 200 --no-pager
 
 ## 12. 测试摘要与引用
 
-- 对应独立矩阵：`docs/linux-storage-manager-test-matrix.md`（T01–T14；T13/T14 为 2026-12-25 新增 ZFS/zpool 只读分支与非 systemd/交接静态设计，未执行 VM；已在 Ubuntu 24.04.3 LTS（内核 6.8.0-155-generic）干净快照上完成只读快速回归（45 探针 / 2,414 ms，无权限与缺失组件均正确落入统一状态；截断、脱敏与超时收敛验证通过），T01–T12 全量动态矩阵尚未执行；全量动态验证前从隔离 Ubuntu 24.04.3 Server VM 快照 `pre-linux-storage-manager` 恢复）。
+- 对应独立矩阵：`docs/linux-storage-manager-test-matrix.md`（T01–T14；2026-12-25 L-01 在 Ubuntu 24.04.3 Server 隔离 VM 完成 T01–T12 只读动态批次；实际使用快照 `pre-stage4-sec-container-20261223T1235`，矩阵预设 `pre-linux-storage-manager` 不存在且未新建，偏差见矩阵 §8；T01/T03/T05–T09/T11/T12 通过（T01 环境偏差、T12 静态门禁走查），T02/T04 部分通过，T10 部分通过/环境阻断；T13/T14 仍为 2026-12-25 新增的 ZFS/zpool 只读与 systemd/交接静态设计，未执行 VM；整体未全量 PASS。此前 45 探针 / 2,414 ms 快速回归仅为历史预检，不替代 T01–T12 动态结果）。
 - 参考路径：路线图 `C:\Users\ASUS\Desktop\dsh-ops-preset-windows-linux-gap-roadmap.md:156,465-468`；`README.md:96`；`docs/HANDOFF.md:54-55,570-584`；`docs/RECOVERY_CONTEXT.md:99,137,149`；`tools/ops-verify.ps1:271,276,304,313-344,355-582,585,596,768-792,1037`。
-- 静态验收：新增技能与矩阵、同步 7 个文件、更新自检计数与 5e6 断言；验证技能结构/计数/菜单/路由/编码；运行 `tools\ops-verify.ps1` 与 `tools\verify.ps1 -Boot`。已在 Ubuntu 24.04.3 LTS（内核 6.8.0-155-generic）干净快照上完成只读快速回归（45 探针 / 2,414 ms，无权限与缺失组件均正确落入统一状态；截断、脱敏与超时收敛验证通过），T01–T12 全量动态矩阵尚未执行，不虚报 PASS。
+- 静态验收：新增技能与矩阵、同步 7 个文件、更新自检计数与 5e6 断言；验证技能结构/计数/菜单/路由/编码；运行 `tools\ops-verify.ps1` 与 `tools\verify.ps1 -Boot`。上述本地检查和历史快速回归不等同于完整动态验收；2026-12-25 的 T01–T12 动态结果与限制见矩阵 §8，T13/T14 仍为静态设计、未执行 VM，不虚报 PASS。
 - 基线：Ubuntu 24.04.3 Server（`ubuntu-24.04.3-live-server-amd64.iso`）；RHEL/SUSE 仅作能力探测与后续适配。
 
 ---
@@ -421,4 +421,4 @@ G0 → G1 → G2 → G3 → G4 → G5 → G6 → G7 → G8。单命令 ≤8 秒�
 
 ---
 
-*本技能为 `dsh-ops-preset` Linux 存储管理只读技能，静态阶段完成；已在 Ubuntu 24.04.3 LTS（内核 6.8.0-155-generic）干净快照上完成只读快速回归（45 探针 / 2,414 ms，无权限与缺失组件均正确落入统一状态；截断、脱敏与超时收敛验证通过），T01–T12 全量动态矩阵尚未执行；T13/T14 于 2026-12-25 新增，仅做静态设计与本地自检。*
+*本技能为 `dsh-ops-preset` Linux 存储管理只读技能；2026-12-25 L-01 已在 Ubuntu 24.04.3 LTS（内核 6.8.0-155-generic）隔离 VM 完成 T01–T12 动态只读批次（实际快照 `pre-stage4-sec-container-20261223T1235`；矩阵预设 `pre-linux-storage-manager` 不存在，偏差见矩阵 §8；T01/T03/T05–T09/T11/T12 通过，T02/T04/T10 部分/环境阻断，整体未全量 PASS）；T13/T14 于 2026-12-25 新增，仅做静态设计与本地自检；此前 45 探针快速回归不替代矩阵结论。*

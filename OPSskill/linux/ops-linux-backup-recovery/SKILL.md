@@ -261,9 +261,9 @@ description: "Linux 备份与恢复（Ubuntu 24.04.3 Server 基线，`ubuntu-24.
 ## 12. 测试摘要、引用与验收计划
 
 - 已完成 Ubuntu 24.04.3 Server 首轮实机动态验证（2026-12-24，隔离测试 VM，基础快照 `pre-stage4-sec-container-20261223T1235`）；T01–T12 的实测结果与限制已回填到独立测试矩阵 `docs/linux-backup-recovery-test-matrix.md` 第 8 节。实测摘要：T01 为 28 探针 / 1,028 ms；T11 的 60 探针上限、82/88/90 秒阈值与 `<redacted>` 脱敏通过；T12 为 104 ms 且三道闸门齐全；T02–T10 合计 54 探针 / 755 ms。工具缺失（restic、borg、duplicity、anacron、quota、zfs）、T04 btrfs/ZFS 未验证、T05/T06 仓库/增量链与实际恢复未执行、T07 缺少内核 I/O 证据判为“不确定”等均按实测标注；未执行实际恢复、删除或保留策略变更。
-- 2026-12-25 新增 T13（非 systemd 边界，静态设计，未启动 VM）；不改写 T01–T12 既有动态记录。
+- 2026-12-25 L-11 在隔离 Ubuntu 24.04.3 Server VM 以只读 busybox 容器补测 T13（实际快照 `pre-stage4-security-fixtures-20261223T1325`；矩阵预设 `pre-linux-backup-recovery-01` 至 `-04` 不存在，未新建，偏差见矩阵 §8.1）：root 与 uid 65534、PID1=sh、systemd 工具缺失时段仍读取合成 cron/归档/元数据，root-only 权限拒绝、宿主受限 PATH、日志 200→120 截断、合成哨兵原始 2→脱敏 0；T13 部分通过。真实非 systemd 主机/其他发行版、空输出、完整 G0–G8 与真实备份任务/恢复/删除/保留/加密均未执行；不改写 T01–T12 既有动态记录。
 - 本地自检：12 节结构、G0–G8、90 秒/60 探针、8 个统一状态、L0–L4、三道闸门、24 条误判、截断/脱敏、备份/回滚/复验、40 份技能计数（common 4 / win 23 / linux 13；Windows 视图 27、Linux 视图 17、allskill 40）与 `tools/ops-verify.ps1` 断言；另运行 `tools/verify.ps1 -Boot`。
-- 本轮动态测试在用户单独授权的隔离 Ubuntu 24.04.3 Server VM 中执行；使用基础快照 `pre-stage4-sec-container-20261223T1235`，夹具保留且未逐用例创建/恢复 `pre-linux-backup-recovery-01` 至 `-04` 检查点；后续复测按测试矩阵第 2 节的快照约定执行。动态证据保存在本地验证目录；未执行真实恢复，不在测试 VM 外操作真实备份数据。
+- 2026-12-24 首轮动态测试与 2026-12-25 L-11 T13 补测均在用户单独授权的隔离 Ubuntu 24.04.3 Server VM 中执行；首轮使用 `pre-stage4-sec-container-20261223T1235`，T13 补测使用 `pre-stage4-security-fixtures-20261223T1325`；未逐用例创建/恢复 `pre-linux-backup-recovery-01` 至 `-04` 检查点。动态证据保存在本地验证目录；未执行真实恢复，不在测试 VM 外操作真实备份数据。
 
 ---
 

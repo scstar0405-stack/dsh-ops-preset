@@ -540,7 +540,7 @@ Get-WinEvent -FilterHashtable @{
 | 目标平台 | Windows 10/11 桌面版 | Windows Server 2022/2025 未覆盖，不按桌面结果外推 |
 | PowerShell | Windows PowerShell 5.1 兼容优先 | PowerShell 7 可用时保持同一语义，不依赖 7 专属语法 |
 | 时间/时区 | 以当前系统本地时区和 DST 状态解释触发器与 `NextRunTime` | 多时区跨机/远程调度不在覆盖范围 |
-| 当前实测环境 | Windows 10 Enterprise LTSC 2019（build 17763） | 无 Windows 11 镜像；Windows 11 未实测，动态测试尚未执行 |
+| 当前实测环境 | Windows 10 Enterprise LTSC 2019（build 17763），2026-12-25 W-05 管理员 PS5.1、Session 0 | 无 Windows 11 镜像；Windows 11 未实测；无标准用户；Operational 通道禁用；T11/T12（P1）未执行；动态结果部分完成、未全量 PASS |
 | 权限 | 标准用户/管理员分别记录 | 不尝试提权；读不到的任务 XML/身份/事件记无权限或盲区 |
 | 任务历史 | TaskScheduler Operational 与 System 事件 | 历史关闭、日志滚动、通道缺失或清理导致证据不足 |
 | 调度服务 | `Schedule` 服务只读查询 | 不由本技能启停/恢复服务；服务问题交 `ops-win-service-manager` |
@@ -559,7 +559,7 @@ Get-WinEvent -FilterHashtable @{
 
 - 当前没有 Windows 11 镜像，Windows 11 未实测；所有 Windows 11 行为、UI 差异和新字段均须在获得授权后用隔离 VM 验证。
 - Server 2022/2025 的任务路径、默认任务、组策略和服务依赖不同，本技能只标未覆盖。
-- 静态自检只能证明文件/计数/菜单/断言一致，不等于 T01–T14 动态验收；动态测试在隔离 VM、经单独授权后填写实际状态。
+- 静态自检只能证明文件/计数/菜单/断言一致，不等于 T01–T14 动态验收；动态结果以矩阵 §8 实际回填为准。
 - 每个动态用例须记录 VM 标识、OS/构建、时区、权限会话、快照名、开始/结束时间、探针数、耗时和证据 SHA256。
 
 ---
@@ -587,7 +587,7 @@ Get-WinEvent -FilterHashtable @{
 ## 12. 测试摘要与引用
 
 - 独立测试矩阵：`docs/win-scheduler-test-matrix.md`（8 节，T01–T14；含 T13 账户/SID 与任务过滤事件、T14 查询边界；本技能静态实现阶段创建）。
-- 当前状态：静态实现完成；独立测试矩阵已建立；隔离 VM 的动态测试未执行；Windows 11 未实测，Server 2022/2025 未覆盖。
+- 当前状态：2026-12-25 W-05 已在 Windows 10 Enterprise LTSC 2019 隔离 VM 以管理员 PS5.1、Session 0 完成首轮只读实测（实际快照 `pre-win-update-rescue`，预设 `pre-win-scheduler` 不存在），**部分完成、未全量 PASS**；无标准用户、Operational 通道禁用、未构造合成任务/夹具，T11/T12（P1）未执行；Windows 11 未实测，Server 2022/2025 未覆盖；逐项结果见矩阵 §8。
 - 静态自检不等于动态验收，不能在矩阵中预填 PASS；动态测试须在经单独授权的隔离 Windows VM 上执行，保存快照、证据和缺陷记录。
 - 只读验证命令设计应始终遵守：90 秒总预算、顶层探针 ≤60、G0–G8 分组预算、输出截断、对象上限、`<redacted>` 脱敏与 8 个统一状态。
 
@@ -598,7 +598,7 @@ Get-WinEvent -FilterHashtable @{
 - 变更门禁：`OPSskill/common/ops-change-safety/SKILL.md`（三道闸门、回滚模板与 L1–L4 规则）。
 - 相近测试矩阵：`docs/win-process-manager-test-matrix.md`、`docs/win-share-acl-test-matrix.md`（沿用 8 节结构和证据字段）。
 - 主机基线：`README.md`、`docs/HANDOFF.md`、`docs/RECOVERY_CONTEXT.md` 的当前版本与技能计数（本技能落地后为 27 份；common 4 / win 18 / linux 5；Windows 视图 22、Linux 视图 9、allskill 27）。
-- 平台边界：Windows 10/11 桌面；Windows Server 2022/2025 未覆盖；当前无 Windows 11 镜像，Windows 11 未实测；静态实现完成、动态测试未执行。
+- 平台边界：Windows 10/11 桌面；Windows Server 2022/2025 未覆盖；当前无 Windows 11 镜像，Windows 11 未实测；W-05 已在 Win10 管理员 PS5.1、Session 0 上部分执行（未全量 PASS），W-P1-01（T11/T12）仍未执行。
 
 ### 12.2 最小证据包
 

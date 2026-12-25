@@ -404,8 +404,8 @@ timeout 3s bash -c 'dpkg-query -W -f="${Package}\t${Status}\n" "linux-image-*" 2
 ## 12. 测试摘要与引用
 
 - **独立测试矩阵**：`docs/linux-package-manager-test-matrix.md`（T01–T14），覆盖 Ubuntu 24.04.3 Server 上的干净基线、源/信任/脱敏、锁与并发、中断/半配置、依赖与关键包、版本/架构/pin、事务历史、内核/重启、非 root 权限、工具缺失与跨发行版阻断、预算截断、24 条误判与 L0–L4 门禁/备份/回滚/复验；T13/T14 分别为 DNF/RPM 与 ZYPP/RPM 只读分支的静态设计验收。
-- **当前状态**：静态实现；已在 Ubuntu 24.04.3 LTS（内核 6.8.0-155-generic）干净快照上完成只读快速回归（45 探针 / 2,414 ms，无权限与缺失组件均正确落入统一状态；截断、脱敏与超时收敛验证通过），并如实标注“T01–T12 全量动态矩阵尚未执行”。Ubuntu 24.04.3 Server 是首批基线，T01–T12 在隔离 VM 中回填；DNF/RPM 与 ZYPP/RPM 分支为静态设计，未在相应发行版 VM 动态验证（T13/T14 标注为静态设计），其他发行版标后续验证。
-- **测试标签**：计划使用 `pre-linux-package-manager` 快照/回滚标记；测试只在批准后的隔离 VM 进行，本技能自身不自动启动 VM、安装工具或修改包。
+- **当前状态**：2026-12-25 L-05 已在 Ubuntu 24.04.3 LTS（内核 6.8.0-155-generic）隔离 VM 执行 T01–T03、T06–T09、T11、T12 只读/受控夹具批次（实际快照 `pre-stage4-sec-container-20261223T1235`；矩阵预设 `pre-linux-package-manager` 不存在，偏差见矩阵 §8）：T01/T02/T03/T06–T09/T11/T12 通过（T01 环境偏差、T08 合成内核/marker、T11 合成 runner、T12 静态走查），T04 BLOCKED/NOT-RUN（破坏性半配置注入未批准），T05/T10/T13/T14 未执行；整体未全量 PASS。DNF/RPM 与 ZYPP/RPM 分支仍为静态设计，未在对应发行版 VM 动态验证；其他发行版标后续验证。
+- **测试标签**：矩阵预设 `pre-linux-package-manager`；L-05 实际使用快照 `pre-stage4-sec-container-20261223T1235`（预设不存在，偏差见矩阵 §8）；测试只在批准后的隔离 VM 进行，本技能自身不自动启动 VM、安装工具或修改包。
 - **关键入口**：本技能通过 `ops-change-safety` 进入任何写操作；与 host-triage、quick-triage、disk-clean、service-manager、net-rescue、perf-triage、process-manager、incident-report 的边界见第 11 节。
 - **变更台账**：所有命令阈值与采样口径以本文件第 2–4 节为准；若计划日志、测试矩阵或本文件不一致，以本文件已审阅版本为准并记录到开发日志。
 

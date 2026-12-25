@@ -454,10 +454,10 @@ try { $h.Threads = @(Get-Process -Id $TargetPid -ErrorAction Stop | Select-Objec
 
 ## 12. 测试摘要与引用
 
-- 当前状态：**静态实现完成，独立测试矩阵已建立；隔离 VM 的动态测试尚未执行**。当前没有 Windows 11 镜像，Windows 11 未实测；Server 2022/2025 未覆盖。不得把待执行计划写成动态通过。
+- 当前状态：**2026-12-25 W-02 已在 Windows 10 Enterprise LTSC 2019 隔离 VM 以管理员 PS5.1、Session 0 动态执行，部分完成、未全量 PASS**。无标准用户、Windows 11、Server 2022/2025；L2–L4 未执行。实际使用快照 `pre-win-update-rescue`（预设 `pre-win-process-manager` 不存在），逐项结果与证据见矩阵 §8。当前没有 Windows 11 镜像；不得把部分结果写成全部动态通过。
 - 方案与盘点日志：`H:\DSH\开发日志\dsh-ops-preset-阶段2后下一项-进程管家盘点与方案-2026-12-22_0507.md`（静态实现前方案）。
 - 独立测试矩阵：`docs/win-process-manager-test-matrix.md`（T01–T13，8 节，UTF-8 无 BOM + LF，≥12,000 B）。
 - 本 SKILL 维持 12 节结构；`## 这是什么` 是加载入口说明，不另计编号章节。
-- 静态自检：`tools/ops-verify.ps1` 与 `tools/verify.ps1 -Boot` 的本地结果见本轮开发日志；未执行 `git commit` / `git push`，未启动测试 VM。
+- 静态自检：`tools/ops-verify.ps1` 与 `tools/verify.ps1 -Boot` 的本地结果见对应开发日志；上述静态实现阶段记录不替代 W-02 动态结果，当前状态以矩阵 §8 和上条为准。
 - 静态基线依赖：`package.json` 版本保持 `0.2.0-alpha.1`，`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；不新增依赖。
 - 目标平台：Windows 10/11 桌面；当前环境 Windows 11 未实测、Server 2022/2025 未覆盖；测试环境限制在报告和矩阵中保留。

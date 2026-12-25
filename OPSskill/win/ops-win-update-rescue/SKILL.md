@@ -441,7 +441,7 @@ Get-ScheduledTask -TaskPath '\Microsoft\Windows\WindowsUpdate\*' -ErrorAction Si
 
 ## 12. 测试摘要与引用
 
-完整测试矩阵见 `docs/win-update-rescue-test-matrix.md`。当前状态为**静态实现、测试矩阵已建立；隔离 Windows 测试 VM 动态实测尚未执行**。阶段目标是 Windows 11 桌面隔离 VM；测试前使用命名快照 `pre-win-update-rescue`，测试后恢复并复核残留。不得把静态检查、计划测试或单个示例命令说成动态验收；Server 2022/2025 不在覆盖范围，报告写 `未覆盖(reason=server_not_covered)`。
+完整测试矩阵见 `docs/win-update-rescue-test-matrix.md`。2026-12-22 已在 Windows 10 Enterprise LTSC 2019 隔离 VM 执行 T01–T12 动态实测（部分完成、未全量 PASS；Windows 11 未实测，Server 2022/2025 未覆盖；快照 `pre-win-update-rescue` 与清理要求见矩阵 §8）。不得把静态检查、计划测试或单个示例命令说成动态验收；Server 2022/2025 不在覆盖范围，报告写 `未覆盖(reason=server_not_covered)`。
 
 | 编号 | 场景 | 技能预期 |
 |---|---|---|
@@ -458,4 +458,4 @@ Get-ScheduledTask -TaskPath '\Microsoft\Windows\WindowsUpdate\*' -ErrorAction Si
 | T11 | L0–L4 闸门、备份与回滚 | 未授权停提案；备份/快照/延时回滚/独立复验齐全 |
 | T12 | 证据、清理与最终恢复 | 临时策略/任务/缓存/日志夹具清理；恢复 `pre-win-update-rescue` 快照并复核 |
 
-**验收口径**：静态自检、测试矩阵、隔离 VM 实测三者分开；G0–G8 遵守 90 秒总预算、≤60 顶层探针与输出上限；L0 无写操作；每个异常结论能回指证据；每个变更提案包含 L1–L4 级别、备份、带外/快照、延时回滚、回滚与复验。测试矩阵的 T01–T12 是待执行计划，动态结果与未覆盖项在实现测试后回填。
+**验收口径**：静态自检、测试矩阵、隔离 VM 实测三者分开；G0–G8 遵守 90 秒总预算、≤60 顶层探针与输出上限；L0 无写操作；每个异常结论能回指证据；每个变更提案包含 L1–L4 级别、备份、带外/快照、延时回滚、回滚与复验。测试矩阵的 T01–T12 已于 2026-12-22 在 Windows 10 隔离 VM 部分执行并回填（见矩阵 §8，未全量 PASS）；Windows 11 与 Server 2022/2025 的限制及未覆盖项保留。

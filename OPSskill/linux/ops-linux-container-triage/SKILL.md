@@ -292,7 +292,7 @@ description: "Linux 容器排障（Ubuntu 24.04.3 Server 基线，`ubuntu-24.04.
 - 可能安装 Docker Engine + containerd + runc，或 Podman（rootless/rootful）+ conmon + crun，也可能没有容器运行时。G0/G1 必须先确定实际对象，不能把命令失败当作不存在。
 - 网络后端可能为 Docker bridge/NAT 或 Podman Netavark/CNI；存储驱动、日志驱动、cgroup 线和 rootless 行为需从现场输出确认，不凭推断填写。
 - Docker socket 默认由 root/指定组访问；容器内 `/proc`、`df`、`free` 、`ss` 是裁剪后的应用视角，宿主视角必须单独取证。
-- 首批只在 Ubuntu 24.04.3 Server 上设计 T01–T13（T13 为 2026-12-25 新增静态设计，未执行 VM）；RHEL/SUSE 只做 `command -v`、runtime 存在性、服务/权限/能力探测；Kubernetes/k3s/LXC 不纳入首批。
+- 首批只在 Ubuntu 24.04.3 Server 上设计 T01–T13（T13 为 2026-12-25 新增；PATH 失效模拟已执行，真实非 systemd 主机未执行）；RHEL/SUSE 只做 `command -v`、runtime 存在性、服务/权限/能力探测；Kubernetes/k3s/LXC 不纳入首批。
 - **非 systemd 边界**：若 PID 1 不是 systemd、`systemctl` 不可用，docker/containerd/podman 的 unit 检查记 `不适用(reason=no_systemd)` 或 `工具缺失`；rootless Podman 与手工启动的 runtime 仍可通过 CLI、socket、进程和 cgroup 取证。不得把 systemd 查询失败写成 runtime 不存在或容器健康，报告必须标明缺少的 unit/journal 证据。
 - 记录 `os-release`、kernel、cgroup 类型、runtime/CLI 版本、`systemd-detect-virt`、是否 root、socket 权限和主题时间窗；版本号不替代功能验证。
 
@@ -318,12 +318,12 @@ description: "Linux 容器排障（Ubuntu 24.04.3 Server 基线，`ubuntu-24.04.
 ## 12. 测试摘要、引用与验收计划
 
 - 测试矩阵：`docs/linux-container-triage-test-matrix.md`，沿用 8 节结构：目标与边界、资产与前置、T01–T13 总览、运行约定/记录、逐用例细节、失败判定、快照与清理、动态结果回填。
-- 基线：Ubuntu 24.04.3 Server；建议隔离 VM 快照名 `pre-linux-container-triage-01` 至 `pre-linux-container-triage-04`；2026-12-23 另获授权在隔离 Ubuntu 24.04.3 Server VM 上完成动态验证（T01–T12，T07 OOM 子场景**未执行**、部分阻塞；见测试矩阵第 8 节和动态验证日志），不将部分结果声称全量通过。
-- T01–T13 覆盖：干净基线/无 runtime、Docker/Podman 识别与权限、容器状态/健康/重启/退出、镜像/digest/存储、网络/端口/DNS、挂载/卷/可写层、cgroup/限额/OOM、日志/健康检查/runtime 服务、非 root/凭据脱敏、可选发行版/容器范围边界、预算/超时/截断/规模、风险门禁/备份回滚/复验和 24 条误判；T13 为非 systemd 边界与 backup-recovery 交接静态设计。
+- 基线：Ubuntu 24.04.3 Server；建议隔离 VM 快照名 `pre-linux-container-triage-01` 至 `pre-linux-container-triage-04`；2026-12-23 另获授权在隔离 Ubuntu 24.04.3 Server VM 上完成动态验证（T01–T12，T07 OOM 子场景当时 **BLOCKED**；见测试矩阵第 8 节和动态验证日志）。2026-12-25 L-07 使用快照 `pre-stage4-security-fixtures-20261223T1325`（预设快照不存在，未新建，偏差见矩阵 §8.1）补测 T07 OOM（通过：OOMKilled=true、ExitCode=137、内核 memcg OOM；旧 `ops-t07-oom` 仍 OOMKilled=false、exit 137）与 T13 PATH 失效模拟（通过，非真实非 systemd）；真实非 systemd、RHEL/SUSE 未执行；整体未全量 PASS。
+- T01–T13 覆盖：干净基线/无 runtime、Docker/Podman 识别与权限、容器状态/健康/重启/退出、镜像/digest/存储、网络/端口/DNS、挂载/卷/可写层、cgroup/限额/OOM、日志/健康检查/runtime 服务、非 root/凭据脱敏、可选发行版/容器范围边界、预算/超时/截断/规模、风险门禁/备份回滚/复验和 24 条误判；T13 为 2026-12-25 新增；PATH 失效模拟已执行（非真实非 systemd，RHEL/SUSE 未执行）。
 - 静态验收：SKILL 12 节齐全；G0–G8 与 90 秒/60 探针表一致；8 个统一状态、L0–L4、三道闸门、带外控制台、快照、延时回滚、24 条误判齐全；测试矩阵引用与“未执行/已执行”标记及动态结果一致。
 - 计数验收：40 份技能（common 4 / win 23 / linux 13；Windows 视图 27 / Linux 视图 17 / allskill 40）；`tools/ops-verify.ps1` 的菜单/`$menuMap`/`$skillSpec`/平台期望/总数/递归计数/矩阵断言及双自检通过。
 - 版本：保持 `0.2.0-alpha.2`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；不修改 `package.json`、`tools/verify.ps1`、`tools/win-provenance.ps1` 或其他既有技能正文。
-- 2026-12-23 已授动态验证：安全审计 T01/T11/T12 通过，容器 T01–T12 按条件覆盖（T07 OOM 子场景 BLOCKED；T11 以 206 个容器实测 100 项对象截断）；隔离 VM 夹具/快照保留，后续按用户审阅结论处理。
+- 2026-12-23 已在隔离 VM 执行容器 T01–T12 动态验证（T07 OOM 子场景当时 BLOCKED；T11 以 206 个容器实测 100 项对象截断）；2026-12-25 L-07 补测 T07 OOM 通过、T13 PATH 失效模拟通过（非真实非 systemd；真实非 systemd、RHEL/SUSE 未执行），随后已恢复快照并停止 VM；具体限制见矩阵 §8、§8.1。
 
 ---
 
@@ -405,4 +405,4 @@ description: "Linux 容器排障（Ubuntu 24.04.3 Server 基线，`ubuntu-24.04.
 
 ---
 
-*本技能以 Ubuntu 24.04.3 Server 为首批完整基线；所有写入、删除、重启、cgroup/网络/卷/镜像变更均按 L1–L4 与 `ops-change-safety` 三道闸门执行。2026-12-23 已在隔离 VM 按授权执行 T01–T12 动态验证（T07 OOM 子场景未执行/BLOCKED），结果与限制回填 `docs/linux-container-triage-test-matrix.md` 第 8 节。*
+*本技能以 Ubuntu 24.04.3 Server 为首批完整基线；所有写入、删除、重启、cgroup/网络/卷/镜像变更均按 L1–L4 与 `ops-change-safety` 三道闸门执行。2026-12-23 已完成 T01–T12 动态验证（T07 OOM 当时 BLOCKED）；2026-12-25 L-07 补测 T07 OOM 通过、T13 PATH 失效模拟通过（非真实非 systemd；真实非 systemd、RHEL/SUSE 未执行），整体未全量 PASS；结果与限制见矩阵 §8、§8.1。*

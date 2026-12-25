@@ -469,7 +469,7 @@ systemctl is-enabled "$UNIT" > "$BK/enabled-before.txt" 2>&1 || true
 
 ## 12. 测试摘要与引用
 
-以下为完整测试矩阵摘要，详细前置条件、注入命令、快照/回滚步骤、定向复测项和验收表见仓库文档 `docs/linux-service-manager-test-matrix.md`（与仓库根相对）；本技能自身的动态验收以独立测试报告为准，未复测或未验证项必须显式标注。2026-12-20 已在 Ubuntu 24.04.3 Server 隔离 VM 完成 T01–T12、定向复测与恢复（快照 `pre-service-20261219T232812Z`），动态结果见本地测试报告与开发日志。2026-12-25 新增的 T13/T14 只做了静态设计与本地自检，本轮未启动测试 VM。
+以下为完整测试矩阵摘要，详细前置条件、注入命令、快照/回滚步骤、定向复测项和验收表见仓库文档 `docs/linux-service-manager-test-matrix.md`（与仓库根相对）；本技能自身的动态验收以独立测试报告为准，未复测或未验证项必须显式标注。2026-12-20 已在 Ubuntu 24.04.3 Server 隔离 VM 完成 T01–T12、定向复测与恢复（快照 `pre-service-20261219T232812Z`）。2026-12-25 L-09 在 Ubuntu 24.04.3 Server 隔离 VM（实际快照 `pre-stage4-security-fixtures-20261223T1325`；矩阵预设 `pre-t13`/`pre-t14` 不存在，偏差见矩阵 §4）补测 T13/T14：T13 通过（`Environment=` 脱敏、本地账户/锁定/NP/缺失/数值 UID/DynamicUser/显式 Group、普通用户无权限与工具缺失；合成哨兵脱敏后 0），T14 部分通过（一次性 busybox 容器验证非 systemd 分支；其他 systemd 发行版、SysVinit/OpenRC 等真实非 systemd 主机及部分空输出未执行）；T01–T12 既有结论不变，整体未全量 PASS。
 
 | 编号 | 测试场景 | 技能预期 |
 |---|---|---|

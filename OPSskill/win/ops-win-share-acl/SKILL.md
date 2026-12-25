@@ -695,8 +695,8 @@ if ($localPath -and $localPath -notlike '\\*') {
 
 ## 12. 测试摘要与引用
 
-- 独立测试矩阵为 `docs/win-share-acl-test-matrix.md`，包含 T01–T14、静态实现状态、动态测试待执行的边界、统一夹具前缀 `ops-sa-test-`、快照 `pre-win-share-acl`、清理与残留核对要求。
-- 当前状态为**静态实现，动态测试未执行**：当前测试资产为 Windows 10 Enterprise LTSC 2019 VM；Windows 11 无镜像、未实测；Server 2022/2025 未覆盖。矩阵中的“通过标准”不代表动态 PASS。
+- 独立测试矩阵为 `docs/win-share-acl-test-matrix.md`，包含 T01–T14、W-04 动态结果与 DEF-W04-01 复测、统一夹具前缀 `ops-sa-test-`、快照 `pre-win-share-acl`、清理与残留核对要求。
+- 当前状态：2026-12-25 W-04 已在 Windows 10 Enterprise LTSC 2019 隔离 VM 以管理员 PS5.1、Session 0 完成首轮只读实测，**部分完成、未全量 PASS**（实际快照 `pre-win-update-rescue`，预设 `pre-win-share-acl` 不存在）；P0 缺陷 DEF-W04-01 已修复（提交 `69d043e`）并于 2026-12-25 复测通过（G1–G4/T02–T05），整体仍未全量 PASS；无标准用户、Windows 11、Server 2022/2025，L1–L4 未执行；矩阵中的“通过标准”不代表动态 PASS。
 - 本地自检结果：`tools/ops-verify.ps1` **2790 项全部通过**；`tools/verify.ps1 -Boot` **4/4 全部通过**；`git diff --check` 与文本/PS1 编码检查通过。本轮未执行 `git commit` / `git push`。
 - 测试摘要：T01 干净基线与 L0 预算；T02 共享类型/路径；T03 共享权限；T04 NTFS ACL/属主/继承；T05 路径链/重解析点/非 NTFS；T06 身份与有效访问线索；T07 SMB 服务端/客户端配置；T08 会话/打开文件隐私；T09 无权限与工具缺失；T10 超时/预算/截断/探针上限；T11 L0–L4 与闸门；T12 备份/回滚/复验、快照与清理；T13 凭据冲突只读诊断（白名单、脱敏、有界事件、空结果/无权限不误报、禁止建连）；T14 多会话/凭据冲突清理与边界验证（分级、授权闸门、回滚、秘密不备份、用户重输）。
 - 规范引用：`OPSskill/common/ops-change-safety/SKILL.md`、`OPSskill/common/ops-incident-report/SKILL.md`、`OPSskill/win/ops-win-security-audit/SKILL.md`、`OPSskill/win/ops-win-host-triage/SKILL.md`；本技能报告命名 `share_acl-WIN-<DATE>.md`，证据/备份位于 `%ProgramData%\ops-win-share-acl\`。

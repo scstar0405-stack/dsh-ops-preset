@@ -1,6 +1,6 @@
 ---
 name: ops-win-backup-recovery
-description: "Windows 10/11 与 Windows Server 2022/2025 的备份、恢复链与恢复前核验（PowerShell 5.1 基线）：按 G0–G8 对 VSS、Windows Server Backup/wbadmin、影子副本、系统保护/还原点、备份目标容量与恢复前置条件做 L0 只读取证；总预算 90 秒、顶层探针 ≤60，使用 8 个统一状态与 <redacted> 脱敏，并交付 L0–L4 风险门禁。不执行真实备份/恢复、不删除影子副本、不读取恢复密钥或备份数据内容；高危恢复与不可逆操作须带外控制台、独立可读备份、可验证快照与可取消延时回滚，走三道闸门。仅在用户点名 Windows备份与恢复.skill / WindowsBackupRecovery.skill / ops-win-backup-recovery，或明确询问 VSS、影子副本、备份作业、wbadmin、系统还原、备份目标容量、备份失败或恢复前核验时加载正文。首批基线 Windows 10/11 与 Windows Server 2022/2025（Server Core 仅能力探测）；不覆盖第三方备份产品完整恢复、Exchange/SQL 应用恢复、云备份控制台、BitLocker 密钥找回、远程扫描或真实恢复执行。当前动态测试未执行。"
+description: "Windows 10/11 与 Windows Server 2022/2025 的备份、恢复链与恢复前核验（PowerShell 5.1 基线）：按 G0–G8 对 VSS、Windows Server Backup/wbadmin、影子副本、系统保护/还原点、备份目标容量与恢复前置条件做 L0 只读取证；总预算 90 秒、顶层探针 ≤60，使用 8 个统一状态与 <redacted> 脱敏，并交付 L0–L4 风险门禁。不执行真实备份/恢复、不删除影子副本、不读取恢复密钥或备份数据内容；高危恢复与不可逆操作须带外控制台、独立可读备份、可验证快照与可取消延时回滚，走三道闸门。仅在用户点名 Windows备份与恢复.skill / WindowsBackupRecovery.skill / ops-win-backup-recovery，或明确询问 VSS、影子副本、备份作业、wbadmin、系统还原、备份目标容量、备份失败或恢复前核验时加载正文。首批基线 Windows 10/11 与 Windows Server 2022/2025（Server Core 仅能力探测）；不覆盖第三方备份产品完整恢复、Exchange/SQL 应用恢复、云备份控制台、BitLocker 密钥找回、远程扫描或真实恢复执行。2026-12-25 W-07 已在 Windows 10 Enterprise LTSC 2019 隔离 VM 以管理员 PS5.1、Session 0 部分执行（未全量 PASS）；Windows 11 与 Server 2022/2025 未实测/未覆盖，真实恢复未执行。"
 ---
 
 # Windows 备份与恢复（ops-win-backup-recovery）
@@ -14,7 +14,7 @@ description: "Windows 10/11 与 Windows Server 2022/2025 的备份、恢复链�
 3. 现有证据能否证明“有备份”，还是只能证明“任务曾成功”或“某个列表存在”？恢复目标、恢复介质、恢复前的驱动/域/BitLocker/服务窗口是否已核验？
 4. 下一步是补 L0 证据、分流到存储/服务器角色/调度/服务/更新/安全技能，还是形成带备份、回滚、不可逆声明与复验标准的 L1–L4 变更提案？
 
-它只读取本机与授权范围内的备份元数据、服务状态、只读事件和配置摘要；不启动真实备份或恢复，不删除影子副本/备份集，不读取备份数据内容、恢复密钥、私钥、用户文件或无关目录。首批完整基线为 Windows 10/11 与 Windows Server 2022/2025，Server Core 仅做能力探测；当前没有测试 VM，动态测试尚未执行。
+它只读取本机与授权范围内的备份元数据、服务状态、只读事件和配置摘要；不启动真实备份或恢复，不删除影子副本/备份集，不读取备份数据内容、恢复密钥、私钥、用户文件或无关目录。首批完整基线为 Windows 10/11 与 Windows Server 2022/2025，Server Core 仅做能力探测；2026-12-25 W-07 已在 Windows 10 Enterprise LTSC 2019 隔离 VM（管理员 PS5.1、Session 0；实际快照 `pre-win-update-rescue`，预设 `pre-win-backup-recovery-01` 至 `-12` 不存在）部分执行，未全量 PASS；Windows 11 未实测、Server 2022/2025 未覆盖，T08/T12 与真实恢复未执行。
 
 - **加载即授权 L0**：只读查询、只读备份/GPO 元数据、限窗事件查询、受控证据保存与脱敏不需要重复询问；只读不等于授权备份、恢复或修改配置。
 - **先确认边界再判断**：先识别 Windows 版本/角色、备份产品、工具可用性与权限，再进入 VSS、影子副本、备份作业、还原点、目标容量分支；不把第三方产品名、“任务成功”或“有列表”当作可恢复。
@@ -405,7 +405,7 @@ Get-Acl -LiteralPath '<AUTHORIZED_TARGET>' -ErrorAction SilentlyContinue |
 - 首批完整基线：Windows 10/11 与 Windows Server 2022/2025；PowerShell 5.1；Server Core 仅做能力探测，不把 Server Core 与 Desktop Experience 的能力互相外推；Server 2016/2019 仅作能力探测/后续适配。
 - 通用命令族：`vssadmin list writers/providers/shadows/shadowstorage`、`Get-CimInstance Win32_ShadowCopy`/`Win32_ShadowStorage`、Windows Server Backup 的 `wbadmin get versions/status/items` 以及 `Get-WBSummary`、`Get-WBBackupTarget`、`Get-WBSchedule`、`Get-WBJob -Previous <n>`、`Get-WBPolicy`、`Get-ComputerRestorePoint`、服务与事件日志只读查询；具体命令以静态实现稿和自检断言为准。
 - 外部备份产品、云服务与 Exchange/SQL 应用恢复不在首批完整验证内；只能按可用元数据标未知或不适用，不编造命令或覆盖范围。
-- 当前没有测试 VM；静态实现只验证文档结构、规则、菜单、计数与编码，不代表动态恢复演练已通过。
+- 2026-12-25 W-07 已在 Windows 10 Enterprise LTSC 2019 隔离 VM 以管理员 PS5.1、Session 0 部分执行（实际快照 `pre-win-update-rescue`；预设快照不存在），未全量 PASS；静态自检仍不等于动态恢复演练通过。
 
 ---
 
@@ -419,8 +419,8 @@ Get-Acl -LiteralPath '<AUTHORIZED_TARGET>' -ErrorAction SilentlyContinue |
 
 ## 12. 测试摘要与引用
 
-- 独立测试矩阵：`docs/win-backup-recovery-test-matrix.md`（T01–T12，8 节结构；覆盖 VSS、卷影副本、备份作业、wbadmin、系统还原与恢复前核验；动态测试未执行，不填 PASS）。
-- 动态测试快照命名：`pre-win-backup-recovery-01` 至 `-12`；当前**未执行**动态测试。
-- 当前阶段：静态实现完成后的本地自检只验证 SKILL/矩阵/文档/菜单/计数/编码/结构；动态验证需要独立隔离的 Windows 10/11 或 Server 2022/2025 环境、可丢弃备份目标盘和外部可读备份副本，另行批准，不在本轮启动 VM 或执行真实恢复。
+- 独立测试矩阵：`docs/win-backup-recovery-test-matrix.md`（T01–T12，8 节结构；覆盖 VSS、卷影副本、备份作业、wbadmin、系统还原与恢复前核验；2026-12-25 W-07 已在 Windows 10 Enterprise LTSC 2019 隔离 VM 部分执行，未全量 PASS；无标准用户、无外部可读备份/授权目标、无故障或写夹具，T08/T12 未执行）。
+- 动态测试快照命名：`pre-win-backup-recovery-01` 至 `-12`；W-07 实际使用 `pre-win-update-rescue`（预设快照不存在），已执行部分只读/证据边界用例；T08/T12 与真实恢复未执行。
+- 当前阶段：2026-12-25 W-07 动态结果已回填矩阵 §8；静态自检验证 SKILL/矩阵/文档/菜单/计数/编码/结构，不替代动态恢复演练。仍有 Windows 11/Server 2022/2025、可丢弃备份目标盘、外部可读备份副本、故障/写夹具及 T08/T12 真实恢复未覆盖，另行批准。
 - 测试结果以状态记录为准：PASS / FAIL / 未执行 / 部分完成分别记录，禁止把计划当结果；静态断言不等于恢复演练。
 - 24 条误判、L0–L4 分级、三道闸门、带外控制台、独立备份、快照与延时回滚是本技能验收固定项。

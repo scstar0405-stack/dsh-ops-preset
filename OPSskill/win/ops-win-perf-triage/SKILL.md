@@ -185,7 +185,7 @@ $topProcIo = $all | Where-Object { $_.Path -match '^\\process\\' -and $_.Instanc
 - `IO Data Bytes/sec` 是所有 I/O（文件、网络、管道等）的进程级总量，不是“某进程对某物理盘”的实时 IOPS；`Process(*)` 也不能可靠映射 PID 或同名多实例。只能写“同一时间窗的总体 I/O 排行与磁盘压力关联线索”；要做逐进程-逐盘归因，须说明需要 ETW/Resource Monitor 等额外证据，不在本技能 L0 自动执行。
 - 组合采样失败、实例缺失或采样不足时写“未检查/不确定（采样不足或工具缺失）”；不得用 `_Total` 一项代替所有物理盘，也不得改用常驻采样。
 
-测试矩阵：`docs/win-perf-triage-test-matrix.md`（仅静态设计与本地自检，未执行隔离 VM 动态测试）。
+测试矩阵：`docs/win-perf-triage-test-matrix.md`（2026-12-25 W-01 已在 Windows 10 Enterprise LTSC 2019 隔离 VM 以管理员 PS5.1 + PS7.5 执行，部分完成、未全量 PASS；非管理员、多物理盘、Windows 11 与 Server 未执行；实际快照 `pre-win-update-rescue`，预设 `pre-win-perf-triage` 不存在；逐项结果见矩阵 §8）。
 
 ## 三、判定表
 

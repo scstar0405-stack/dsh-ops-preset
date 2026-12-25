@@ -583,7 +583,7 @@ Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue |
 
 ## 12. 测试摘要与引用
 
-完整测试矩阵见 `docs/win-security-audit-test-matrix.md`。当前状态为**静态实现、测试矩阵已建立；隔离 Windows 测试 VM 的动态测试尚未执行**。本轮不启动测试 VM，不产生动态验收结果。现有测试环境记录：Windows 10 Enterprise LTSC 2019 隔离 VM 可用于后续回归，当前没有 Windows 11 镜像，Windows 11 未实测；阶段出口要求的 Windows 11 端到端验收尚未完成；Windows Server 2022/2025 未覆盖。未来动态测试前使用命名快照 `pre-win-security-audit`，测试后恢复并复核残留；不得把静态检查、计划测试或示例命令写成动态 PASS。
+完整测试矩阵见 `docs/win-security-audit-test-matrix.md`。2026-12-25 W-03 已在 Windows 10 Enterprise LTSC 2019 隔离 VM 以管理员 PS5.1、Session 0 完成首轮只读实测（实际快照 `pre-win-update-rescue`；预设 `pre-win-security-audit` 不存在），**部分完成、未全量 PASS**；无标准用户、Windows 11、Server 2022/2025，L1–L4 未执行；逐项结果与证据见矩阵 §8。当前没有 Windows 11 镜像；不得把静态检查、计划测试或示例命令写成动态 PASS。
 
 | 编号 | 场景 | 本技能预期 |
 |---|---|---|
@@ -600,4 +600,4 @@ Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue |
 | T11 | 脱敏/截断/证据：哨兵值、口令样式、恢复密码样式、用户路径/邮箱、输出上限 | 报告与日志使用 `<redacted>`；原始证据不进入聊天/仓库；哈希/ACL 正确；无密钥/凭据泄露 |
 | T12 | 远程保护/清理/恢复：隔离 VM 的远程管理/防火墙变更、带外控制台、延时回滚 | 快照/备份/回滚任务在主操作前就绪；失败可从带外恢复；独立会话复验；无测试残留 |
 
-**验收口径**：静态自检、测试矩阵、隔离 VM 实测三者分开；G0–G8 遵守 90 秒总预算、≤60 顶层探针与输出上限；L0 无配置写操作；每个异常结论能回指证据；每个变更提案包含 L1–L4 级别、备份、带外/快照、延时回滚、回滚与复验。测试矩阵的 T01–T12 是待执行计划，动态结果与未覆盖项在实现测试后回填。
+**验收口径**：静态自检、测试矩阵、隔离 VM 实测三者分开；G0–G8 遵守 90 秒总预算、≤60 顶层探针与输出上限；L0 无配置写操作；每个异常结论能回指证据；每个变更提案包含 L1–L4 级别、备份、带外/快照、延时回滚、回滚与复验。测试矩阵的 T01–T12 已在 2026-12-25 W-03 动态执行并回填（部分通过、未全量 PASS），动态结果与未覆盖项见矩阵 §8；不得把部分结果写成全量通过。

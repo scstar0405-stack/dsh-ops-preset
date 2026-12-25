@@ -493,7 +493,7 @@ Get-Service disk, partmgr, volmgr, volsnap, storahci, stornvme, storport, Spacep
 
 ### 10.2 版本与动态测试边界
 
-- `ops-win-storage-manager` 当前只完成静态实现和测试矩阵设计；没有在本轮启动 Windows VM、执行动态测试或把静态自检写成动态 PASS。
+- `ops-win-storage-manager` 已于 2026-12-25 在 Windows 10 Enterprise LTSC 2019 隔离 VM 以管理员 PS5.1、Session 0 完成 W-06 首轮只读实测（实际快照 `pre-win-update-rescue`，预设 `pre-win-storage-manager` 不存在），**部分完成、未全量 PASS**；单盘、无 Storage Spaces/故障/写夹具，T11/T12 仅 L0 无写/证据边界验证，无新增技能缺陷；结果见矩阵 §8。
 - Windows 10 企业版可作为后续隔离测试基线；Windows 11 未实测，Server 2022/2025 未覆盖；虚拟化平台下 Reliability/SMART 结果只代表宿主可见视图，不外推为物理介质健康。
 - 本技能输出基于当前 PowerShell/provider 可见数据；不得把当前未读取的控制器/阵列信息当作已知。
 
@@ -518,8 +518,8 @@ Get-Service disk, partmgr, volmgr, volsnap, storahci, stornvme, storport, Spacep
 
 ### 12.1 引用
 
-- 测试矩阵：`docs/win-storage-manager-test-matrix.md`（8 节结构、T01–T14、静态实现；动态测试尚未执行）。
-- 本技能静态实现状态：**静态实现完成，动态测试尚未执行，未填 PASS**；Windows 11 未实测，Windows Server 2022/2025 未覆盖，当前无 Windows 11 镜像。
+- 测试矩阵：`docs/win-storage-manager-test-matrix.md`（8 节结构、T01–T14；2026-12-25 W-06 已动态执行部分用例，未全量 PASS）。
+- 当前状态：**2026-12-25 W-06 已在 Windows 10 Enterprise LTSC 2019 隔离 VM 动态执行，部分完成、未全量 PASS**；单盘/无 Storage Spaces/无故障或写夹具，T11/T12 仅 L0 无写与证据边界；Windows 11 未实测，Windows Server 2022/2025 未覆盖；没有 Windows 11 镜像。
 - 测试用例 T01 基线/权限/8 状态；T02 预算/截断/超时；T03 磁盘与分区布局；T04 卷/挂载点/容量；T05 文件系统状态；T06 SMART/Reliability；T07 Storage Spaces；T08 存储事件/控制器链；T09 工具缺失/无权限/超时；T10 故障分层与误判；T11 L0–L4 闸门；T12 备份/回滚/复验与清理；T13 事件端过滤与 Storage Spaces 通道；T14 坏道 L0 证据口径与变更边界。
 
 ### 12.2 最小证据包
@@ -537,7 +537,7 @@ Get-Service disk, partmgr, volmgr, volsnap, storahci, stornvme, storport, Spacep
 - [ ] 原始配置/卷/分区/Storage Spaces/挂载映射备份，哈希、保存位置与恢复方式；
 - [ ] L3/L4 外部数据备份与可恢复性；L4 可验证快照、带外控制台与延时回滚；
 - [ ] 三道闸门与人工最后授权；停止条件、复验标准与观察窗口；
-- [ ] 测试 VM 的 `pre-win-storage-manager` 快照与清理计划（仅后续动态阶段）。
+- [ ] 测试 VM 的快照与清理计划（如后续补测；W-06 实际使用 `pre-win-update-rescue`，预设 `pre-win-storage-manager` 不存在，见矩阵 §8）。
 
 ### 12.4 附：只读取证命令速查（命令模板）
 
