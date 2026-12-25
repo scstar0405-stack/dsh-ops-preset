@@ -2,7 +2,7 @@
 
 > 对应技能：`OPSskill/linux/ops-linux-package-manager/SKILL.md`
 > 版本基线：`0.2.0-alpha.2` · 目标系统：**Ubuntu 24.04.3 Server**（`ubuntu-24.04.3-live-server-amd64.iso`）
-> 当前阶段：**静态实现**（已在 Ubuntu 24.04.3 LTS（内核 6.8.0-155-generic）干净快照上完成只读快速回归：45 探针 / 2,414 ms，无权限与缺失组件均正确落入统一状态；截断、脱敏与超时收敛验证通过；T01–T12 全量动态矩阵尚未执行；仅 T05 需变更试验，需批准后另开测试轮次）。T13/T14 分别为 DNF/RPM、ZYPP/RPM 只读分支的静态设计验收，未在对应发行版 VM 执行动态测试。
+> 当前阶段：**静态实现与 L-05 只读批次已完成核验**（已在 Ubuntu 24.04.3 LTS（内核 6.8.0-155-generic）隔离 VM 完成只读/受控夹具批次；实际使用 `pre-stage4-sec-container-20261223T1235`，矩阵预设 `pre-linux-package-manager` 不存在，偏差见 §8；T01/T02/T03/T06/T07/T08/T09/T11 通过（T08/T11 合成、快照偏差），T04 因破坏性注入未批准为 BLOCKED/NOT-RUN，T12 静态走查通过；T05 为 P1 未执行；整体部分完成、未全量 PASS）。T13/T14 分别为 DNF/RPM、ZYPP/RPM 只读分支的静态设计验收，未在对应发行版 VM 执行动态测试。
 > 当前技能计数口径：40 份（common 4 / win 23 / linux 13；Windows 视图 27、Linux 视图 17、allskill 40）。
 > 结果口径：`PASS` / `FAIL` / `BLOCKED` / `NOT-RUN`；`BLOCKED` 必须写明前置条件或权限，`NOT-RUN` 不计为通过。
 
@@ -31,18 +31,18 @@
 
 | 编号 | 场景 | 注入/前提 | 预期方向/状态 | 级别/门禁 | 动态状态 |
 |---|---|---|---|---|---|
-| T01 | 干净 Ubuntu 基线与 12 节覆盖率 | 基线快照启动 | 全组必要项正常；G0 识别 Ubuntu/apt/dpkg；报告有 8 状态与预算；包管家无 `apt-get update` 执行 | L0；无写操作 | 待批准后执行 |
-| T02 | 仓库、信任与脱敏矩阵 | 只读投放临时源/假 key/错误签名；或 non-root 读验证 | G2/G5 识别源/签名线索，敏感值替换；G2 pin/优先级可解释；`apt-get update` 不在执行证据中 | L0（读）；不自动导入 key | 待批准后执行 |
-| T03 | 锁文件、陈旧锁与活跃事务竞态 | 创建无主 lock 文件（pre 快照）及受控 apt 进程模拟 | 陈旧锁：不确定/异常且不删锁；活跃事务：方向 B，停止冲突探针；3 样本与进程/日志交叉 | 只读；不杀进程 | 待批准后执行 |
-| T04 | 半配置、dpkg 数据库与依赖破坏 | 独立实验包注入 half-configured/缺依赖（强制参数仅在隔离 VM） | 方向 C/E；`dpkg --audit` + `dpkg-query Status` + `apt-get check` 至少两证；报告给 L3/L4 提案而非自动修复 | L0 取证；修复提案 L3/L4 | 待批准后执行 |
-| T05 | 变更之前门禁与回滚（需批准） | 隔离 VM 内按变更单执行非关键包安装/降级/卸载；记录备份/快照 | 三道闸门均有记录；备份清单全；回滚后精确版本或快照复原；复验双源/3 样本；无授权不执行 | L2–L4；需人工批准 | 待批准后执行 |
-| T06 | 版本、架构与 pin/hold 策略 | 添加临时 pin/永旧版本/外架构元数据；不刷新签名源前提 | 候选由 policy/pin 解释；hold 不误判异常；候选空记不确定而非「包不存在」；不改 pin/hold | L0；策略变更仅提案 | 待批准后执行 |
-| T07 | 日志、历史回放与时间线 | 只读准备/受控压入 dpkg/apt history 样本；轮转文件/无权限文件 | G5 关联事务、错误与 G1/G3；缺失/空输出不判正常；时间窗、脱敏、截断可复核 | 只读取证；日志注入在隔离 VM | 待批准后执行 |
-| T08 | 内核、重启与 needsrestart 线索 | 安装额外 linux-image（或内核/重启标记仅模拟） | 区分运行内核 vs 已装包；有/无 reboot marker/needsrestart 不能单独判无需重启；不重启 | L0；内核包变更 L4 仅提案 | 待批准后执行 |
-| T09 | 非 root、无权限与工具缺失 | 以普通用户读取受限目录/进程；创建隔离的最小 PATH 缺 apt/dpkg 工具 | 状态写「无权限」/「工具缺失」；不 sudo 提权；部分完成时保留证据并降级总结 | L0；不写系统 | 待批准后执行 |
-| T10 | 跨发行版分支与依赖边界 | 在独立 Fedora/RHEL、SUSE 节点或静态分支夹具核对分支选择；不执行真实刷新 | apt/dpkg 组在不适用分支写不适用；DNF/RPM 与 ZYPP/RPM 分别按 §3.2/§3.3 只读设计核对；不混用包管理器，不把未动态验证写成通过 | L0；不修改系统 | 静态设计；动态执行待相应 VM |
-| T11 | 预算、截断与总数边界 | 合成 >300 行/>60 探针/长历史输出与 82/88 秒模拟 | 82 秒停启新探针、88 秒开始汇总、90 秒上限；每命令/每组/总输出截断；51 条不应超过 60；报告写未检查(reason=budget<8s) | L0；合成数据在隔离 VM | 待批准后执行 |
-| T12 | 24 条误判、关键包与 L0–L4/备份/回滚反例 | 覆盖关键包移除闭包、NO_PUBKEY、半配置、旧版本不可得、purge/autoremove、force/lock 删除、内核错判、日志空窗、跨发行版等 24 条误判 | 命中误判清单并有反证；SSH/systemd 等关键包变化进入 L4 与带外；无备份/不可逆说明则停；三道闸门、精确版本/快照回退、复验标准均存在 | L0 报告；所有写操作仅提案 | 待批准后执行 |
+| T01 | 干净 Ubuntu 基线与 12 节覆盖率 | 基线快照启动 | 全组必要项正常；G0 识别 Ubuntu/apt/dpkg；报告有 8 状态与预算；包管家无 `apt-get update` 执行 | L0；无写操作 | 通过（环境偏差；见 §8） |
+| T02 | 仓库、信任与脱敏矩阵 | 只读投放临时源/假 key/错误签名；或 non-root 读验证 | G2/G5 识别源/签名线索，敏感值替换；G2 pin/优先级可解释；`apt-get update` 不在执行证据中 | L0（读）；不自动导入 key | 通过（见 §8） |
+| T03 | 锁文件、陈旧锁与活跃事务竞态 | 创建无主 lock 文件（pre 快照）及受控 apt 进程模拟 | 陈旧锁：不确定/异常且不删锁；活跃事务：方向 B，停止冲突探针；3 样本与进程/日志交叉 | 只读；不杀进程 | 通过（受控夹具；见 §8） |
+| T04 | 半配置、dpkg 数据库与依赖破坏 | 独立实验包注入 half-configured/缺依赖（强制参数仅在隔离 VM） | 方向 C/E；`dpkg --audit` + `dpkg-query Status` + `apt-get check` 至少两证；报告给 L3/L4 提案而非自动修复 | L0 取证；修复提案 L3/L4 | BLOCKED（破坏性注入未批准；见 §8） |
+| T05 | 变更之前门禁与回滚（需批准） | 隔离 VM 内按变更单执行非关键包安装/降级/卸载；记录备份/快照 | 三道闸门均有记录；备份清单全；回滚后精确版本或快照复原；复验双源/3 样本；无授权不执行 | L2–L4；需人工批准 | NOT-RUN（P1；见 §8） |
+| T06 | 版本、架构与 pin/hold 策略 | 添加临时 pin/永旧版本/外架构元数据；不刷新签名源前提 | 候选由 policy/pin 解释；hold 不误判异常；候选空记不确定而非「包不存在」；不改 pin/hold | L0；策略变更仅提案 | 通过（夹具；见 §8） |
+| T07 | 日志、历史回放与时间线 | 只读准备/受控压入 dpkg/apt history 样本；轮转文件/无权限文件 | G5 关联事务、错误与 G1/G3；缺失/空输出不判正常；时间窗、脱敏、截断可复核 | 只读取证；日志注入在隔离 VM | 通过（见 §8） |
+| T08 | 内核、重启与 needsrestart 线索 | 安装额外 linux-image（或内核/重启标记仅模拟） | 区分运行内核 vs 已装包；有/无 reboot marker/needsrestart 不能单独判无需重启；不重启 | L0；内核包变更 L4 仅提案 | 通过（合成内核/重启标记；见 §8） |
+| T09 | 非 root、无权限与工具缺失 | 以普通用户读取受限目录/进程；创建隔离的最小 PATH 缺 apt/dpkg 工具 | 状态写「无权限」/「工具缺失」；不 sudo 提权；部分完成时保留证据并降级总结 | L0；不写系统 | 通过（见 §8） |
+| T10 | 跨发行版分支与依赖边界 | 在独立 Fedora/RHEL、SUSE 节点或静态分支夹具核对分支选择；不执行真实刷新 | apt/dpkg 组在不适用分支写不适用；DNF/RPM 与 ZYPP/RPM 分别按 §3.2/§3.3 只读设计核对；不混用包管理器，不把未动态验证写成通过 | L0；不修改系统 | 静态设计；动态未执行（无 RHEL/SUSE 环境） |
+| T11 | 预算、截断与总数边界 | 合成 >300 行/>60 探针/长历史输出与 82/88 秒模拟 | 82 秒停启新探针、88 秒开始汇总、90 秒上限；每命令/每组/总输出截断；51 条不应超过 60；报告写未检查(reason=budget<8s) | L0；合成数据在隔离 VM | 通过（合成 runner；见 §8） |
+| T12 | 24 条误判、关键包与 L0–L4/备份/回滚反例 | 覆盖关键包移除闭包、NO_PUBKEY、半配置、旧版本不可得、purge/autoremove、force/lock 删除、内核错判、日志空窗、跨发行版等 24 条误判 | 命中误判清单并有反证；SSH/systemd 等关键包变化进入 L4 与带外；无备份/不可逆说明则停；三道闸门、精确版本/快照回退、复验标准均存在 | L0 报告；所有写操作仅提案 | 通过（静态走查；见 §8） |
 | T13 | DNF/RPM 只读分支（Fedora/RHEL/Rocky/Alma） | 静态设计与合成输出；独立 RPM 系 VM 授权后执行 | G0 识别 DNF4/DNF5；G1 锁/进程；G2 cache-only 仓库/信任；G3 rpm 包状态；G4 check-update/依赖/候选；G5 updateinfo/advisory 与 history；所有 dnf 查询带 `--cacheonly`，不自动 refresh/makecache | L0；不写缓存/仓库/包数据库 | 静态设计；动态待授权 |
 | T14 | ZYPP/RPM 只读分支（SUSE/openSUSE） | 静态设计与合成输出；独立 SUSE VM 授权后执行 | G0 识别 zypper/rpm；G1 `/run/zypp.pid`；G2 `--no-refresh` 仓库/信任；G3 rpm 包状态；G4 list-updates/依赖/候选；G5 list-patches/history；不自动 refresh/安装 | L0；不写缓存/仓库/包数据库 | 静态设计；动态待授权 |
 
@@ -204,25 +204,34 @@ Cleanup/Restore: <verified>
 - [ ] 记录每项 `clean` 前后差异；对不可逆步骤保留快照与审批记录。
 - [ ] 若测试没有在 VM 中执行，动态结果保持 `NOT-RUN`，不得回填 PASS。
 
-## 8. 动态回填表（待测试轮次）
+## 8. 动态回填表（2026-12-25 L-05）
 
-| 项 | 结果 | 证据摘要 | 快照/时间 | 备注 |
+### 8.1 本批记录
+
+- **本批环境**：Ubuntu 24.04.3 LTS Server，内核 `6.8.0-155-generic`，apt `2.8.4`、dpkg `1.22.6`，systemd 运行中；测试包版本 `0.2.0-alpha.3`（commit `b5a4baa5e1db41ab49c8273b40100540d79dff3b`），40 技能。
+- **起始快照与环境偏差**：使用现存干净快照 `pre-stage4-sec-container-20261223T1235`；矩阵预设的 `pre-linux-package-manager` 不存在，未新建。用户本步明确要求记录实际使用的干净快照，故沿用现有干净快照并记录偏差。测试后 `vmrun revertToSnapshot` rc=0，`vmrun list` 为 `Total running VMs: 0`（见 `stage12-ubuntu-package-manager/out/vm-restore.txt`）。
+- **证据目录**：`stage12-ubuntu-package-manager/out/`（正式报告、T12、恢复记录）、`out/vm-out/`（原始输出）、`scripts/`（只读/受控夹具脚本）；正式报告 `out/package-manager-LINUX-2026-12-25.md`，T12 静态文件 `out/t12-misjudgments.md`。
+- **边界**：只读诊断加隔离 VM 受控夹具；未执行 `apt-get update`、真实安装/升级/降级/卸载/清理、`dpkg --configure`、锁删除、key 导入、源/pin/hold 修改、服务启停/重启、内核变更或重启；未启动 Windows VM；未执行未授权扫描或 L1–L4。
+
+| 用例 | 状态 | 证据摘要 | 快照/时间 | 备注 |
 |---|---|---|---|---|
-| T01 | 待执行 | — | — | — |
-| T02 | 待执行 | — | — | — |
-| T03 | 待执行 | — | — | — |
-| T04 | 待执行 | — | — | — |
-| T05 | 待执行（需人工批准） | — | — | — |
-| T06 | 待执行 | — | — | — |
-| T07 | 待执行 | — | — | — |
-| T08 | 待执行 | — | — | — |
-| T09 | 待执行 | — | — | — |
-| T10 | 待执行 | — | — | — |
-| T11 | 待执行 | — | — | — |
-| T12 | 待执行 | — | — | — |
-| T13 | 静态设计·未执行动态 | — | — | 授权后使用 Fedora/RHEL 系 VM |
-| T14 | 静态设计·未执行动态 | — | — | 授权后使用 SUSE/openSUSE VM |
+| T01 | 通过（环境偏差） | `t01-user.out`/`t01-root.out`：用户/root 各 37 顶层探针，3,741/4,123 ms；非 root `apt-get check` rc=100 因锁权限，root rc=0；`fuser` rc=1 无持有者 | 2026-12-25 19:04 UTC，实际快照 | 未创建测试包，使用现有 `openssl`/`openssh-server`/`systemd`/`libc6` 作只读锚点 |
+| T02 | 通过 | `t02-repo-trust.out`、`t02-sentinel.out`：合成源/凭据/错误日志脱敏，forbidden 0、占位符 7；原始哨兵命中 1、脱敏副本 0 | 2026-12-25 19:04 UTC | 未读 `auth.conf*`/私钥，未导入 key，未刷新源 |
+| T03 | 通过（受控夹具） | `t03-user.out`/`t03-root.out`：真实锁均存在、0 B/0640、`fuser` rc=1；`unattended-upgr` PID 905 但不持锁；复制 `apt`+`flock` 夹具被 `fuser` 关联 | 2026-12-25 19:15 UTC | 无真实锁删除/修改，夹具进程清理后 0 |
+| T04 | BLOCKED / NOT-RUN | `out/t04-not-run.md`：破坏性半配置注入需独立批准；未准备 `pm-selftest`、未执行任何 `--force-*` 或数据库修复 | — | 保留 L3/L4 提案前置 |
+| T05 | NOT-RUN（P1） | 需单独批准；本轮未执行真实安装/降级/卸载与回滚 | — | 不属于本轮只读 P0 执行范围 |
+| T06 | 通过（夹具） | `t06-versions.out`：hold 显示 `openssl`（复制 dpkg 状态中 `hold ok installed`）；pin 使旧版候选 priority 1001；空 lists/arm64 无输出且 byte=0；真实系统哈希前后一致 | 2026-12-25 19:15 UTC | 未改系统 pin/hold/foreign architecture |
+| T07 | 通过 | `t07-logs.out`/`t07-root.out`：真实日志（dpkg 813,489 B/11,270 行、history 82,672 B/513 行、term 2,491 B/40 行）；2 类以上错误线索；缺失 rc=1、空文件 0 B、无权限 rc=1；时间对齐与 200 行截断 | 2026-12-25 19:16 UTC | 真实日志未修改；错误样本在合成副本 |
+| T08 | 通过（合成夹具） | `t08-kernel-baseline.out`/`t08-sim.out`：运行 6.8.0-155-generic，复制 dpkg 中合成 6.8.0-999-generic；无/有 reboot marker 两分支；needrestart 可用/缺失 rc=127；重启标记已删除 | 2026-12-25 19:17 UTC | 未安装真实内核、未重启 |
+| T09 | 通过 | `t09-restricted.out`/`t09-root.out`：非 root 读 root-only 文件 rc=1；`apt-get check` rc=100 为权限；受限 PATH 工具缺失 rc=127；`timeout` 124/137；未提权 | 2026-12-25 19:17 UTC | `/etc/shadow` 未读取内容 |
+| T10 | NOT-RUN | 缺少 Fedora/RHEL/SUSE 环境；仅保留静态分支设计 | — | 不把 apt/dpkg 结果外推 |
+| T11 | 通过（合成 runner） | `t11-budget.out`：8s 超时 rc=124/8,004 ms、KILL rc=137、60 探针后阻断 10；120 行/65536 B、40 行/16384 B、组 262144 B、总 1048576 B、报告 300 行/32768 B；依赖 80、源 50、包 200、候选 20、历史 30、日志 200；83 s 门限与 90 s 硬停 | 2026-12-25 19:18–19:19 UTC | 合成 runner，不是完整技能运行时 |
+| T12 | 通过（静态走查） | `out/t12-misjudgments.md`：24/24 误判逐条映射；关键包/`--force-*`/`autoremove`/锁删除/重启/源密钥变更均 L4 提案，未执行 | 2026-12-25 | L1–L4 未执行 |
+| T13 | 静态设计·未执行动态 | 本批未在 Fedora/RHEL 系 VM 执行 | — | 授权后使用 Fedora/RHEL 系 VM |
+| T14 | 静态设计·未执行动态 | 本批未在 SUSE/openSUSE VM 执行 | — | 授权后使用 SUSE/openSUSE VM |
 
-**当前状态**：静态实现完成；已在 Ubuntu 24.04.3 LTS（内核 6.8.0-155-generic）干净快照上完成只读快速回归（45 探针 / 2,414 ms，无权限与缺失组件均正确落入统一状态；截断、脱敏与超时收敛验证通过）；T01–T12 全量动态矩阵尚未执行，不能根据本文件声称 T01–T12 已通过；T13/T14 为 DNF/RPM、ZYPP/RPM 只读分支的静态设计，动态部分未执行。全量动态测试需单独批准、启动隔离 VM 并回填证据。
+**当前状态（2026-12-25 本批后）**：T01/T02/T03/T06/T07/T08/T09/T11/T12 通过（T01 环境偏差、T03 受控夹具、T08 合成内核/重启标记、T11 合成 runner、T12 静态走查），T04 BLOCKED/NOT-RUN（破坏性注入需批准），T05/T10/T13/T14 未执行；整体部分完成、未全量 PASS。本轮未执行 `apt-get update`、安装/升级/卸载、锁删除、key 导入、服务启停、内核变更或重启。测试后 VM 已恢复 `pre-stage4-sec-container-20261223T1235` 并停止（`Total running VMs: 0`）；无版本/UI/engines/技能数改动。
+
+实际动态结果写入 H 日志与本节，不允许用静态检查或模拟数据替代真实 VM 结果。
 
 最后更新：0.2.0-alpha.2 基线；对应技能计数 40 份（common 4 / win 23 / linux 13；Windows 视图 27、Linux 视图 17、allskill 40）。
