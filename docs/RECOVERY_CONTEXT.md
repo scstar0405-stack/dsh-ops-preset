@@ -265,6 +265,8 @@ OPSskill/
 
 > 2026-12-25 `0.2.0-alpha.3`：阶段 12 第 2 步 Ubuntu Server 跨环境只读批次 L-02 `ops-linux-scheduler`，保持 40 技能（common 4 / win 23 / linux 13）及版本号/UI 包版本/engines 不变；在 Ubuntu 24.04.3 LTS Server 隔离 VM 执行 T01–T12 只读动态批次（实际快照 `pre-stage4-sec-container-20261223T1235`；矩阵预设 `pre-linux-scheduler` 不存在，未新建，偏差见矩阵 §8）；T01 通过（环境偏差）、T02/T07/T10 部分通过（T10 无 RHEL/SUSE 环境阻断）、T03–T06/T08/T09/T11/T12 通过，T13 静态设计未执行；未执行 L2–L4、服务启停或调度写入；已恢复快照并停止 VM（`vmrun list` 0）。回填 `docs/linux-scheduler-test-matrix.md` §8、README、HANDOFF 与 RECOVERY；`tools/ops-verify.ps1` **2999**、`npm run check`、`tools/verify.ps1 -Boot` **4/4**、`git diff --check` 与编码检查通过；未 commit/push。
 
+> 2026-12-25 `0.2.0-alpha.3`：阶段 12 第 3 步 Ubuntu Server 跨环境只读批次 L-03 `ops-linux-perf-triage`，保持 40 技能（common 4 / win 23 / linux 13）及版本号/UI 包版本/engines 不变；在 Ubuntu 24.04.3 LTS Server 隔离 VM 执行 T01–T12 只读动态批次（实际快照 `pre-stage4-sec-container-20261223T1235`；矩阵预设 `pre-linux-perf-triage` 不存在，未新建，偏差见矩阵 §8）；T01/T03/T06/T07/T08/T09/T10/T11/T12 通过（T01 环境偏差、T10 合成 runner、T11/T12 静态走查），T02/T04 部分通过，T05 未执行（NOT-RUN）；未执行生产压测、服务启停、磁盘/文件系统更改或 L4；已恢复快照并停止 VM（`vmrun list` 0）。回填 `docs/linux-perf-triage-test-matrix.md` §8、README 与 HANDOFF；`tools/ops-verify.ps1` **2999**、`npm run check`、`tools/verify.ps1 -Boot` **4/4**、`git diff --check` 与编码检查通过；未 commit/push。
+
 ---
 
 ## 8. dsh-move 便携化（并行主线，状态：已出可用产物）

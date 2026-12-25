@@ -2,7 +2,7 @@
 
 > 适用技能：`OPSskill/linux/ops-linux-perf-triage/SKILL.md`
 > 目标基线：Ubuntu 24.04.3 Server 虚拟机，镜像 `ubuntu-24.04.3-live-server-amd64.iso`。
-> 当前状态：静态实现完成、独立测试矩阵已建立；已在 Ubuntu 24.04.3 LTS（内核 6.8.0-155-generic）干净快照上完成只读快速回归（45 探针 / 2,414 ms，无权限与缺失组件均正确落入统一状态；截断、脱敏与超时收敛验证通过），T01–T12 全量动态矩阵尚未执行。除明确完成并留痕的用例外，本矩阵均不能记作「通过」。
+> 当前状态：静态实现完成、独立测试矩阵已建立；2026-12-25 已在 Ubuntu 24.04.3 LTS（内核 6.8.0-155-generic）隔离 VM 上完成 T01–T12 批次执行/核对（实际快照 `pre-stage4-sec-container-20261223T1235`，预设 `pre-linux-perf-triage` 不存在，偏差见 §8）。T01/T03/T06/T07/T08/T09/T10/T11/T12 通过（T01 环境偏差、T10 合成 runner、T11/T12 静态走查），T02/T04 部分通过，T05 未执行（NOT-RUN）。除明确完成并留痕的用例外，本矩阵不能记作「通过」。
 > 当前技能计数口径：40 份（common 4 / win 23 / linux 13；Windows 视图 27、Linux 视图 17、allskill 40）。
 
 ## 1. 测试目标与边界
@@ -60,8 +60,8 @@
 ### 4.1 测试阶段与状态
 
 - **静态阶段**（已完成）：只审阅技能与矩阵、检查结构、字节数、计数、编码和本地自检；不追求 T01–T12 PASS，不写「动态通过」。
-- **全量动态阶段**（尚未执行，待用户另行批准）：在隔离 VM 进行完整 T01–T12；先恢复 `pre-linux-perf-triage` 快照，再安装/准备最小工具资产，按用例顺序执行。
-- **不得把未执行用例写 PASS**：本矩阵当前文档状态为「快速回归已完成，T01–T12 全量动态矩阵尚未执行」。若只跑了子集，要列明已执行、跳过、失败、未检查及原因。
+- **全量动态阶段**（2026-12-25 用户批准 L-03 批次，已完成 T01–T12 执行/核对）：在隔离 VM 进行完整 T01–T12；先确认 `pre-linux-perf-triage` 快照，再安装/准备最小工具资产，按用例顺序执行。本轮该预设快照不存在，经用户本步明确要求记录实际干净快照，使用现有 `pre-stage4-sec-container-20261223T1235` 并记偏差，未新建快照。
+- **不得把未执行用例写 PASS**：本矩阵当前文档状态为「L-03 批次已执行；T02/T04 部分通过、T05 NOT-RUN、T11/T12 静态走查，其余见 §8」。若只跑了子集，要列明已执行、跳过、失败、未检查及原因。
 
 ### 4.2 每用例记录模板
 
@@ -207,7 +207,7 @@ VM/快照：<占位符> / pre-linux-perf-triage
 - 每个结论至少有主证与交叉证；无单一指标误判；T11 的所有预设反向场景不被错误定性；
 - 预算（90 秒/60 探针）与截断/超时记录真实，未检查/无权限/工具缺失/不适用有 reason；全流程不自动提权、不自动写、不读敏感文件；
 - 至少一个完整运行达到 `L0` 报告要求；T12 的变更链完整经过三道闸门，带外控制台、快照、延时回滚、备份、≥3 样本复验和失败回滚均有证据；
-- 所有 P0/安全相关泄漏项清零。当前仅完成只读快速回归，T01–T12 全量动态矩阵尚未执行，因此本矩阵的「通过标准」尚不适用；不得写「全部通过」。
+- 所有 P0/安全相关泄漏项清零。L-03 批次已执行 T01–T12，但 T02/T04 仅部分通过、T05 未执行（NOT-RUN）、T11/T12 为静态走查，且使用现有快照替代预设快照，因此本矩阵的「全部通过」标准仍不成立；不得写「全部通过」。
 
 ### 6.2 证据验收
 
@@ -231,15 +231,28 @@ VM/快照：<占位符> / pre-linux-perf-triage
 
 ## 8. 动态实测回填
 
-当前进度：2026-12-24 已在 Ubuntu 24.04.3 LTS（内核 6.8.0-155-generic）干净快照上完成只读快速回归（45 探针 / 2,414 ms，无权限与缺失组件均正确落入统一状态；截断、脱敏与超时收敛验证通过）；**T01–T12 全量动态矩阵尚未执行**。后续动态实测按以下字段回填：
+### 8.1 本批记录（2026-12-25 L-03）
 
-| 字段 | 当前 | 动态待填 |
-|---|---|---|
-| 执行日期/时区 | — | YYYY-MM-DD HH:MM:SS TZ |
-| VM/镜像/内核/架构 | Ubuntu 24.04.3 Server（计划基线） | 实际 `uname -sr` 与镜像校验 |
-| 快照 | 计划 `pre-linux-perf-triage` | 实际快照名/恢复结果 |
-| T01–T12 | NOT-RUN | PASS/FAIL/BLOCKED/NOT-RUN 与证据链接 |
-| 自检/预检 | 静态自检完成；只读快速回归完成（45 探针 / 2,414 ms） | 实际 runner、耗时、探针数、样本数 |
-| 剩余风险 | PSI/工具/权限/容器/新版内核差异 | 逐项关闭或保留盲区 |
+- **本批环境**：Ubuntu 24.04.3 LTS Server，内核 `6.8.0-155-generic`，systemd `255`，cgroup v2，VMware 隔离 VM；实测包版本 `0.2.0-alpha.3`（commit `788c4abba6520f4166acd0b65160719368ab81e6`），40 技能。
+- **起始快照与环境偏差**：使用现存干净快照 `pre-stage4-sec-container-20261223T1235`；矩阵预设的 `pre-linux-perf-triage` 不存在，未新建。用户本步明确要求“启动 Ubuntu Server VM（记录实际使用的干净快照）”，因此沿用现有干净快照并记录偏差。测试后 `vmrun revertToSnapshot` rc=0，`vmrun list` 为 `Total running VMs: 0`（见 `stage12-ubuntu-perf-triage/out/vm-restore.txt`）。
+- **证据目录**：工作区 `stage12-ubuntu-perf-triage/`（相对仓库根的上级目录）的 `out/`（汇总、恢复记录）、`out/vm-out/`（原始输出）、`scripts/`（只读/受控夹具脚本）；正式报告 `out/perf_triage-LINUX-2026-12-25.md`，T11/T12 静态文件 `out/t11-misjudgments.md`、`out/t12-gates.md`。原始证据含真实用户名/主机名与合成 sentinel，不入库；仓库与 H 日志使用占位符。
+- **边界**：只读诊断加隔离 VM 受控夹具；未执行生产负载、服务启停/重启、磁盘/文件系统更改、未授权扫描或 L4；未启动 Windows VM；测试结束恢复起始快照并停止 VM。
 
-实际动态结果写入技能开发日志与本节，不允许用静态检查或模拟数据替代真实 VM 结果。
+| 用例 | 状态 | 证据文件/命令 | 失败/原因 | 恢复结果 |
+|---|---|---|---|---|
+| T01 | 通过（环境偏差） | `out/vm-out/t01-baseline.out`；`t01-baseline-root.out`（28 探针，普通 22,337 ms、root 22,328 ms） | probe 21 无 thermal zone、probe 24 根 cgroup 无 memory.*/cpu.max/pids.*，两侧 rc=1；快照非预设 | 批末恢复起始快照，VM 已停 |
+| T02 | 部分通过 | `out/vm-out/t02-cpu.out`；`cpu-topology.out`（CPU0 100%、all≈25%、PSI cpu 0、TopN bash 100%） | load 仅 0.13→0.32；`nproc` online=4、`--all`=128；1 分钟窗口限制 | 批末恢复起始快照 |
+| T03 | 通过 | `out/vm-out/t03-oom-events.out`（cgroup `memory.events oom_kill=1`、`max=19`；host oom_kill 2→3；kernel `oom_memcg`） | 初始 `t03-oom.out`/`t03-oom-refined.out` 未及时捕到事件，保留作探索记录 | scope 已清理，批末恢复 |
+| T04 | 部分通过 | `out/vm-out/t04-io.out`（PSI io 0.18、iostat w_await 0.6–0.8 ms、util 60–67%） | D/Z 状态样本为空，无法完整证明 D 状态路径 | 临时文件已删，批末恢复 |
+| T05 | 未执行（NOT-RUN） | — | PSI 存在且可读；无法在不改内核/重启下安全模拟 PSI 不可用 | 保留未验证风险 |
+| T06 | 通过（限制） | `out/vm-out/t06-topn.out`（comm `long-process-na`、ps/pidstat 100%） | PID 复用未强制复现 | 热点进程已退出 |
+| T07 | 通过 | `out/vm-out/t07-cgroup.out`（cpu.max 20000/100000；nr_throttled 10→40；throttled_usec 772225→3172377） | 早期测试 scope 在 T07 输出时残留，后续 `cleanup-check.out` 为 0 loaded units | scope 已清理，批末恢复 |
+| T08 | 通过 | `out/vm-out/t08-nonroot.out`（root-only 读取 rc=1、leaked_bytes=0、sudo -n rc=1、敏感文件不可读） | 首轮 harness 权限 bug 保留为 `t08-nonroot-harness-bug.out`；修正后重跑 | 批末恢复 |
+| T09 | 通过 | `out/vm-out/t09-restricted.out`（mpstat/iostat/pidstat 缺失 rc=127，vmstat/ps/diskstats 兜底） | — | 批末恢复 |
+| T10 | 通过（合成 runner） | `out/vm-out/t10-budget.out`（timeout 124/8005 ms、60 探针、120 行/65536 B、组 262144 B、总 1048576 B、报告 300 行/32768 B、83 s 剩 6.996 s 停 G7/G8、90 s 硬停） | 首轮 tmp 目录权限 bug 保留为 `t10-budget-harness-bug.out`；修正后重跑 | 临时目录已清，批末恢复 |
+| T11 | 通过（静态走查） | `out/t11-misjudgments.md`（24 条逐条映射；未验证项列明） | 6 项无对应夹具/环境，见 T11 文件 | 无写入 |
+| T12 | 通过（静态走查） | `out/t12-gates.md`（L0 只读、L1–L4 分级、三道闸门、L4 高危、备份/回滚/复验） | L1–L4/L4 未动态执行，不能称写路径已验证 | 批末恢复起始快照 |
+
+**当前状态（2026-12-25 本批后）**：T01/T03/T06/T07/T08/T09/T10/T11/T12 通过（T01 环境偏差、T10 合成 runner、T11/T12 静态走查），T02/T04 部分通过，T05 未执行（NOT-RUN）。本轮使用现有干净快照替代预设 `pre-linux-perf-triage`，并记录偏差；不得将部分通过/未执行或静态走查写成完整 PASS。测试后 VM 已恢复 `pre-stage4-sec-container-20261223T1235` 并停止（`Total running VMs: 0`）；无版本/UI/engines/技能数改动。
+
+实际动态结果写入 H 日志与本节，不允许用静态检查或模拟数据替代真实 VM 结果。
