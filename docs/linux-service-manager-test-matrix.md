@@ -3,7 +3,7 @@
 - 对应技能：`ops-linux-service-manager`（`Linux服务管理.skill` / `LinuxServiceManager.skill`）
 - 目标基线：Ubuntu 24.04.3 Server（`ubuntu-24.04.3-live-server-amd64.iso`）隔离虚拟机
 - 版本：`0.2.0-alpha.1`
-- 当前状态：**2026-12-20 已完成 T01–T12、定向复测与恢复收口；VM 已恢复到 `pre-service-20261219T232812Z` 干净快照。** 2026-12-25 新增 T13/T14 为静态设计与本地自检，本轮未启动测试 VM，不能计入既有动态结果；T13/T14 的逐项实测留待后续获得 VM 后执行。本文件保留 T01–T12 的测试前置、步骤、预期和恢复方法；逐项动态证据与结果记录见本地测试报告和开发日志。
+- 当前状态：**2026-12-20 已完成 T01–T12、定向复测与恢复收口；VM 已恢复到 `pre-service-20261219T232812Z` 干净快照。** 2026-12-25 L-09 已完成 T13/T14 补测（实际快照 `pre-stage4-security-fixtures-20261223T1325`；与 `pre-t13`/`pre-t14` 的偏差及证据见 §4）：**T13 通过（补测），T14 部分通过**（仅验证容器非 systemd 分支；无非 Ubuntu 的 systemd 发行版环境，空输出未单独构造），**整体仍为非全量 PASS**。T01–T12 的历史动态结果保持不变；逐项证据见本地测试报告和开发日志。
 
 ## 0. 共同前置与安全边界
 
@@ -166,7 +166,7 @@
 - **预期**：G7/G6 能显示 `ssh.socket` 的最终 `ListenStream` 与 `ss` 实际监听；旧端口保留；显式 IPv4/IPv6 新端口可独立连接；非 root 的 sshd 校验权限问题不被误判；移除旧端口/破坏性操作明确 L4；重启后配置符合预期；最终恢复干净基线。
 - **恢复**：用带外控制台/快照恢复；或按备份恢复 drop-in，验证 22；不得用清空 `ListenStream=` 的配置重启；清理只删本次 `90-ops-sm-test.conf` 并核对路径。
 
-### T13 环境脱敏、服务账户与 passwd 状态（2026-12-25 新增，未执行）
+### T13 环境脱敏、服务账户与 passwd 状态（2026-12-25 新增，T13 补测通过）
 
 - **目的**：验证 G4 的 `Environment=` 脱敏与本地账户存在/锁定状态核对不会泄露哈希，也不会把账户状态误当成服务健康。
 - **前置**：隔离 VM 快照 `pre-t13`；准备带 `Environment="OPS_SM_SECRET=...TOKEN..."` 的测试 unit、`DynamicUser=yes` 测试 unit，另一个普通 unit 指向本地存在/不存在的用户或数值 UID；准备非 root 用户，确保 `passwd -S` 可能被拒。
@@ -175,9 +175,9 @@
   2. 对存在、锁定、无非密码（NP）、不存在、数值 UID、`DynamicUser=yes` 的账户分别运行本地查询；记录 `getent -s files passwd/group`、`passwd -S` 的结果，并确认输出只保留前 3 列、没有哈希。
   3. 在受限权限用户下重复；检查是否标记「无权限」而不自动 `sudo`，检查 `getent`/`passwd` 缺失时是否报工具缺失而非“账户不存在”。
 - **预期**：`Environment=` 被脱敏；账户只在本地文件范围核对；`DynamicUser=yes` 不误报无本地 passwd；锁定密码不被写成“systemd 无法启动服务”；数值 UID/root/NSS 未解析边界明确；无 `/etc/shadow` 直接读取、无密码哈希、无 `sudo`。
-- **恢复**：删除测试 unit/临时用户和输出文件，`daemon-reload`，恢复快照 `pre-t13`；本轮不执行，不产生动态结果。
+- **恢复**：删除测试 unit/临时用户和输出文件，`daemon-reload`，恢复快照 `pre-t13`；2026-12-25 L-09 已执行 T13 补测，实际使用快照及偏差见 §4。
 
-### T14 非 systemd 与其他发行版边界（2026-12-25 新增，未执行）
+### T14 非 systemd 与其他发行版边界（2026-12-25 新增，T14 部分通过）
 
 - **目的**：验证服务管理技能不会把 systemd 假设硬套到非 systemd 主机，也不会把 Ubuntu 路径/工具写死。
 - **前置**：隔离测试 VM 或容器：SysVinit/OpenRC/runit/s6 任一非 systemd 环境；另备一个 systemd 但非 Ubuntu 的发行版（Docker/Podman 或 VM，按可取得条件）。本轮仅静态设计，不启动 VM。
@@ -186,7 +186,7 @@
   2. 在其它 systemd 发行版核对 unit 搜索路径、默认 target、systemd/journald 版本、账户库及 SELinux/AppArmor 差异；仅复用只读思路，不照搬 Ubuntu 路径/版本/工具。
   3. 检查空输出、工具缺失、无权限三种情况分别记状态，不把“不适用”写成“正常”或“服务不存在”。
 - **预期**：非 systemd 明确不适用，有 PID 1/manager 证据；其它发行版先环境核对再运行相同组；不执行任何写操作，不联网查询账户或目录服务。
-- **恢复**：不修改宿主；若用了临时 VM/容器，销毁或恢复快照；本轮不执行。
+- **恢复**：不修改宿主；若用了临时 VM/容器，销毁或恢复快照；2026-12-25 L-09 已在一次性容器验证非 systemd 分支，其他 systemd 发行版未执行（见 §4）。
 
 ## 3. 跨测试与验收清单
 
@@ -195,4 +195,12 @@
 - **SSH 防断连**：T12 必须记录带外控制台、快照名称、回滚定时器 ID/取消证据、独立新 SSH 会话输出；跨重启时记录所用持久恢复方式，不把 transient timer 写成可跨重启。
 - **结果矩阵**：每个 T 记录「前置、命令、预期、实际、状态、证据路径、是否恢复基线」；实测结果另写入后续测试报告和 `H:\DSH\开发日志\`，不在本计划文件中伪造。
 - **执行结果（2026-12-20）**：Ubuntu 24.04.3 Server 隔离 VM 已完成 T01–T12、定向复测与快照恢复；动态证据与逐项输出归档在本地测试报告和 `H:\DSH\开发日志\`。本文件只保留可复现测试矩阵，不重复伪造逐项输出；对未执行或无法执行的用例必须保留原因，不得以其他状态代替。
-- **新增静态用例（2026-12-25）**：T13/T14 只完成文档静态设计、命令审阅与本地自检，本轮未启动隔离 VM，不改变 2026-12-20 的 T01–T12 动态结论；后续拿到测试 VM 后还需按本矩阵执行并保存快照/证据。
+- **L-09 动态补测（2026-12-25）**：T13 补齐环境脱敏与账户核对，T14 完成容器非 systemd 分支；T14 的其他 systemd 发行版与部分空输出分支未执行。T01–T12 的 2026-12-20 动态结论不变，整体仍为非全量 PASS；详见 §4。
+
+## 4. 2026-12-25 L-09 T13/T14 动态补测
+
+- **环境**：Ubuntu 24.04.3 LTS（Noble Numbat）隔离 VM，kernel `6.8.0-155-generic`，systemd `255.4-1ubuntu8.18`，cgroup2fs；PS5.1 无关（Linux 测试）。实际快照为 `pre-stage4-security-fixtures-20261223T1325`；矩阵习惯要求的 `pre-t13`/`pre-t14` 在快照列表中不存在，本批未新建，记录为偏差。测试前后 `vmrun list` 分别为 1/0（批次结束后恢复快照并关闭）。
+- **T13 脱敏与账户边界：通过（补测）**：临时夹具账户及 8 个只加载不启动的 unit（含 `DynamicUser=yes`、本地用户、锁定、NP、缺失、数值 UID 65534、显式 `Group=nogroup`）。G4 的 `Environment=` 全行替换为 `<redacted>`；原始 `show/cat` 中合成哨兵命中 2/2（env）与 1/1（dynamic），过滤后证据扫描为 0。`getent -s files` 对 root、普通用户、nobody、locked、NP 均本地命中，缺失账户 rc=2；`passwd -S` 仅保留前 3 列：root L、普通用户 P、nobody L、locked L、NP；`DynamicUser=yes` 跳过持久账户查询；数值 UID 65534 经 getent 解析为 nobody，`passwd -S 65534` rc=1 按工具边界记录；普通用户查他人为无权限且不调用 sudo；空 PATH 下 getent/passwd 均明确 MISSING、rc=127，未误报账户不存在。显式 Group=nogroup 的 `getent group` rc=0。未读取 `/etc/shadow` 或密码哈希。
+- **T14 非 systemd/其他发行版：部分通过**：本地只有 busybox 镜像，原测试容器均为 exited。本批以 `docker run --rm --read-only --network none` 启动一次性容器，PID1 为 busybox `/bin/sh`，`systemctl`/`journalctl`/`systemd-analyze` 均缺失、无 `/etc/os-release`，探针给出 `not_systemd` / `not_applicable`；运行前后 running=0，容器已销毁。**非 Ubuntu systemd 发行版未执行**（无可用环境），其他非 systemd 主机、空输出单态及发行版差异未验证，故 T14 不能记完整 PASS。
+- **边界与恢复**：未 start/stop/restart 被测服务，未修改 SSH、账户策略、防火墙、包源或磁盘/文件系统；测试夹具仅存在隔离 VM，最终恢复上述快照。测试命令由测试脚本执行，L0 被测技能命令不调用 sudo；无 Windows VM、无 L1–L4 生产变更、无 commit/push。
+- **证据**：`stage12-ubuntu-service-manager/out/service-manager-LINUX-2026-12-25.md`、`out/vm-out/`（含 `01-t13-fixtures.out`、root/普通用户 G4 输出、group G4、`04-t14-container.out`、`05-t14-ephemeral.out`、`ops-sm-t13-units.tgz`、快照列表与 `vm-restore.txt`）及 H 日志 L-09 追加段。

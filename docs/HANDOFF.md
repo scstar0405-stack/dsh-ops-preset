@@ -43,8 +43,8 @@
 | 技能（linux） | `OPSskill/linux/ops-linux-quick-triage/SKILL.md` | 7.4 KB（5 组快检；向四项 P1 与容器/存储/调度/备份四项 P2 主责技能深挖交接） |
 | 技能（linux） | `OPSskill/linux/ops-linux-net-rescue/SKILL.md` | 54.3 KB（Linux 网络急救，G0–G8 / 8 状态 / L0–L4，阶段8 补 NTP 后端只读取证与服务管理交接，0.2.0-alpha.2；2026-12-25 L-08 对 T13 做 timesyncd 实机与合成条件夹具只读补证，chrony/ntpd 真实环境未执行） |
 | 测试矩阵 | `docs/linux-net-rescue-test-matrix.md` | 19.4 KB（Ubuntu 24.04.3 Server 隔离 VM，T01–T13；T01–T12 既有实测、T13 为 2026-12-25 新增；L-08 完成 T13 timesyncd 实机与合成条件夹具只读补证，chrony/ntpd 真实环境未执行，T13 部分通过、非完整 PASS） |
-| 技能（linux） | `OPSskill/linux/ops-linux-service-manager/SKILL.md` | 67.5 KB（Linux 服务管理，12 节 / G0–G8 / 8 状态 / L0–L4 / 25 条误判；阶段8 补环境脱敏、账户/锁定核对与非 systemd 边界，0.2.0-alpha.2） |
-| 测试矩阵 | `docs/linux-service-manager-test-matrix.md` | 21.2 KB（Ubuntu 24.04.3 Server 隔离 VM，T01–T14；T01–T12 既有实测、T13/T14 为 2026-12-25 静态设计） |
+| 技能（linux） | `OPSskill/linux/ops-linux-service-manager/SKILL.md` | 67.5 KB（Linux 服务管理，12 节 / G0–G8 / 8 状态 / L0–L4 / 25 条误判；阶段8 补环境脱敏、账户/锁定核对与非 systemd 边界，0.2.0-alpha.2）；2026-12-25 L-09 T13/T14 补测（T13 通过、T14 部分通过，实际快照偏差见矩阵 §4） |
+| 测试矩阵 | `docs/linux-service-manager-test-matrix.md` | 21.2 KB（Ubuntu 24.04.3 Server 隔离 VM，T01–T14；T01–T12 既有实测；2026-12-25 L-09 完成 T13/T14 补测（T13 通过、T14 部分通过，实际快照偏差见 §4；整体未全量 PASS）） |
 | 技能（linux） | `OPSskill/linux/ops-linux-disk-clean/SKILL.md` | 53.4 KB（Linux 磁盘清理，12 节 / G0–G8 / 8 状态 / L0–L4 / C0–C3/X / 27 条误判；阶段8 补日志轮转证据、根上限统一与发行版边界，阶段10 补 container/storage/scheduler/backup P2 深挖交接，0.2.0-alpha.2） |
 | 测试矩阵 | `docs/linux-disk-clean-test-matrix.md` | 22.9 KB（Ubuntu 24.04.3 Server 隔离 VM，T01–T15；T01–T12 既有实测、T13–T15 为 2026-12-25 静态设计，T15 为 P2 深挖交接静态设计） |
 | 技能（linux） | `OPSskill/linux/ops-linux-perf-triage/SKILL.md` | Linux 性能揪凶（`Linux性能揪凶.skill` / `LinuxPerfTriage.skill`，`ops-linux-perf-triage`），12 节 / G0–G8 / 90 秒 / 60 探针 / 8 状态 / L0–L4 / 24 条误判，0.2.0-alpha.2；T01–T12 于 Ubuntu 24.04.3 Server 动态只读执行（含部分通过/未执行/环境偏差），T11/T12 静态走查 |
@@ -328,7 +328,7 @@ powershell -ExecutionPolicy Bypass -File <repo>\tools\install-preset.ps1 `
 - **备份与回滚**：变更前按 `/var/backups/ops-service-manager/<UTC>-<ID>/` 保存 originalPaths、manifest、unit/drop-in 全文、mask/启用状态与哈希；回滚按「停新增单元 → 还原文件 → daemon-reload → 按原状态恢复启用/启动 → 独立会话复验」顺序执行。
 - **远程防断连**：固定带外控制台 + 可取消的延时回滚定时器 + 首选 VM 快照；SSH socket 变更保留旧端口、显式双栈增量、独立会话复验后再清理，禁止清空 `ListenStream=` 仅写裸端口。
 - **常见误判**：技能第 9 节列 25 条，覆盖 `is-active` 假阴性/假阳性、ExecStartPre/Post 失败、依赖循环/超时、drop-in 覆盖顺序、空赋值、模板实例、journal 缓冲/轮转盲区、非 root 限制与 `sshd -T`/socket 差异。
-- **测试矩阵**：`docs/linux-service-manager-test-matrix.md`，T01–T12，覆盖干净基线、unit 状态边界、Exec 失败链、drop-in、依赖、运行环境、journal、非 root、工具缺失、超时/预算、循环与重启、SSH socket 双栈与重启持久化。
+- **测试矩阵**：`docs/linux-service-manager-test-matrix.md`，T01–T14，覆盖干净基线、unit 状态边界、Exec 失败链、drop-in、依赖、运行环境、journal、非 root、工具缺失、超时/预算、循环与重启、SSH socket 双栈与重启持久化；2026-12-25 L-09 完成 T13/T14 只读补测（T13 通过、T14 部分通过，实际快照偏差见 §4；整体未全量 PASS）。
 - **版本与计数**：`package.json` = `0.2.0-alpha.1`；`engines.dsh` 保持 `>=0.2.2-rc.5 <0.3.0`；技能 20 份（common 4 / win 12 / linux 4），Windows 菜单 16、Linux 菜单 8、allskill 20。
 - **静态自检**：`tools/ops-verify.ps1` → `== 全部通过：1065 项检查`；`tools/verify.ps1 -Boot` → 全部通过（4/4 冷启动、33 个插件名解析、55 项设置自检、21 项脱敏自检、63 项工具自检）。VM 动态验收已完成（内容见本节收口补记）。
 - **范围约束**：未修改 `OPSskill/linux/ops-linux-net-rescue/SKILL.md`、`OPSskill/linux/ops-linux-host-triage/SKILL.md`、`OPSskill/common/ops-tool-selfcheck/` 与 `tools/verify.ps1`。
