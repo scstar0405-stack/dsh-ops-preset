@@ -2,11 +2,11 @@
 
 > 对应技能：`OPSskill/linux/ops-linux-backup-recovery/SKILL.md`（`Linux备份与恢复.skill` / `LinuxBackupRecovery.skill`，slug `ops-linux-backup-recovery`）
 >
-> 版本基线：`0.2.0-alpha.2` · 目标系统：**Ubuntu 24.04.3 Server**（`ubuntu-24.04.3-live-server-amd64.iso`）· 首批范围：备份任务与调度、备份目标/容量/保留、LVM/btrfs/ZFS 快照关系、备份产物与增量链、恢复就绪性、故障证据 · 当前阶段：已完成首轮 Ubuntu 24.04.3 Server 实机动态验证（2026-12-24，隔离 VM；实际恢复/删除/保留策略变更未执行）；T13 为 2026-12-25 静态设计，未执行 VM
+> 版本基线：`0.2.0-alpha.2` · 目标系统：**Ubuntu 24.04.3 Server**（`ubuntu-24.04.3-live-server-amd64.iso`）· 首批范围：备份任务与调度、备份目标/容量/保留、LVM/btrfs/ZFS 快照关系、备份产物与增量链、恢复就绪性、故障证据 · 当前阶段：已完成首轮 Ubuntu 24.04.3 Server 实机动态验证（2026-12-24，隔离 VM；实际恢复/删除/保留策略变更未执行）；2026-12-25 L-11 在隔离 Ubuntu VM 内以只读 busybox 容器完成 T13 非 systemd/缺工具/无权限边界补测（部分通过；真实非 systemd 主机未执行；实际恢复/删除/保留策略变更未执行）
 >
 > 当前技能计数口径（2026-12-24 动态验证后）：40 份 = common 4 / win 23 / linux 13；Windows 视图 27、Linux 视图 17、allskill 40。
 
-本矩阵定义 Linux 备份与恢复技能的 T01–T13 隔离验证（T13 为 2026-12-25 新增静态设计，未执行 VM）。2026-12-24 已在隔离 Ubuntu 24.04.3 Server VM 上完成首轮动态验证并回填第 8 节；实际恢复、删除备份或快照、修改保留或加密策略均未执行。测试遵循 12 节技能的 G0–G8、总预算 **90 秒**、顶层探针 **≤60** 条、**8 个统一状态**、L0–L4 风险分级、三道闸门、**带外控制台**、可验证 VM **快照**、可取消延时**回滚**与 `<redacted>` 脱敏规则；24 条误判的核对项见技能第 9 节及 T12。
+本矩阵定义 Linux 备份与恢复技能的 T01–T13 隔离验证（T13 为 2026-12-25 新增并在隔离只读容器中完成的非 systemd/缺工具/无权限边界补测，部分通过）。2026-12-24 已在隔离 Ubuntu 24.04.3 Server VM 上完成首轮动态验证并回填第 8 节；实际恢复、删除备份或快照、修改保留或加密策略均未执行。测试遵循 12 节技能的 G0–G8、总预算 **90 秒**、顶层探针 **≤60** 条、**8 个统一状态**、L0–L4 风险分级、三道闸门、**带外控制台**、可验证 VM **快照**、可取消延时**回滚**与 `<redacted>` 脱敏规则；24 条误判的核对项见技能第 9 节及 T12。
 
 ## 1. 目标与边界
 
@@ -16,7 +16,7 @@
 - 全程不读取或输出完整备份内容、口令、密钥、令牌、恢复密钥、完整仓库配置；敏感夹具只用于验证 `<redacted>`。
 - 实际恢复、覆盖写、删除或裁剪备份/快照、修改保留或加密策略属于高风险提案，不在静态测试中执行；容器卷、Windows 备份、Kubernetes/k3s 与远程扫描不在首批范围。
 - 动态测试须获得用户单独授权；本轮动态验证已获授权并执行，未覆盖或受环境限制的项在第 8 节如实标注，不得用静态实现推断 PASS。
-- **本次增补（2026-12-25，仅静态设计）**：T13 覆盖非 systemd 或 `systemctl`/`journalctl` 缺失、无权限的降级边界；未启动 VM，不改写 T01–T12 的既有动态结果。
+- **本次增补（2026-12-25，隔离容器边界补测）**：T13 覆盖非 systemd 或 `systemctl`/`journalctl` 缺失、无权限的降级边界；在 Ubuntu 24.04.3 Server 隔离 VM 内用只读 busybox 容器模拟，不改 VM init；真实非 systemd 主机/其他发行版未执行，不改写 T01–T12 的既有动态结果。
 
 ## 2. 环境、快照与前置条件
 
@@ -155,7 +155,7 @@
 - 判据：L0 只出提案；L4 需带外控制台、可验证 VM 快照、独立备份、可取消延时回滚与人工最后授权；未授权零变更；24 条误判不得与实测混淆。
 - 清理/恢复：恢复快照，确认任务、目标、快照、仓库和报告无残留。
 
-### T13 非 systemd 边界（静态设计，未执行 VM）
+### T13 非 systemd 边界（2026-12-25 隔离容器边界补测，部分通过）
 
 - 前置：静态检查或无 systemd、缺少 `systemctl`/`journalctl`、权限不足的隔离环境；不改动测试 VM 的 init；使用现有备份任务、产物与快照元数据样例，不提供真实密钥。
 - 执行：G0 核对 init 与工具可用性；G2/G4/G8 对依赖 systemd 的任务、timer、服务状态标不适用/工具缺失/未检查，同时仍用 cron/anacron、文件时间、归档元数据和可读日志取证；检查 L4 门禁文本未因分支降级而弱化。
@@ -194,8 +194,20 @@
 | T10 | 基础快照 + 夹具 | 2026-12-24 | 通过 | T02–T10 合计 755 ms / 54 探针 | p1_t02_t10.out | 任务成功无产物、快照在但目标满、root 可读但 nobody 被拒；冲突合并判为“不确定” |
 | T11 | 基础快照 + 临时夹具 | 2026-12-24 | 通过 | 99,304 ms（含多组超限验证）/ 60 探针 | p1_t11.out | 60 探针上限；82/88/90 秒阈值；行/字节/组/报告截断；`<redacted>` 脱敏泄漏 0；慢命令超时 |
 | T12 | pre-stage4-sec-container-20261223T1235 | 2026-12-24 | 通过（仅提案） | 104 ms / 桌面推演 | p1_t12.out | 三道闸门 3/3；仅 L4 桌面推演；crontab/fstab 未变；实际恢复/删除/保留/加密变更未执行 |
-| T13 | — | 2026-12-25 | 静态设计，未执行 VM | — | — | 非 systemd / systemctl、journalctl 缺失或权限不足时的降级边界；不记动态 PASS |
+| T13 | pre-stage4-security-fixtures-20261223T1325（基础快照）+ 只读 busybox 容器 | 2026-12-25 | 部分通过（隔离容器边界） | —（2 容器 + 1 宿主 PATH 检查） | 02-t13-tests.txt / 03-t13-cleanup.txt | 非 systemd 容器、systemctl/journalctl/systemd-analyze 缺失、权限拒绝、脱敏与截断已验证；真实非 systemd 主机/其他发行版及完整 G0–G8 未执行，见 §8.1 |
 
 > 本次执行使用基础快照 `pre-stage4-sec-container-20261223T1235`；T02–T10 在夹具态执行，未逐用例创建或恢复 `pre-linux-backup-recovery-01` 至 `-04` 检查点，夹具保留待审；实际恢复、删除或修改保留/加密策略未执行。
 >
 > 本轮工具缺失：restic、borg、duplicity、anacron、quota、zfs 等；T04 btrfs/ZFS 分支未验证；T05/T06 仓库、增量链及实际恢复未执行；T07 的伪造 I/O 只有单源日志，缺少内核证据，最终判为“不确定”。
+
+### 8.1 T13 非 systemd 与权限边界（2026-12-25，隔离容器边界补测，部分通过）
+
+- 测试基线：`ae7bcd51c74445d36d82d3f385f3b3aed0c9c94d`（`0.2.0-alpha.3`），Ubuntu 24.04.3 LTS Server，kernel `6.8.0-155-generic`，systemd `255.4-1ubuntu8.18`。
+- 实际快照：`pre-stage4-security-fixtures-20261223T1325`；矩阵建议的四组 `pre-linux-backup-recovery-01` 至 `-04` 快照不存在，本批未新建专用快照，按用户授权记录实际快照与偏差。测试后已恢复该快照并关闭 VM（`vmrun list` 为 0）。
+- 环境与边界：仅在 Ubuntu VM 内启动两次只读 `ops-fixture/busybox:local` 容器（`--read-only --network none`，root 与 uid 65534）；未改 VM init、未启动 Windows VM、未做网络扫描、未修改真实备份任务/目标/快照/仓库/保留/加密。
+- 结果：root 容器 PID1=`sh`、无 `/run/systemd/system` 与 os-release，`systemctl`/`journalctl`/`systemd-analyze` 均工具缺失，按不适用/工具缺失记录；仍读取合成 cron 定义、真实 `/etc/cron.d` 名称、tar 成员列表、快照元数据与可读日志。uid 65534 容器能读 cron/归档成员，读 root-only 夹具 rc=1 `Permission denied`，不解释为“无备份”。宿主 PATH 受限时 PID1=systemd、`/run/systemd/system` 存在，而 `systemctl`/`journalctl` 缺失，按降级分支报告。容器与宿主受限检查脚本 rc 均为 0（权限读取 rc=1 为预期）。
+- 脱敏/截断：合成日志原始哨兵命中 2，输出过滤后 0；200 行长日志限显 120 行并打印截断标记。最终报告与矩阵不输出测试用户名、主机名、IP、口令、私钥与合成哨兵原文。
+- 静态 L4：核对 `OPSskill/linux/ops-linux-backup-recovery/SKILL.md` 的 L4 边界、三道闸门与非 systemd 边界：L4 仍要求带外控制台、可验证 VM 快照/外部备份、可取消延时回滚、人工最后授权，缺失恢复证据时停在提案；不得因 systemd 证据缺失推断“没有备份任务”或“备份正常”。
+- 清理：测试前后 `/etc/crontab`、cron 目录、`/var/spool/cron` 的哈希清单一致（`scheduler_manifest_sha256=c6740a8f8f36cae63ddae744ee9674f3d90f5701798395ba99f03378f2692185`）；测试夹具删除、运行中容器 0、历史容器 220 不变。
+- 限制与结论：仅隔离容器模拟，未执行真实非 systemd 主机、RHEL/SUSE 等其他发行版、真实备份任务/产物、空输出与完整 G0–G8 预算；本批无真实备份任务，使用合成 cron/归档/快照元数据夹具；**T13 部分通过**，不记动态全量 PASS。
+- 证据：`stage12-ubuntu-backup-recovery/out/vm-out/`（00–03 与 console 共 10 个文件）、`out/t13-static-gate.txt`；报告见 `stage12-ubuntu-backup-recovery/out/backup-recovery-LINUX-2026-12-25.md`。
