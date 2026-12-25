@@ -1254,7 +1254,7 @@ if (Test-Path $winSecurityDocPath) {
       '带外控制台', '快照', '回滚', '复验', '工具缺失', '无权限',
       '不适用', '未检查', '超时或部分完成', '<redacted>', 'T01', 'T12',
       'pre-win-security-audit', '恢复', '脱敏', 'Server 2022/2025', '未覆盖',
-      'Windows 11 未实测', '尚未开始动态执行'
+      'Windows 11 未实测', 'W-03 已动态执行（管理员、PS5.1，Session 0），部分完成、未全量 PASS'
   )) {
     Check ("Windows 安全审计测试矩阵含「{0}」" -f $n) ($winSecurityDoc.Contains($n))
   }

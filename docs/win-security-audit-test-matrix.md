@@ -1,10 +1,11 @@
 # Windows 安全审计（ops-win-security-audit）独立测试矩阵
 
-- 版本：`0.2.0-alpha.1`
+- 设计基线：`0.2.0-alpha.1`（阶段 2）；本次实测包：`0.2.0-alpha.3`（commit `83bf3a3d28af7a1582c9888bbdbe921c2985608f`）；`engines.dsh` 为 `>=0.2.2-rc.5 <=0.3.0-rc.5`（本轮未改版本号）。
 - 技能：`ops-win-security-audit`（`Windows安全审计.skill` / `WindowsSecurityAudit.skill`）
-- 目标平台：Windows 10/11 桌面版，PowerShell 5.1 基线
+- 目标平台：Windows 10/11 桌面版，PowerShell 5.1 基线；预设动态测试快照 `pre-win-security-audit`
+- 环境基线：PowerShell 5.1（管理员/非管理员会话）；2026-12-25 W-03 在 Windows 10 Enterprise LTSC 2019 隔离 VM 执行（实际使用既有快照 `pre-win-update-rescue`；`pre-win-security-audit` 不存在），仅管理员 Session 0、PowerShell 5.1；无标准用户会话。
 - 明确未覆盖：Windows Server 2022/2025 专属安全栈、域控/Entra/AD 全局策略、第三方 EDR 管理台、远程扫描/漏洞利用、凭据读取与口令破解
-- 当前状态：**静态实现完成、测试矩阵已建立；隔离 VM 的动态测试尚未执行**。当前没有 Windows 11 镜像可用，Windows 11 未实测；Server 2022/2025 未覆盖。本文件中的通过标准均为待执行标准，不得写成动态 PASS。
+- 当前状态：**W-03 已动态执行（管理员、PS5.1，Session 0），部分完成、未全量 PASS；无标准用户、Windows 11 未实测、Server 2022/2025 未覆盖、L1–L4 未执行**。逐项结果、缺陷与证据见第 8 节；不写全量 PASS，不以静态检查冒充运行时验证。
 - 本文与 `OPSskill/win/ops-win-security-audit/SKILL.md` 配套；修改技能第 2–7 节口径时应同步更新本矩阵。
 
 ## 1. 测试目标与硬边界
@@ -26,7 +27,7 @@
 
 ## 2. 前置条件与测试资产
 
-- 隔离测试 VM：现有 Windows 10 Enterprise LTSC 2019（NT 10.0.17763，PowerShell 5.1）VMware VM 可供后续回归；当前没有 Windows 11 镜像，Windows 11 未实测；Server 2022/2025 未覆盖。本轮只做静态实现，不启动该 VM。
+- 隔离测试 VM：现有 Windows 10 Enterprise LTSC 2019（NT 10.0.17763，PowerShell 5.1）VMware VM 可供后续回归；当前没有 Windows 11 镜像，Windows 11 未实测；Server 2022/2025 未覆盖。静态实现阶段不启动任何 VM；W-03 由操作者带外启动、恢复快照与关闭，见第 8 节。
 - 基础快照：`pre-win-security-audit`。在干净系统账户、策略、防火墙、Defender、审计配置、事件日志和测试目录状态下创建并确认可恢复；测试前再核对一次快照 ID/时间。快照与回滚路径属于测试资产，不等同于生产恢复保证。
 - 测试目录：`C:\ProgramData\OpsSecurityTest\`（夹具、脚本、输出）；受控证据目录 `%ProgramData%\ops-win-security-audit\evidence\<UTC>-<ID>\` 与备份目录 `%ProgramData%\ops-win-security-audit\backups\<UTC>-<ID>\`，ACL 限管理员/SYSTEM；测试结束按快照恢复并检查残留。
 - 测试对象命名：临时注册表键、测试账户、组、防火墙规则、共享、服务、计划任务、文件/日志夹具统一以 `ops-sa-test-` 开头；不修改真实安全策略或启用真实漏洞。
@@ -171,7 +172,7 @@
 
 ## 6. 总体判定、失败与缺口规则
 
-- 全量 PASS 条件：T01–T12 的通过标准、状态优先级、预算/截断断言、L0 只读边界、脱敏检查、快照恢复与残留检查全部满足，且有可核对执行记录。当前阶段尚未开始动态执行，不得写全量 PASS。
+- 全量 PASS 条件：T01–T12 的通过标准、状态优先级、预算/截断断言、L0 只读边界、脱敏检查、快照恢复与残留检查全部满足，且有可核对执行记录。2026-12-25 W-03 仅有管理员 PS5.1/Session 0 首轮只读部分结果，仍缺标准用户、Windows 11/Server、T10–T12 等条件，不得写全量 PASS。
 - 任何 L0 配置写操作、敏感值泄漏、无界查询、未授权 >L0 执行、无备份/回滚/带外控制、恢复失败均为阻断项；先停、先记录、先恢复，不叠加第二个修复。
 - 无 Windows 11 镜像时，Windows 11 一律写“未实测”；只有 Windows 10 VM 结果时只能写 Windows 10 范围。Server 2022/2025 一律 `未覆盖(reason=server_not_covered)`，不以外推方式声称覆盖。
 - 夹具不可用、缺少第三方 EDR、没有真实多卷加密/TPM/Legacy UEFI 硬件、日志提供程序无法生成特定事件时，写“未覆盖/待补夹具”，不得以空结果或者静态代码替代动态通过。
@@ -179,18 +180,50 @@
 
 ## 7. 快照、回滚与清理检查表
 
-- [ ] 测试前核对 VM、快照名 `pre-win-security-audit`（ID、创建时间、可恢复性）与带外控制台。
+- [x] 动态测试前核对隔离 VM 与快照：预设 `pre-win-security-audit` 不存在，本次使用既有 `pre-win-update-rescue`；批次结束已恢复该快照（见第 8 节）。
 - [ ] 记录所有测试对象（名称 `ops-sa-test-*`、注册表键、测试用户/组、防火墙规则、共享、服务、任务、测试日志、测试文件）。
 - [ ] 需要 L1–L4 的用例先有变更单、三道闸门（核对校验 / 危险操作确认 / 人工最后授权）、备份路径/哈希、带外控制台、延时回滚任务。
 - [ ] 每个用例结束记录实际状态、证据哈希、恢复动作；失败即停，不叠加第二个修复。
 - [ ] T12 恢复 `pre-win-security-audit`（或已批准回滚），启动后复核：无测试账户/组/文件/规则/共享/服务/任务/事件夹具；审计策略、Defender、防火墙、BitLocker/TPM 状态回到基线；报告与证据目录符合脱敏要求。
 - [ ] 最后核对未触碰 10 个受保护目录、未执行 git commit/push；静态实现、矩阵、动态测试结果分开记录，不以静态实现冒充动态验收。
 
-## 8. 实现与执行状态回填（2026-12-22）
+## 8. 动态实测结果回填（2026-12-25）
 
-- **本轮执行**：静态实现与测试矩阵建立；未启动测试 VM，未执行 T01–T12 动态测试。此状态不等同于 PASS 或已验收。
-- **可用测试资产**：Windows 10 Enterprise LTSC 2019 隔离 VM 已存在，可在后续阶段经 vmrun 命令行通道执行；当前没有 Windows 11 镜像可用，Windows 11 未实测；Windows Server 2022/2025 明确未覆盖。未来动态测试前使用快照 `pre-win-security-audit`，测试后恢复并核对残留。
-- **静态验证**：技能与矩阵的 12 节/8 节结构、计数同步、文件编码、README/HANDOFF/RECOVERY/CHANGELOG/ops-verify 一致性由 `tools/ops-verify.ps1` 与 `tools/verify.ps1 -Boot` 在实现完成后检查；实际结果记录在开发日志与阶段汇报中。动态测试的覆盖状态仍为“未执行”。
-- **未覆盖与待补边界**：Windows 11 实际安全组件、Server 2022/2025、域/Entra/AD 全局策略、第三方 EDR 管理台、真实 BitLocker/TPM/Secure Boot 硬件、真实远程管理入口变更与带外故障恢复、真实完整 runner 超时；测试夹具（如非管理员会话、日志提供程序、模拟策略）待后续动态执行补齐。
-- **恢复验证**：本轮无动态测试残留，无测试账户/规则/共享/服务/任务/快照变更；后续 T12 恢复后需复核无 `ops-sa-test-` 前缀对象、无测试报告/证据残留、`pre-win-security-audit` 可恢复。
-- **总判定**：静态实现完成；动态测试矩阵为计划状态，结果待执行后按用例回填。不得将本行写成动态 PASS。
+### 8.1 W-03：Windows 10（安全审计首轮只读批次）
+
+- 批次/边界：W-03，T01–T12；仅 L0 只读。未创建测试账户/组、未修改 UAC/Defender/防火墙/远程入口/审计/加密配置，未执行 L1–L4、远程扫描或远程连接；未触受保护目录。
+- 环境：Windows 10 Enterprise LTSC 2019（10.0.17763，zh-CN）；管理员令牌、Session 0 非交互（VMware guest operations），PowerShell 5.1.17763.2268（Desktop）。无标准用户会话；快照恢复后 guest 未安装 Node/DSH/pwsh，本批未重新预置，仅用 PS5.1 执行，未把 W-01 的 DSH/pwsh 记录当作本批重验。
+- VM/快照：`Windows 10 x64` 隔离 VM；实际使用既有快照 `pre-win-update-rescue`（预设 `pre-win-security-audit` 不存在）；批次前由操作者带外启动，批后 `vmrun stop` 与 `revertToSnapshot pre-win-update-rescue` 退出 0，`vmrun list` 返回 `Total running VMs: 0`。
+- 正式运行与证据：
+  - 报告：`stage12-win10-p0/evidence/20261221T190259Z-S12W03/win_security_audit-S12W03-2026-12-25.md`（96 行、10147 B，SHA256 `D44895F92FAD56EA631BC667AA1F400063F76AF0066798B42409436C78164301`）。
+  - JSON：同目录 `w03-security-S12W03.json`（125126 B，SHA256 `0C402B583FFDE5DECF4F392077CCC87A34E0E444EB10E7EE3F88567C0B4C7141`）；manifest：`w03-manifest-S12W03.txt`（442 B，SHA256 `5C13C9CCCBDC18B5984268294459ABF895625B68BB9CBF5D8E626EF3B08D74AD`）；guest 证据目录 `%ProgramData%\ops-win-security-audit\evidence\20261221T190259Z-S12W03`。
+  - 探针 50/60，实际总耗时 13.3/90 秒；JSON `errors=[]`；总体 `部分完成`、方向 `H`。时间：guest UTC 2026-12-21T19:03:00Z，host now 2026-12-25T10:36:30Z，时钟偏差 -5253.5 分钟。
+- 结果：**部分完成，未全量 PASS**。G0–G8 状态：G0 正常（2.04s、4/4）、G1 正常（0.21s、5/9）、G2 正常（0.37s、6/7）、G3 超时或部分完成（6.6s、6/8）、G4 正常、G5 正常、G6 正常、G7 正常、G8 正常。
+- 观测：本地账户 6、管理员组成员 3、EnableLUA=1、ConsentPromptBehaviorAdmin=5；Defender/RTP 启用、签名年龄 0、第三方 AV 0、ASR 1、排除项 1/1/1、威胁 2、Defender 事件 11；三 profile 启用但 DefaultInboundAction=NotConfigured，netsh 有效 BlockInbound 样本 3，入站允许规则达到 40 条上限（inbound_rules_truncated=true），关键监听 tcp:445/139、udp:138/137；BitLocker 卷 1/加密 0、TPM absent、SecureBoot 未启用、VBS=0；auditpol exit 0、日志通道 5、Security 1102/4719 24h=0、PS 日志策略 0；hotfix=8、QFE=8、pendingReboot=2、PendingFileRename=1；RDP fDenyTS=1、RDP 端口 3389、SMB1=False、共享 3、会话 0、WinRM 查询 exit=1（服务 Stopped）、sshd 未安装；远程管理 listener 输出为空。
+- 脱敏：合成哨兵 6 项、报告/JSON/manifest 扫描命中 0；截断函数 line/byte 自测均 True；证据目录 ACL 限制命令成功 True；报告/JSON 哈希写入 manifest。未做真实日志夹具注入。
+- 本轮未记录新的 SKILL 功能缺陷；部分/未执行项来自无标准用户、缺 Win11/Server、权限/工具不可用、场景未构造及未获 L1–L4 授权，不作为 PASS 依据。
+
+| 用例 | 本轮状态 | 说明 |
+|---|---|---|
+| T01 | 部分通过 / 未检查 | 仅管理员令牌、Session 0 服务会话；无标准用户会话；实际用 `pre-win-update-rescue`；G0–G8 均有状态/耗时/探针。 |
+| T02 | 部分通过 / 未检查 | 实际 50/60 探针、13.3/90 秒；G0 实测 2.04/4 秒；截断自测通过；未做慢查询/压力夹具。 |
+| T03 | 部分通过 / 未检查 | 本地账户/UAC 基线已读；未创建/切换标准用户或测试账户；域/未解析 SID 未测。 |
+| T04 | 通过（只读） / 正常 | Defender 状态、偏好、ASR/CFA、排除项计数与事件有限查询；第三方 EDR 管理台不在范围。 |
+| T05 | 部分通过 / 超时或部分完成 | 读取三 profile、前 40 入站允许规则、前 60 TCP/40 UDP 监听与 netsh；入站规则达到对象上限；未验证外网可达。 |
+| T06 | 通过（只读） / 正常 | 读取服务、RDP 注册表、SMB 配置/共享/会话、WinRM listener 输出与关键端口；WinRM 查询 exit=1（服务 Stopped）；sshd 未安装；未建立远程连接。 |
+| T07 | 通过（只读） / 正常 | 只读卷状态/TPM/Secure Boot/VBS；未输出恢复密码/保护器/owner auth；无硬件按实际记录。 |
+| T08 | 部分通过 / 正常 | auditpol 与通道配置、事件查询分开；Security 1102/4719 24h=0；标准用户读取未测。 |
+| T09 | 通过（只读） / 正常 | 热修复/QFE、CBS/WU 待重启、脱敏 PendingFileRename 计数、更新服务；未安装补丁/不重启。 |
+| T10 | 部分通过 / 未检查 | 仅 L0；未执行或申请 L1–L4，未动态验证三道闸门、备份/延时回滚/复验。 |
+| T11 | 部分通过 / 正常 | 合成哨兵泄漏 0；截断与证据 ACL/哈希核对通过；未做真实日志夹具注入。 |
+| T12 | 部分通过 / 未检查 | 未改变远程入口/防火墙；未测延时回滚/独立会话复验；宿主带外恢复快照并关闭 VM。 |
+
+### 8.2 未执行环境与限制
+
+- 标准用户会话、Windows 11、Windows Server 2022/2025、L1–L4 写操作、真实硬件 TPM/BitLocker/Secure Boot、域/Entra/AD 全局策略、第三方 EDR 管理台、真实日志/审计夹具注入、远程连接与扫描均未执行。
+- guest 与 host 时钟偏差约 3.65 天（-5253.5 分钟）；未校正 guest 时钟，时钟偏差已记录，不据此推断事件先后。
+- 本批只使用 PS5.1；Node/DSH 0.3.0-rc.5/PowerShell 7 在恢复快照后不可用，本批未重新预置，也未把 W-01 的记录当作重验。
+
+---
+
+**边界声明**：本矩阵为 `ops-win-security-audit` 的配套测试矩阵；2026-12-25 W-03 已在 Windows 10 Enterprise LTSC 2019 隔离 VM 完成 T01–T12 的 L0 只读首轮，部分完成、未全量 PASS（实际使用 `pre-win-update-rescue` 快照）。Windows 10/11 是目标平台；Windows 11 未实测，Server 2022/2025 未覆盖。技能/探针不启动或切换测试虚拟机，不触碰受保护目录，不使用 `git commit` / `git push`。
