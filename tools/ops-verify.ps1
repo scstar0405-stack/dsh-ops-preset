@@ -1284,7 +1284,7 @@ if (Test-Path $winShareAclDocPath) {
       '带外控制台', '快照', '回滚', '复验', '工具缺失', '无权限',
       '不适用', '未检查', '超时或部分完成', '<redacted>', 'T01', 'T14',
       'pre-win-share-acl', '恢复', '脱敏', 'Server 2022/2025', '未覆盖',
-      'Windows 11 未实测', 'W-04 已动态执行（管理员、PS5.1，Session 0），部分完成、未全量 PASS', 'pre-win-update-rescue',
+      'Windows 11 未实测', 'W-04 已动态执行（管理员、PS5.1，Session 0），部分完成、未全量 PASS；P0 阻塞缺陷 DEF-W04-01 已于 2026-12-25 在 Windows 10 隔离 VM 按修复后 allowlist 复测通过（G1–G4/T02–T05）；整体仍未全量 PASS', 'pre-win-update-rescue',
       'T13', 'T14', 'G4.5', 'Get-SmbConnection', 'cmdkey /list', '凭据冲突'
   )) {
     Check ("Windows 共享与 ACL 测试矩阵含「{0}」" -f $n) ($winShareAclDoc.Contains($n))
