@@ -1399,7 +1399,7 @@ if (Test-Path $winPerfDocPath) {
   $winPerfDoc = [IO.File]::ReadAllText($winPerfDocPath, [Text.Encoding]::UTF8)
   Check 'Windows 性能揪凶测试矩阵 ≥ 12000 B' ((Get-Item $winPerfDocPath).Length -ge 12000) ("实际 {0} B" -f (Get-Item $winPerfDocPath).Length)
   foreach ($n in @(
-      'Windows 10/11', 'T01–T12', '仅静态设计与本地自检，未执行隔离 VM 动态测试',
+      'Windows 10/11', 'T01–T12', 'W-01 已动态执行（管理员、PS5.1 + PS7.5），部分完成、未全量 PASS',
       'L0 只读', 'L1–L4', 'ops-win-process-manager', 'pre-win-perf-triage',
       'Server 2022/2025', '未覆盖', 'Windows 11 未实测', '脱敏', '恢复',
       '<redacted>', 'T01', 'T12'

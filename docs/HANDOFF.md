@@ -38,7 +38,7 @@
 | 溯源采集器 | `tools/win-provenance.ps1` + `tools/win-provenance-helper.cs` | 只读进程 / 服务 / 计划任务（`-Mode Task`）/ 网络采集，唯一路径去重验签、家族折叠、任务 XML 解析与 ComHandler 解析；统一脱敏命令行、动作参数、任务 XML 与 JSON 输出 |
 | 技能（win） | `OPSskill/win/ops-win-net-rescue/SKILL.md` | 12.7 KB（普惠：上网急救） |
 | 技能（win） | `OPSskill/win/ops-win-perf-triage/SKILL.md` | 14.5 KB（普惠：卡顿揪凶；物理盘延迟/IOPS/队列与进程 I/O 关联；结束/重启进程风险对齐 ops-win-process-manager） |
-| 测试矩阵 | `docs/win-perf-triage-test-matrix.md` | Windows 10/11 性能揪凶独立测试矩阵（T01–T12；仅静态设计与本地自检，未执行隔离 VM 动态测试） |
+| 测试矩阵 | `docs/win-perf-triage-test-matrix.md` | Windows 10/11 性能揪凶独立测试矩阵（T01–T12；2026-12-25 Windows 10 隔离 VM W-01 以管理员 PS5.1/PS7.5 双跑，部分完成、未全量 PASS；非管理员、多物理盘、Windows 11/Server 未执行） |
 | 技能（linux） | `OPSskill/linux/ops-linux-host-triage/SKILL.md` | 20.9 KB（14 维；D13 `dnf --cacheonly`、D2/D14 可执行 `redact`、向四项 P1 主责技能深挖交接） |
 | 技能（linux） | `OPSskill/linux/ops-linux-quick-triage/SKILL.md` | 7.4 KB（5 组快检；向四项 P1 与容器/存储/调度/备份四项 P2 主责技能深挖交接） |
 | 技能（linux） | `OPSskill/linux/ops-linux-net-rescue/SKILL.md` | 54.3 KB（Linux 网络急救，G0–G8 / 8 状态 / L0–L4，阶段8 补 NTP 后端只读取证与服务管理交接，0.2.0-alpha.2） |
