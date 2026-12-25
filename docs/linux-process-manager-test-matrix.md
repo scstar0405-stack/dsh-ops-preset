@@ -2,7 +2,7 @@
 
 > 适用技能：`OPSskill/linux/ops-linux-process-manager/SKILL.md`
 > 目标基线：Ubuntu 24.04.3 Server 虚拟机，镜像 `ubuntu-24.04.3-live-server-amd64.iso`。
-> 当前状态：静态实现完成、独立测试矩阵已建立；已在 Ubuntu 24.04.3 LTS（内核 6.8.0-155-generic）干净快照上完成只读快速回归（45 探针 / 2,414 ms，无权限与缺失组件均正确落入统一状态；截断、脱敏与超时收敛验证通过），T01–T12 全量动态矩阵尚未执行。除明确完成并留痕的用例外，本矩阵均不得记作「通过」。
+> 当前状态：静态实现完成、独立测试矩阵已建立；已在 Ubuntu 24.04.3 LTS（内核 6.8.0-155-generic）干净快照上完成只读快速回归（45 探针 / 2,414 ms，无权限与缺失组件均正确落入统一状态；截断、脱敏与超时收敛验证通过）；2026-12-25 L-04 已在 Ubuntu 24.04.3 LTS Server 隔离 VM 完成 T01–T12 只读/受控夹具批次（实际快照 `pre-stage4-sec-container-20261223T1235`；预设 `pre-linux-process-manager` 不存在，偏差见 §8；T08 部分通过、T12 静态走查，整体未全量 PASS）。除明确完成并留痕的用例外，本矩阵均不得记作「通过」。
 > 当前技能计数口径：40 份（common 4 / win 23 / linux 13；Windows 视图 27、Linux 视图 17、allskill 40）。
 
 ## 1. 测试目标与边界
@@ -61,8 +61,8 @@
 ### 4.1 测试阶段与状态
 
 - **静态阶段**（已完成）：只审阅技能与矩阵，检查结构、字节数、计数、编码和本地自检；不推进 T01–T12 PASS，不写「动态通过」。
-- **全量动态阶段**（尚未执行，待用户另行批准）：只在 Ubuntu 24.04.3 Server 隔离 VM 执行完整 T01–T12；先确认快照 `pre-linux-process-manager` 可恢复，再准备隔离测试进程/容器/cgroup，按用例顺序执行。
-- **不得把未执行用例写 PASS**：当前文档状态为「快速回归已完成，T01–T12 全量动态矩阵尚未执行」。若只跑了子集，要列明已执行、跳过、失败、未检查及原因。
+- **动态阶段**（2026-12-25 L-04 已执行一轮只读/受控夹具批次，T12 为静态走查）：在 Ubuntu 24.04.3 Server 隔离 VM 执行 T01–T12；原计划先确认快照 `pre-linux-process-manager` 可恢复，但该快照不存在，已按用户本步明确要求使用现有干净快照 `pre-stage4-sec-container-20261223T1235` 并记录偏差；L1–L4 及控制门禁动态演练仍待单独授权。
+- **不得把未执行用例写 PASS**：当前文档状态为「快速回归与 L-04 T01–T12 只读/受控夹具批次已执行；T08 部分通过、T12 静态走查、L1–L4 未执行」。若只跑了子集，要列明已执行、跳过、失败、未检查及原因。
 - 所有控制动作只作提案；任何真实信号、优先级、affinity、cgroup/unit 或服务变更走 `ops-change-safety`，并由人工最后授权。
 
 ### 4.2 每用例记录模板
@@ -193,16 +193,32 @@ VM/快照：<占位符> / pre-linux-process-manager
 - [ ] 临时 unit、cgroup、容器、pidfile、socket 端口和已删除句柄测试资产已清理或随快照恢复。
 - [ ] 报告/证据经过脱敏复查，备份目录权限正确；测试日志只保留必要摘要。
 - [ ] 如需验证回滚，已确认恢复步骤、停止条件与复验样本数，并在测试记录中写明结果。
-- [x] 已在 Ubuntu 24.04.3 LTS（内核 6.8.0-155-generic）干净快照上完成只读快速回归（45 探针 / 2,414 ms，无权限与缺失组件均正确落入统一状态；截断、脱敏与超时收敛验证通过）；T01–T12 全量动态矩阵尚未执行，全量执行情况留待后续回填。
+- [x] 已在 Ubuntu 24.04.3 LTS（内核 6.8.0-155-generic）干净快照上完成只读快速回归（45 探针 / 2,414 ms，无权限与缺失组件均正确落入统一状态；截断、脱敏与超时收敛验证通过）；2026-12-25 L-04 已完成 T01–T12 只读/受控夹具批次（实际快照 `pre-stage4-sec-container-20261223T1235`，T08 部分通过、T12 静态走查，详见 §8），整体仍未全量 PASS。
 
 ## 8. 动态实测回填
 
-当前进度：2026-12-24 已在 Ubuntu 24.04.3 LTS（内核 6.8.0-155-generic）干净快照上完成只读快速回归（45 探针 / 2,414 ms，无权限与缺失组件均正确落入统一状态；截断、脱敏与超时收敛验证通过）；**T01–T12 全量动态矩阵尚未执行**。后续全量动态实测按以下字段回填：
+### 8.1 本批记录（2026-12-25 L-04）
 
-| 用例 | 结果 | 关键证据与偏差 |
-|---|---|---|
-| T01–T12 | NOT-RUN | 全量动态矩阵待单独批准的隔离 VM 测试轮次；只读快速回归已完成（45 探针 / 2,414 ms） |
+- **本批环境**：Ubuntu 24.04.3 LTS Server，内核 `6.8.0-155-generic`，systemd、cgroup v2，VMware 隔离 VM；4 个在线 vCPU（possible 0–127，`nproc --all`=128）；实测包版本 `0.2.0-alpha.3`（commit `1090918da7a9b63998762f4ba9ffba96e6bcf4c6`），40 技能。
+- **起始快照与环境偏差**：使用现存干净快照 `pre-stage4-sec-container-20261223T1235`；矩阵预设的 `pre-linux-process-manager` 不存在，未新建。用户本步明确要求“启动 Ubuntu Server VM（记录实际使用的干净快照）”，因此沿用现有干净快照并记录偏差。测试后 `vmrun revertToSnapshot` rc=0，`vmrun list` 为 `Total running VMs: 0`（见 `stage12-ubuntu-process-manager/out/vm-restore.txt`）。
+- **证据目录**：工作区 `stage12-ubuntu-process-manager/` 的 `out/`（汇总、恢复记录）、`out/vm-out/`（原始输出）、`scripts/`（只读/受控夹具脚本）；正式报告 `out/process-manager-LINUX-2026-12-25.md`，T12 静态文件 `out/t12-misjudgments-and-gates.md`。原始证据含真实用户名/主机名与合成 sentinel，不入库；仓库与 H 日志使用占位符。
+- **边界**：只读诊断加隔离 VM 受控夹具；未执行生产负载、服务启停/重启、磁盘/文件系统更改、未授权扫描或 L1–L4；未启动 Windows VM；测试结束恢复起始快照并停止 VM。
 
-- 动态执行前：确认 `pre-linux-process-manager` 快照、工具集、非 root 账户和测试资产；不把本技能当作自动修复器。
-- 动态执行后：记录每个用例的状态、样本、时间窗、清理/恢复结果、是否执行控制门禁只到提案阶段；不得把未执行用例记为 PASS。
-- 当前技能计数口径：40 份（common 4 / win 23 / linux 13；Windows 视图 27、Linux 视图 17、allskill 40）。
+| 用例 | 状态 | 证据文件/命令 | 失败/原因 | 恢复结果 |
+|---|---|---|---|---|
+| T01 | 通过（环境偏差） | `out/vm-out/t01-baseline.out`、`t01-baseline-root.out`（普通/root 各 30 探针，9,498/9,505 ms） | probe 18 两侧 rc=1（该 cgroup 无/不可读 `io.stat`）；probe 19 普通用户读 `/proc/1/ns/*` rc=1、root rc=0；快照非预设 | 批末恢复起始快照，VM 已停 |
+| T02 | 通过（限制） | `out/vm-out/t02-parent-child.out`（parent 15947、child 15949、stale 14882；starttime 741688/732067；comm 截断为 `opsl04-long-pro`） | PID 复用未强制复现 | 测试进程已结束，批末恢复 |
+| T03 | 通过 | `out/vm-out/t03-cpu-threads.out`（单核 `/proc` tick 100.0%、9 线程 101.3%、14 线程空闲 0.0%；pidstat 3 次采样） | — | 热点进程已退出，批末恢复 |
+| T04 | 通过 | `out/vm-out/t04-zombie.out`（zombie 16071 state=Z、PPID=16069、父进程 wchan=`hrtimer_nanosleep`、`ps` 中 CPU/内存为 0） | — | 已回收，批末恢复 |
+| T05 | 通过 | `out/vm-out/t05-orphan.out`（原父 16101 消失；orphan 16103 PPID=1、独立 session、`session-132.scope`） | — | 孤儿已退出，批末恢复 |
+| T06 | 通过（限制） | `out/vm-out/t06-cgroup-unit.out`（`opsl04-t06.scope`、CPUQuota 25000/100000、pids.max=32、NSpid 14917/1） | docker/podman/nerdctl/runc 与 socket 不存在；普通用户读 namespace inode 无权限，容器分支不适用 | scope 已结束，批末恢复 |
+| T07 | 通过 | `out/vm-out/t07-fd-socket.out`（PID 16186、127.0.0.1:42179、fd3 inode 73128 与 `ss`/`lsof` 对上；fd4 已删除临时文件） | 未构造 inode 不匹配、fd 不可读分支 | 未 kill；临时句柄随进程退出，批末恢复 |
+| T08 | 部分通过 | `out/vm-out/t08-oom.out`（cgroup `memory.events max=35/oom=1/oom_kill=1`；host oom 0→1；kernel `oom_memcg`、victim 16458） | 未捕获 D 状态样本；只完成 OOM 分支 | scope 已清理，批末恢复 |
+| T09 | 通过 | `out/vm-out/t09-permissions.out`（UID 1000 对 root PID 14904：status/cgroup/comm/oom_score 可读，exe/cwd/io/fd 被拒；`sudo -n` rc=1） | 未读 environ、mem、shadow | 批末恢复 |
+| T10 | 通过 | `out/vm-out/t10-restricted-path.out`（受限 PATH 隐藏 pgrep/pstree/ss/lsof/pidstat/systemctl/journalctl/dmesg；ps 与 `/proc` 兜底） | — | 批末恢复 |
+| T11 | 通过（合成 runner） | `out/vm-out/t11-budget.out`（timeout 124/8005 ms、强杀 137、60 探针拦截 10、120 行/65536 B、组 262144 B、总 1048576 B、报告 300 行/32768 B、83 s 停 G7/G8、90 s 硬停） | 合成 runner，不是技能实现本身的证据；无临时残留 | 无持久写入，批末恢复 |
+| T12 | 通过（静态走查） | `out/t12-misjudgments-and-gates.md`（24 条逐条映射；L0–L4、三道闸门、L4 高危、备份/回滚/≥3 样本复验） | 24 条中 7 条部分、3 条未验证（4/7/16）；L1–L4 未执行 | 无 L1–L4 写入，批末恢复 |
+
+**当前状态（2026-12-25 本批后）**：T01/T03/T04/T05/T06/T07/T09/T10/T11/T12 通过（T01 环境偏差、T06 限制、T11 合成 runner、T12 静态走查），T02 通过（限制：PID 复用未强制），T08 部分通过（仅 OOM 分支，D 状态未捕获）；整体部分完成、未全量 PASS。本轮使用现有干净快照替代预设 `pre-linux-process-manager`，并记录偏差；不得将部分通过、未执行的门禁动作或静态走查写成完整 PASS。测试后 VM 已恢复 `pre-stage4-sec-container-20261223T1235` 并停止（`Total running VMs: 0`）；无版本/UI/engines/技能数改动。
+
+实际动态结果写入 H 日志与本节，不允许用静态检查或模拟数据替代真实 VM 结果。
