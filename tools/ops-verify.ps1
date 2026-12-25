@@ -1349,7 +1349,7 @@ if (Test-Path $winSchedulerDocPath) {
       '带外控制台', '快照', '回滚', '复验', '工具缺失', '无权限',
       '不适用', '未检查', '超时或部分完成', '<redacted>', 'T01', 'T12', 'T13', 'T14',
       'pre-win-scheduler', '恢复', '脱敏', 'Server 2022/2025', '未覆盖',
-      'Windows 11 未实测', '动态测试尚未执行', '静态实现',
+      'Windows 11 未实测', 'W-05 已动态执行（管理员、PS5.1，Session 0），部分完成、未全量 PASS', 'pre-win-update-rescue',
       '本地账户/SID', '事件端过滤'
   )) {
     Check ("Windows 计划任务管家测试矩阵含「{0}」" -f $n) ($winSchedulerDoc.Contains($n))
