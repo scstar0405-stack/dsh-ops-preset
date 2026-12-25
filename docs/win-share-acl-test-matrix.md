@@ -1,11 +1,12 @@
 # Windows 共享与 ACL（ops-win-share-acl）独立测试矩阵
 
-- 版本：`0.2.0-alpha.1`
+- 设计基线：`0.2.0-alpha.1`；本次实测包：`0.2.0-alpha.3`（commit `4a9e593ede38dc7f70b62ee6257c82756fe6cd89`）；`engines.dsh` 为 `>=0.2.2-rc.5 <=0.3.0-rc.5`（本轮未改版本号）。
 - 技能：`ops-win-share-acl`（`Windows共享与ACL.skill` / `WindowsShareAcl.skill`）
-- 目标平台：Windows 10/11 桌面版，PowerShell 5.1 基线
+- 目标平台：Windows 10/11 桌面版，PowerShell 5.1 基线；预设动态测试快照 `pre-win-share-acl`
+- 环境基线：PowerShell 5.1（管理员/非管理员会话）；2026-12-25 W-04 在 Windows 10 Enterprise LTSC 2019 隔离 VM 执行（实际使用既有快照 `pre-win-update-rescue`；`pre-win-share-acl` 不存在），仅管理员 Session 0、PowerShell 5.1；无标准用户会话。
 - 目标范围：本机 SMB 共享、共享级权限、NTFS ACL/属主/继承、共享路径链与重解析点、本地身份/有效访问线索、SMB 安全配置、会话/打开文件摘要、SMB 连接/映射与凭据冲突线索（仅非秘密元数据）及异常共享面交叉验证
 - 明确未覆盖：Windows Server 2022/2025 专属共享栈、DFS/NFS/Samba、域控/AD/Entra 全局策略、远程共享服务器、远程连接扫描与任何凭据秘密/原始存储读取、导出或验证
-- 当前状态：**静态实现完成、独立测试矩阵已建立；隔离 VM 的动态测试尚未执行**。当前没有 Windows 11 镜像可用，Windows 11 未实测；Server 2022/2025 未覆盖。本文件的通过标准均为待执行标准，不得写成动态 PASS。
+- 当前状态：**W-04 已动态执行（管理员、PS5.1，Session 0），部分完成、未全量 PASS；发现 P0 阻塞缺陷 DEF-W04-01；无标准用户、Windows 11 未实测、Server 2022/2025 未覆盖、L1–L4 未执行**。逐项结果、缺陷与证据见第 8 节；不写全量 PASS，不以静态检查冒充运行时验证。
 - 配套技能：`OPSskill/win/ops-win-share-acl/SKILL.md`。
 
 ## 1. 测试目标与硬边界
@@ -28,13 +29,13 @@
 
 ## 2. 前置条件与测试资产
 
-- 隔离测试 VM：现有 Windows 10 Enterprise LTSC 2019（NT 10.0.17763，PowerShell 5.1）VMware VM 可供后续回归；当前没有 Windows 11 镜像，Windows 11 未实测；Server 2022/2025 未覆盖。本轮只做静态实现，不启动该 VM。
+- 隔离测试 VM：现有 Windows 10 Enterprise LTSC 2019（NT 10.0.17763，PowerShell 5.1）VMware VM 可供后续回归；当前没有 Windows 11 镜像，Windows 11 未实测；Server 2022/2025 未覆盖。静态实现阶段不启动该 VM；W-04 由操作者带外启动、恢复快照与关闭，见第 8 节。
 - 基础快照：`pre-win-share-acl`。在干净共享、ACL、SMB 配置、本地测试用户与目录状态下创建并确认可恢复；测试前核对快照 ID/时间。快照是隔离测试资产，不等同于生产恢复保证。
 - 测试目录：`C:\ProgramData\OpsShareAclTest\`（夹具与脚本）；受控证据目录 `%ProgramData%\ops-win-share-acl\evidence\<UTC>-<ID>\`；受控备份目录 `%ProgramData%\ops-win-share-acl\backups\<UTC>-<ID>\`。测试结束恢复快照并复核残留。
 - 测试对象：磁盘共享、隐藏共享、目录/文件 ACL 夹具、junction/symlink 路径、合成本地账户/组、会话/打开文件测试入口统一以 `ops-sa-test-` 命名；不修改真实生产共享。
 - 台账字段：用例编号、开始/结束时间（含时区）、VM 标识、快照名、命令/脚本路径、探针数、耗时、退出码、原始证据哈希、预期/实际状态、缺陷/缺口、恢复结果、是否允许复测。
 - 不使用生产凭据或真实敏感数据；不记录口令；脱敏哨兵只使用合成且不可用的样式。标准用户测试账户在隔离 VM 内创建并恢复/清理。
-- 本矩阵的 T01–T14 是执行计划，不代表当前已有动态结果；`T01`–`T14` 的验收须在获得单独测试授权并启动隔离 VM 后进行。
+- 本矩阵的 T01–T14 是验收计划；2026-12-25 W-04 是获得单独授权后的首轮只读动态结果（见第 8 节），其余未执行项不代表 PASS。
 
 ## 3. 状态覆盖矩阵
 
@@ -213,9 +214,47 @@
 - [ ] T14 的凭据/映射清理分级、三道闸门、带外控制、用户重新输入和独立复验满足要求；秘密不进备份，无法回滚或重输时未写成成功。
 - [ ] 重新运行只读 G0–G8 验证基线；把失败、盲区、截断与无法恢复项写入测试记录。
 
-## 8. 静态实现回填
+## 8. 动态实测结果回填（2026-12-25）
 
-- 2026-12-22：`ops-win-share-acl` 静态实现完成，新增本矩阵与 `OPSskill/win/ops-win-share-acl/SKILL.md`；当前仅静态实现与本地自检，T01–T12 动态测试未执行。
-- Windows 10 Enterprise LTSC 2019 可作为后续隔离 VM 测试资产；当前无 Windows 11 镜像，Windows 11 未实测；Server 2022/2025 未覆盖。
-- 本轮静态自检：`tools/ops-verify.ps1` **1390 项全部通过**，`tools/verify.ps1 -Boot` **4/4 全部通过**；`git diff --check` 与文本/PS1 编码检查通过。未启动测试 VM，未执行动态测试，未执行 `git commit` / `git push`。
-- 2026-12-24：阶段5补强 G4.5 凭据冲突与多身份映射线索，新增 T13/T14 测试设计并同步脱敏、事件窗口、对象上限与回滚边界；仍为静态实现与本地自检，未启动测试 VM，未执行 T01–T14 动态测试，未执行 `git commit` / `git push`。本轮自检数：`tools/ops-verify.ps1` **2790 项全部通过**；`tools/verify.ps1 -Boot` **4/4 全部通过**；`npm run check` 通过；`git diff --check` 与文本/PS1 编码检查通过。
+### 8.1 W-04：Windows 10（共享与 ACL 首轮只读批次）
+
+- 批次/边界：W-04，T01–T14；仅 L0 只读。未创建/删除共享、目录、账户、组、会话、映射或夹具，未修改共享权限、NTFS ACL/属主/继承、SMB 配置或服务，未执行 L1–L4、远端 SMB/UNC 连接、凭据秘密读取或导出；未触受保护目录。
+- 环境：Windows 10 Enterprise LTSC 2019（10.0.17763，zh-CN）；管理员令牌、Session 0 非交互（VMware guest operations），PowerShell 5.1.17763.2268（Desktop）。无标准用户会话；快照恢复后 guest 未安装 Node/DSH/pwsh，本批未重新预置，仅用 PS5.1 执行，未把 W-01 的 DSH/pwsh 记录当作本批重验。
+- VM/快照：`Windows 10 x64` 隔离 VM；实际使用既有快照 `pre-win-update-rescue`（预设 `pre-win-share-acl` 不存在）；批次前由操作者带外启动，批后 `vmrun stop` 与 `revertToSnapshot pre-win-update-rescue` 退出 0，`vmrun list` 返回 `Total running VMs: 0`。
+- 正式运行与证据：
+  - 报告：`stage12-win10-p0/evidence/20261221T190638Z-S12W04/share_acl-WIN-2026-12-25.md`（85 行、6745 B，SHA256 `C721C153C4871C7586CFD60A362BD83E7F133F13FACB56A44D0AD2BFFED068C4`）。
+  - JSON：同目录 `w04-share-acl-S12W04.json`（79186 B，SHA256 `0AB6BA4F545D7379DCDCBDD1EAA6D626DB16D877E4856EA7827BE524607624D2`）；manifest：`w04-manifest-S12W04.txt`（995 B）；guest 证据目录 `%ProgramData%\ops-win-share-acl\evidence\20261221T190638Z-S12W04`。
+  - 探针 28/60，实际总耗时 2.36/90 秒；JSON `errors=[]`；总体 `不确定`、方向 `A`、测试结论 `未通过（P0 阻塞缺陷 DEF-W04-01）`。guest UTC 2026-12-21T19:06:38Z，host now 2026-12-25T11:10:08Z，时钟偏差 -5283.5 分钟。
+- 结果：**部分完成，未全量 PASS**。G0–G8 状态：G0 正常（1.13s、4/4）、G1 正常（0.19s、4/7）、G2 正常（0.09s、2/7）、G3 正常（0.03s、2/8）、G4 不确定（0.24s、7/8）、G5 正常（0.47s、3/7）、G6 正常（0.07s、2/5）、G7 正常（0.11s、3/7）、G8 不确定（0.01s、1/7）。
+- **DEF-W04-01（P0）**：`Get-SmbShare` 实际返回 `ShareType=FileSystemDirectory`（C$、ADMIN$）与 `InterprocessCommunication`（IPC$），而 `OPSskill/win/ops-win-share-acl/SKILL.md:178`、`:200`、`:227` 使用 `ShareType -eq 'Disk'` 过滤；文档 G1–G4 主流程把默认文件共享视为非磁盘共享，磁盘共享目标为 0。辅助纠正分类只读补证：文件共享 2，共享权限 6 条（均 Allow），ACL 2 个（C:\ 5 ACE、C:\Windows 13 ACE，属主/组 TrustedInstaller，Protected=True），路径链 3 节点、重解析点 0；辅助结果不冒充文档流程通过。
+- 观测：共享 3（ADMIN$=`FileSystemDirectory` / C:=`FileSystemDirectory` / IPC$=`InterprocessCommunication`），CIM `Win32_Share.Type` 低 16 位复核为 0/0/3；SMB 服务端 SMB1=False、SMB2=True、RequireSecuritySignature=False、EnableSecuritySignature=False、EncryptData=False、RejectUnencryptedAccess=True、Leasing/MultiChannel=True、AutoShareServer=True；客户端 EnableInsecureGuestLogons=False；SMB1Protocol Disabled、LanmanServer/Workstation Running、TCP 445 监听 1；会话 0、打开文件 0；G4.5 连接 0、映射 0、保存凭据目标行 0、SMB 事件 11（24h、上限 30，仅 SMB Server 有 11 条，单源不作冲突结论）；本地用户 6、启用 2、管理员组成员 3、EnableLUA=1、ConsentPromptBehaviorAdmin=5；当前令牌为管理员 Session 0，未声明有效访问或 UAC 双令牌结论。
+- 脱敏：合成哨兵 8 项、报告/JSON/manifest 扫描命中 0（`REDACTION_LEAKS=0`、`SENTINEL_HITS=0`）；截断 line/byte 自测均 True；证据目录 ACL 限制 True（SYSTEM/Administrators FullControl）；报告与 JSON 哈希写入 manifest；原始 `cmdkey` 文本未写盘、未进入报告。
+- 本轮记录一个新的 SKILL 功能缺陷 **DEF-W04-01（P0）**；T02–T05 的主流程未通过，部分/未执行项来自无标准用户、夹具未构造、无 L1–L4 授权等，不作为 PASS 依据。
+
+| 用例 | 本轮状态 | 说明 |
+|---|---|---|
+| T01 | 部分通过 / 未检查 | G0–G8 均执行；仅管理员 Session 0，无标准用户会话；实际用 `pre-win-update-rescue`；guest 时钟偏差已记录。 |
+| T02 | 未通过 / 未检查 | DEF-W04-01：`Get-SmbShare` 对 C$/ADMIN$ 返回 `FileSystemDirectory` 而非 `Disk`，文档过滤命中 0 个文件共享；辅助纠正补证 2 个路径存在；未做压力/低预算夹具。 |
+| T03 | 未通过 / 未检查 | DEF-W04-01 使 G2 按文档流程读取 0 个对象；辅助纠正后读 C$/ADMIN$ 各 3 条 Allow、共 6 条；未做宽名称/显式 Deny 夹具。 |
+| T04 | 未通过 / 未检查 | DEF-W04-01 使 G3 文档流程读取 0 个对象；辅助纠正后读到 C:\ 5 ACE、C:\Windows 13 ACE，属主/继承已记录；未做夹具 ACL/Deny/ACE 上限测试。 |
+| T05 | 未通过 / 未检查 | DEF-W04-01 使 G4 文档路径链目标数为 0；辅助纠正后路径链 3 节点、NTFS 卷；未做 junction/深层/非 NTFS 夹具。 |
+| T06 | 部分通过 / 未检查 | 当前令牌组、本地用户/管理员成员已读；仅 Session 0 管理员；无标准用户或域/未知 SID；不声明有效访问。 |
+| T07 | 通过（只读） / 正常 | SMB 服务端/客户端属性与 SMB1Protocol 功能已读；缺失客户端属性记为 absent；未改 SMB 配置。 |
+| T08 | 部分通过 / 正常 | `Get-SmbSession`/`Get-SmbOpenFile` 返回 0 行；无活动会话夹具，未测隐私/50 项上限；未输出原始客户端/用户/路径。 |
+| T09 | 部分通过 / 未检查 | 不存在的共享/路径探针单独记录为 `对象缺失`；所有必需工具均在；未测试无权限或工具缺失分支。 |
+| T10 | 部分通过 / 未检查 | 实际 28/60 探针、2.36/90 秒；分组预算有记录；截断自测通过；未做 >50 共享/60 探针/慢查询夹具。 |
+| T11 | 未检查 / 未检查 | 只读批次；未执行 L1–L4 写入、闸门或备份夹具。 |
+| T12 | 未检查 / 未检查 | 未执行备份/回滚/L2 夹具；实际快照与期望不同；宿主已在证据取回后恢复快照并关闭 VM。 |
+| T13 | 部分通过 / 不确定 | G4.5 仅只读：连接 0、映射 0、保存凭据目标行 0；24h 事件 SMB Server 11、Client 0；仅一个数据源，不推断冲突；未建连或读秘密。 |
+| T14 | 未检查 / 未检查 | 只读批次；未执行 L2/L3/L4 映射/凭据/会话清理或回滚；空会话/无权限边界未用夹具补证。 |
+
+### 8.2 未执行环境与限制
+
+- 标准用户会话、Windows 11、Windows Server 2022/2025、L1–L4 写操作、合成共享/目录/账户/组/会话/映射/保存凭据夹具、junction/非 NTFS、Deny ACE 与对象上限压力、真实凭据冲突、远端 SMB/UNC 连接、凭据读取/导出和延时回滚均未执行。
+- guest 与 host 时钟偏差约 3.67 天（-5283.5 分钟）；未校正 guest 时钟，时钟偏差已记录。
+- 本批只使用 PS5.1；Node/DSH 0.3.0-rc.5/PowerShell 7 在恢复快照后不可用，本批未重新预置，也未把 W-01 的记录当作本批重验。
+- DEF-W04-01 的修复不在本轮只读批次内；`OPSskill/win/ops-win-share-acl/SKILL.md` 第 178、200、227 行的过滤口径仍待后续修复与复测。
+
+---
+
+**边界声明**：本矩阵为 `ops-win-share-acl` 的配套测试矩阵；2026-12-25 W-04 已在 Windows 10 Enterprise LTSC 2019 隔离 VM 完成 T01–T14 的 L0 只读首轮，部分完成、未全量 PASS（实际使用 `pre-win-update-rescue` 快照；发现 P0 DEF-W04-01，未修复技能）。Windows 10/11 是目标平台；Windows 11 未实测，Server 2022/2025 未覆盖。技能/探针不启动或切换测试虚拟机，不触碰受保护目录，不使用 `git commit` / `git push`。
