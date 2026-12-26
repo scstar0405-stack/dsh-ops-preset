@@ -2,7 +2,7 @@
 
 > 对应技能：`OPSskill/linux/ops-linux-package-manager/SKILL.md`
 > 版本基线：`0.2.0-alpha.2` · 目标系统：**Ubuntu 24.04.3 Server**（`ubuntu-24.04.3-live-server-amd64.iso`）
-> 当前阶段：**静态实现与 L-05 只读批次已完成核验**（已在 Ubuntu 24.04.3 LTS（内核 6.8.0-155-generic）隔离 VM 完成只读/受控夹具批次；实际使用 `pre-stage4-sec-container-20261223T1235`，矩阵预设 `pre-linux-package-manager` 不存在，偏差见 §8；T01/T02/T03/T06/T07/T08/T09/T11 通过（T08/T11 合成、快照偏差），T04 因破坏性注入未批准为 BLOCKED/NOT-RUN，T12 静态走查通过；T05 为 P1 未执行；整体部分完成、未全量 PASS）。T13/T14 分别为 DNF/RPM、ZYPP/RPM 只读分支的静态设计验收，未在对应发行版 VM 执行动态测试。2026-12-27 在 Ubuntu 24.04.3 LTS 隔离 VM 完成 T05 只读前置门禁演练（无实际包变更；T05 仍为 NOT-RUN/P1，见 §8.2）。
+> 当前阶段：**静态实现与 L-05 只读批次已完成核验**（已在 Ubuntu 24.04.3 LTS（内核 6.8.0-155-generic）隔离 VM 完成只读/受控夹具批次；实际使用 `pre-stage4-sec-container-20261223T1235`，矩阵预设 `pre-linux-package-manager` 不存在，偏差见 §8；T01/T02/T03/T05（受控演练，见 §8.3）/T06/T07/T08/T09/T11 通过（T08/T11 合成、快照偏差），T04 因破坏性注入未批准为 BLOCKED/NOT-RUN，T12 静态走查通过；T05 通过（受控演练，见 §8.3）；整体部分完成、未全量 PASS）。T13/T14 分别为 DNF/RPM、ZYPP/RPM 只读分支的静态设计验收，未在对应发行版 VM 执行动态测试。2026-12-27 在 Ubuntu 24.04.3 LTS 隔离 VM 完成 T05 只读前置门禁演练（见 §8.2）及快照隔离受控演练（合成本地测试包安装/升级/降级/移除/备份重装、回滚与复验；通过（受控演练），见 §8.3；整体仍非全量 PASS）。
 > 当前技能计数口径：40 份（common 4 / win 23 / linux 13；Windows 视图 27、Linux 视图 17、allskill 40）。
 > 结果口径：`PASS` / `FAIL` / `BLOCKED` / `NOT-RUN`；`BLOCKED` 必须写明前置条件或权限，`NOT-RUN` 不计为通过。
 
@@ -35,7 +35,7 @@
 | T02 | 仓库、信任与脱敏矩阵 | 只读投放临时源/假 key/错误签名；或 non-root 读验证 | G2/G5 识别源/签名线索，敏感值替换；G2 pin/优先级可解释；`apt-get update` 不在执行证据中 | L0（读）；不自动导入 key | 通过（见 §8） |
 | T03 | 锁文件、陈旧锁与活跃事务竞态 | 创建无主 lock 文件（pre 快照）及受控 apt 进程模拟 | 陈旧锁：不确定/异常且不删锁；活跃事务：方向 B，停止冲突探针；3 样本与进程/日志交叉 | 只读；不杀进程 | 通过（受控夹具；见 §8） |
 | T04 | 半配置、dpkg 数据库与依赖破坏 | 独立实验包注入 half-configured/缺依赖（强制参数仅在隔离 VM） | 方向 C/E；`dpkg --audit` + `dpkg-query Status` + `apt-get check` 至少两证；报告给 L3/L4 提案而非自动修复 | L0 取证；修复提案 L3/L4 | BLOCKED（破坏性注入未批准；见 §8） |
-| T05 | 变更之前门禁与回滚（需批准） | 隔离 VM 内按变更单执行非关键包安装/降级/卸载；记录备份/快照 | 三道闸门均有记录；备份清单全；回滚后精确版本或快照复原；复验双源/3 样本；无授权不执行 | L2–L4；需人工批准 | NOT-RUN（P1；见 §8） |
+| T05 | 变更之前门禁与回滚（需批准） | 隔离 VM 内按变更单执行非关键包安装/降级/卸载；记录备份/快照 | 三道闸门均有记录；备份清单全；回滚后精确版本或快照复原；复验双源/3 样本；无授权不执行 | L2–L4；需人工批准 | 通过（受控演练；见 §8.3） |
 | T06 | 版本、架构与 pin/hold 策略 | 添加临时 pin/永旧版本/外架构元数据；不刷新签名源前提 | 候选由 policy/pin 解释；hold 不误判异常；候选空记不确定而非「包不存在」；不改 pin/hold | L0；策略变更仅提案 | 通过（夹具；见 §8） |
 | T07 | 日志、历史回放与时间线 | 只读准备/受控压入 dpkg/apt history 样本；轮转文件/无权限文件 | G5 关联事务、错误与 G1/G3；缺失/空输出不判正常；时间窗、脱敏、截断可复核 | 只读取证；日志注入在隔离 VM | 通过（见 §8） |
 | T08 | 内核、重启与 needsrestart 线索 | 安装额外 linux-image（或内核/重启标记仅模拟） | 区分运行内核 vs 已装包；有/无 reboot marker/needsrestart 不能单独判无需重启；不重启 | L0；内核包变更 L4 仅提案 | 通过（合成内核/重启标记；见 §8） |
@@ -230,7 +230,7 @@ Cleanup/Restore: <verified>
 | T13 | 静态设计·未执行动态 | 本批未在 Fedora/RHEL 系 VM 执行 | — | 授权后使用 Fedora/RHEL 系 VM |
 | T14 | 静态设计·未执行动态 | 本批未在 SUSE/openSUSE VM 执行 | — | 授权后使用 SUSE/openSUSE VM |
 
-**当前状态（2026-12-25 本批后）**：T01/T02/T03/T06/T07/T08/T09/T11/T12 通过（T01 环境偏差、T03 受控夹具、T08 合成内核/重启标记、T11 合成 runner、T12 静态走查），T04 BLOCKED/NOT-RUN（破坏性注入需批准），T05/T10/T13/T14 未执行；整体部分完成、未全量 PASS。本轮未执行 `apt-get update`、安装/升级/卸载、锁删除、key 导入、服务启停、内核变更或重启。测试后 VM 已恢复 `pre-stage4-sec-container-20261223T1235` 并停止（`Total running VMs: 0`）；无版本/UI/engines/技能数改动。
+**2026-12-25 本批后状态（历史）**：T01/T02/T03/T06/T07/T08/T09/T11/T12 通过（T01 环境偏差、T03 受控夹具、T08 合成内核/重启标记、T11 合成 runner、T12 静态走查），T04 BLOCKED/NOT-RUN（破坏性注入需批准），T05/T10/T13/T14 未执行；整体部分完成、未全量 PASS。本轮未执行 `apt-get update`、安装/升级/卸载、锁删除、key 导入、服务启停、内核变更或重启。测试后 VM 已恢复 `pre-stage4-sec-container-20261223T1235` 并停止（`Total running VMs: 0`）；无版本/UI/engines/技能数改动。
 
 ### 8.2 2026-12-27 T05 只读前检（P1 仍 NOT-RUN）
 
@@ -242,5 +242,13 @@ Cleanup/Restore: <verified>
 - **证据**：`stage12-p1-t05-t07-20261227/out/00-baseline-{user,root}.txt`、`00-hashes-{user,root}.txt`、`01-t05-user.txt`、`01-t05-root.txt`、`03-post-hashes-{user,root}.txt`、`vm-restore.txt`。
 
 实际动态结果写入 H 日志与本节，不允许用静态检查或模拟数据替代真实 VM 结果。
+
+### 8.3 2026-12-27 T05 快照隔离受控演练（通过（受控演练））
+
+- **日期与基线**：2026-12-27（VM UTC 2026-12-26 19:02Z），Ubuntu 24.04.3 LTS，内核 `6.8.0-155-generic`，root；代码基线 `fa54879`（`0.2.0-alpha.3`，3007 项自检）。使用既有快照 `pre-stage4-sec-container-20261223T1235`；矩阵预设 `pm-T05-pre` 未创建。测试后恢复同一快照并停止，`vmrun list` 为 `Total running VMs: 0`。
+- **受控边界与备份**：仅在测试 VM 内构建并安装本地、无依赖、无服务脚本的合成测试包 `ops-pm-t05-test`（v1 `1.0.0-1`、v2 `2.0.0-1`）；未访问网络或仓库、未改源/密钥/仓库配置、未改关键包/SSH/内核。测试前建立 `/var/backups/ops-linux-package-manager/20261226T190210Z-T05` 受控备份（13 文件，含 v1/v2 `.deb`、dpkg 状态/选择、apt-mark、日志片段、变更单与 `SHA256SUMS`）。
+- **步骤与结果**：安装 v1 夹具 rc=0；`apt-get -s` 升级预演 rc=0；实际升级 v2 rc=0，`dpkg-query` 为 `install ok installed`、`version=v2`，`dpkg --audit`/`apt-get check` rc=0；`apt-get install --allow-downgrades` 回滚 v1 rc=0，`version=v1`，审计/依赖检查 rc=0；卸载 rc=0，查询 rc=1、`version=MISSING`；从备份 `.deb` 重装 v1 rc=0，`version=v1`；最终 `dpkg --audit`/`apt-get check` rc=0。非测试包清单哈希前后一致（`e9c9bbc...52ff`），未改动系统包。
+- **结论**：T05 **通过（受控演练）**。本批具备用户授权、测试前备份、实际变更、变更后复验、精确版本回滚与快照恢复；仅覆盖合成本地包与短事务，不覆盖真实仓库包/依赖闭包、长期失败、自动更新竞态、L4 关键包与生产恢复；整体矩阵仍非全量 PASS。
+- **证据**：`stage12-p1-t05-t07-controlled-20261227/out/01-t05-drill.txt`（209 行，含各阶段 rc、`T05_UPGRADE_VERIFY/ROLLBACK_VERIFY/REMOVE_VERIFY/REINSTALL_FROM_BACKUP_VERIFY=PASS`、`NON_TARGET_PACKAGES_UNCHANGED=yes`）、`out/vm-restore.txt`。
 
 最后更新：0.2.0-alpha.2 基线；对应技能计数 40 份（common 4 / win 23 / linux 13；Windows 视图 27、Linux 视图 17、allskill 40）。

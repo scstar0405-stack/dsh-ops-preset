@@ -2,11 +2,11 @@
 
 > 对应技能：`OPSskill/linux/ops-linux-backup-recovery/SKILL.md`（`Linux备份与恢复.skill` / `LinuxBackupRecovery.skill`，slug `ops-linux-backup-recovery`）
 >
-> 版本基线：`0.2.0-alpha.2` · 目标系统：**Ubuntu 24.04.3 Server**（`ubuntu-24.04.3-live-server-amd64.iso`）· 首批范围：备份任务与调度、备份目标/容量/保留、LVM/btrfs/ZFS 快照关系、备份产物与增量链、恢复就绪性、故障证据 · 当前阶段：已完成首轮 Ubuntu 24.04.3 Server 实机动态验证（2026-12-24，隔离 VM；实际恢复/删除/保留策略变更未执行）；2026-12-25 L-11 在隔离 Ubuntu VM 内以只读 busybox 容器完成 T13 非 systemd/缺工具/无权限边界补测（部分通过；真实非 systemd 主机未执行；实际恢复/删除/保留策略变更未执行）；2026-12-27 在 Ubuntu 24.04.3 LTS 隔离 VM 完成 T07 只读基线补测（未注入故障，T07 仍为“通过（受限）”，见 §8.2）
+> 版本基线：`0.2.0-alpha.2` · 目标系统：**Ubuntu 24.04.3 Server**（`ubuntu-24.04.3-live-server-amd64.iso`）· 首批范围：备份任务与调度、备份目标/容量/保留、LVM/btrfs/ZFS 快照关系、备份产物与增量链、恢复就绪性、故障证据 · 当前阶段：已完成首轮 Ubuntu 24.04.3 Server 实机动态验证（2026-12-24，隔离 VM；实际恢复/删除/保留策略变更未执行）；2026-12-25 L-11 在隔离 Ubuntu VM 内以只读 busybox 容器完成 T13 非 systemd/缺工具/无权限边界补测（部分通过；真实非 systemd 主机未执行；实际恢复/删除/保留策略变更未执行）；2026-12-27 在 Ubuntu 24.04.3 LTS 隔离 VM 完成 T07 只读基线补测（见 §8.2），并在同快照隔离下完成合成 tar/OpenSSL 故障、恢复、保留清理与加密策略受控演练（T07 仍为“通过（受限）”，真实备份引擎/真实内核 I/O 错误未覆盖，见 §8.3）
 >
 > 当前技能计数口径（2026-12-24 动态验证后）：40 份 = common 4 / win 23 / linux 13；Windows 视图 27、Linux 视图 17、allskill 40。
 
-本矩阵定义 Linux 备份与恢复技能的 T01–T13 隔离验证（T13 为 2026-12-25 新增并在隔离只读容器中完成的非 systemd/缺工具/无权限边界补测，部分通过）。2026-12-24 已在隔离 Ubuntu 24.04.3 Server VM 上完成首轮动态验证并回填第 8 节；实际恢复、删除备份或快照、修改保留或加密策略均未执行。测试遵循 12 节技能的 G0–G8、总预算 **90 秒**、顶层探针 **≤60** 条、**8 个统一状态**、L0–L4 风险分级、三道闸门、**带外控制台**、可验证 VM **快照**、可取消延时**回滚**与 `<redacted>` 脱敏规则；24 条误判的核对项见技能第 9 节及 T12。
+本矩阵定义 Linux 备份与恢复技能的 T01–T13 隔离验证（T13 为 2026-12-25 新增并在隔离只读容器中完成的非 systemd/缺工具/无权限边界补测，部分通过）。2026-12-24 已在隔离 Ubuntu 24.04.3 Server VM 上完成首轮动态验证并回填第 8 节；首轮实际恢复、删除备份或快照、修改保留或加密策略均未执行。2026-12-27 在快照隔离的合成夹具内完成受控恢复、保留清理与加密往返演练（见 §8.3），不改变首轮记录与技能默认 L4 边界。测试遵循 12 节技能的 G0–G8、总预算 **90 秒**、顶层探针 **≤60** 条、**8 个统一状态**、L0–L4 风险分级、三道闸门、**带外控制台**、可验证 VM **快照**、可取消延时**回滚**与 `<redacted>` 脱敏规则；24 条误判的核对项见技能第 9 节及 T12。
 
 ## 1. 目标与边界
 
@@ -176,7 +176,7 @@
 - 每个用例开始前记录 `pre-linux-backup-recovery-xx` 快照名、时间、主机状态；结束后恢复快照并记录恢复耗时。
 - 检查任务定义、目标目录/挂载、快照、归档/仓库、锁、日志、报告和临时文件无残留。
 - 所有测试证据只保留脱敏摘要；不得保留真实密钥、口令、完整备份或完整业务数据。
-- 未获得授权时不启动 VM；本轮动态验证不执行任何真实恢复/清理命令（实际恢复、删除/合并快照、修改保留/加密策略均留作 L4 提案）。
+- 未获得授权时不启动 VM；本轮动态验证不执行任何真实恢复/清理命令（实际恢复、删除/合并快照、修改保留/加密策略均留作 L4 提案）。2026-12-27 的 T07 受控演练获得用户单独授权，仅在快照隔离的合成夹具中执行（见 §8.3），不改变技能默认 L4 边界。
 
 ## 8. 动态执行结果回填表
 
@@ -220,3 +220,16 @@
 - **非 root 与权限**：uid=1000（adm 组）`dmesg` rc=1 且 `journalctl -k` rc=0；nobody 读取 `/root` rc=1、读取 `/var/backups` rc=0。未读取凭据、密钥、备份正文或加密配置。
 - **未执行与结论**：未注入目标满、I/O 错误、挂载丢失、锁冲突、权限拒绝、任务失败或历史时间线夹具，未执行实际恢复、删除、保留/加密策略变更或快照操作；**T07 维持首轮“通过（受限）”**，本轮仅补充只读基线证据，不是全量 PASS。
 - **证据与恢复**：`stage12-p1-t05-t07-20261227/out/02-t07-{user,root}.txt`、`02-t07-user-permission.txt`、`00-hashes-{user,root}.txt`、`03-post-hashes-{user,root}.txt`、`vm-restore.txt`；VM 已恢复该快照并停止（`Total running VMs: 0`）。
+
+### 8.3 2026-12-27 T07 快照隔离受控演练（合成 tar/OpenSSL，通过（受限））
+
+- **日期与基线**：2026-12-27（VM UTC 2026-12-26 19:03Z），Ubuntu 24.04.3 LTS，内核 `6.8.0-155-generic`，root；代码基线 `fa54879`（`0.2.0-alpha.3`，3007 项自检）。使用既有快照 `pre-stage4-sec-container-20261223T1235`；矩阵预设 `pre-linux-backup-recovery-04` 未创建。测试后恢复同一快照并停止，`vmrun list` 为 `Total running VMs: 0`。
+- **受控边界**：仅在 `/tmp/ops-t07-controlled-20261227` 合成目录及临时 `tmpfs` 挂载上操作；未修改真实备份任务/目标/快照/仓库/保留/加密配置，未触碰真实备份数据或生产目录。仅使用合成 `tar` 与 `OpenSSL`，非 restic/borg/duplicity；未做真实内核 I/O 错误注入。
+- **实际演练与结果**：
+  - 正常恢复：`tar -tzf` rc=0，构建 good.tar.gz（SHA-256 `79a3c671e7122f9479b9524a9b10069bd384b69d4059cf7654d3c59b209ed075`）；实际解包 rc=0，源/恢复清单一致（`5c189670...995537`），`T07_GOOD_RESTORE_VERIFY=PASS`。tar 输出 fixture 未来时间戳警告（非失败）。
+  - 损坏归档：截尾 24 字节后列表/解包 rc=2，报 `gzip: stdin: unexpected end of file`，`T07_CORRUPT_ARCHIVE_DETECTED=yes`；失败解包仍留下 `MARKER.txt`/`a.txt`/`sub/zeros.bin` 部分文件，不能据部分输出判成功。
+  - 故障分支：2 MiB `tmpfs` 写满时 `dd` rc=1（ENOSPC）、`tar` rc=2（No space left on device）、使用率 100%，随后 umount rc=0；卸载后目标 marker 不可见（`T07_LOST_MOUNT_EFFECT=marker-unavailable`）；uid=65534 读取 root-only 目录 rc=1、解包到 root-only 目标 rc=2；锁被占用时 `flock -n` rc=1，释放后取得锁 rc=0。
+  - 保留/清理：5 个合成备份目录按策略保留最新 2 个、删除 3 个（`T07_RETENTION_KEEP_COUNT=2`），仅作用于合成夹具。
+  - 加密策略：`openssl enc -aes-256-cbc -pbkdf2` 加密 rc=0；uid=65534 对密钥执行 `test -r` 返回 1（不可读）；错误密钥解密 rc=1（`bad decrypt`）且输出不等于原文；正确密钥解密 rc=0，归档 SHA-256 与 good 相同；加密归档实际解包 rc=0、清单匹配，`T07_ENCRYPT_ROUNDTRIP_VERIFY=PASS`。
+- **未覆盖与结论**：未覆盖真实 restic/borg/duplicity 仓库与增量链、真实内核 I/O 错误、真实备份任务/调度触发、外部/远端目标、生产数据恢复、真实保留与加密策略部署；`T07_REAL_BLOCK_IO_ERROR=NOT_RUN`。**T07 维持“通过（受限）”**，不升级为全量 PASS；整体矩阵仍非全量 PASS。
+- **证据与恢复**：`stage12-p1-t05-t07-controlled-20261227/out/02-t07-drill.txt`（86 行，含 `T07_GOOD_RESTORE_VERIFY=PASS`、`T07_CORRUPT_ARCHIVE_DETECTED=yes`、`T07_FULL_TAR_RC=2`、`T07_LOST_MOUNT_EFFECT=marker-unavailable`、`T07_PERMISSION_READ_RC=1`、`T07_LOCK_CONFLICT_RC=1`、`T07_RETENTION_KEEP_COUNT=2`、`T07_ENCRYPT_ROUNDTRIP_VERIFY=PASS`、`T07_REAL_BLOCK_IO_ERROR=NOT_RUN`）、`out/vm-restore.txt`（revert rc=0，最终 `Total running VMs: 0`）。
