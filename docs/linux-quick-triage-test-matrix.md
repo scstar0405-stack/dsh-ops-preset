@@ -2,9 +2,9 @@
 
 > 对应技能：`OPSskill/linux/ops-linux-quick-triage/SKILL.md`（`Linux快检.skill` / `LinuxQuickTriage.skill`，slug `ops-linux-quick-triage`）
 >
-> 版本基线：`0.2.0-alpha.3`（首轮代码基线 `5be590f`） · 目标系统：**Ubuntu 24.04.3 LTS Server**（`ubuntu-24.04.3-live-server-amd64.iso`） · 用例：T01–T12 · **当前状态：部分通过（2026-12-27 补充只读实测发现 T05/T06 失败待修；未全量 PASS）**
+> 版本基线：`0.2.0-alpha.3`（首轮代码基线 `5be590f`） · 目标系统：**Ubuntu 24.04.3 LTS Server**（`ubuntu-24.04.3-live-server-amd64.iso`） · 用例：T01–T12 · **当前状态：部分通过（2026-12-27 T05/T06 修复后复测通过；T03/T05/T06/T10 通过、其余 8 项部分通过；未全量 PASS）**
 >
-> 编制日期：2026-12-26；动态实测：2026-12-26（Ubuntu 24.04.3 LTS Server，实际快照 `pre-stage4-sec-container-20261223T1235`，预设 `pre-linux-quick-triage-01..02` 不存在，记录快照偏差）。补充实测：2026-12-27（代码基线 `1fd1fdd`，同一实际快照，结果见 §6.1）。设计文本不等同动态 PASS，结果见 §6。
+> 编制日期：2026-12-26；动态实测：2026-12-26（Ubuntu 24.04.3 LTS Server，实际快照 `pre-stage4-sec-container-20261223T1235`，预设 `pre-linux-quick-triage-01..02` 不存在，记录快照偏差）。补充实测：2026-12-27（代码基线 `1fd1fdd`，同一实际快照，结果见 §6.1）。修复3复测：2026-12-27（代码基线 `af50d526` + 未提交专项修复3，同一实际快照，结果见 §6.2）。设计文本不等同动态 PASS，结果见 §6。
 
 本矩阵定义 Linux 5 组 L0 快速巡检的技能入口、只读约束、探针判读、输出摘要、脱敏和路由边界。快速巡检面向「五分钟内判断有无硬伤」，只保留 5 组探针；不替代 `ops-linux-host-triage` 的 14 维取证，也不替 P1/P2 专项技能做深挖或变更。技能只读、免确认，整轮目标 5 分钟、超过 10 分钟按跑偏中止；正文中的 `timeout 30/40/60`、`tail -n`、`--since '-24h'` 和限深限制均为硬边界。
 
@@ -191,13 +191,13 @@
 - 泄露敏感信息；篡改/安装/重启/清理系统对象；把测试夹具动作写成技能 L0 行为。
 - 路由缺失或把 P1/P2 深挖错误地留在快检里；未记录实际使用的快照/环境/命令/证据。
 
-回归要求：修复后在同一快照、同一身份和同一夹具下重跑；附命令、rc、耗时、输出/脱敏结果、盲区和断言差异。2026-12-26 已完成一轮 Ubuntu 只读实测；2026-12-27 完成补充只读实测（见 §6.1）；未覆盖夹具、未执行项和部分通过项不得写成 PASS。
+回归要求：修复后在同一快照、同一身份和同一夹具下重跑；附命令、rc、耗时、输出/脱敏结果、盲区和断言差异。2026-12-26 已完成一轮 Ubuntu 只读实测；2026-12-27 完成补充只读实测（见 §6.1）；2026-12-27 完成 T05/T06 修复后只读复测（见 §6.2）；未覆盖夹具、未执行项和部分通过项不得写成 PASS。
 
 ## 6. Ubuntu 24.04.3 LTS 只读实测与未覆盖边界
 
 - **本批**：2026-12-26，Ubuntu 24.04.3 LTS Server（内核 `6.8.0-155-generic`，systemd 255.4，VMware）。实际快照 `pre-stage4-sec-container-20261223T1235`；预设 `pre-linux-quick-triage-01..02` 不存在，记录快照偏差。root 与 uid 1000 普通用户分别执行 5 组探针；仅做 L0 只读，未修改 SKILL。
 - **证据**：原始输出 `stage12-ubuntu-optionA-triage/out/11-quick-root.txt`、`11-quick-user.txt`；样例报告 `stage12-ubuntu-optionA-triage/out/samples/host_info-LINUX-QUICK-2026-12-26.md`；路由与边界校验见 `out/route-check.txt`、`out/10-host-*.txt`、`out/vm-out/16-redact-*.txt`、`out/vm-restore.txt`。5 组均返回 rc=0，未发现裸敏感原文进入最终摘要。
-- **首轮结果（2026-12-26）**：**部分通过（未全量 PASS）**：T03、T10 通过；T01、T02、T04–T09、T11、T12 部分通过；无失败用例。**补充后当前结果见 §6.1**。
+- **首轮结果（2026-12-26）**：**部分通过（未全量 PASS）**：T03、T10 通过；T01、T02、T04–T09、T11、T12 部分通过；无失败用例。**补充后当前结果见 §6.1；修复3复测结果见 §6.2**。
 
 | 用例 | 结果 | 实测摘要与未覆盖边界 |
 |---|---|---|
@@ -205,16 +205,16 @@
 | T02 | 部分通过 | 5 组均执行、9 节样例报告已落盘；2026-12-27 补充前后状态对照一致（8 项哈希与 failed=0 一致，无临时残留；`sudo -n` 仅生成认证日志）；未重跑完整 5 组，仍部分通过。 |
 | T03 | 通过 | root/uid 1000 基线、4 CPU、内存约 5878 MiB、根分区 29%/inode 16%、load 0.02/0.05/0.01 均正确；无单次负载误判。 |
 | T04 | 部分通过 | root 可见 dmesg，普通用户受限已记录；boot 列表 2 条、`/var/crash` 空、无 panic；未做 OOM/panic 夹具。 |
-| T05 | **失败（待修）** | 2026-12-27 补充实测：24h 内 1 条 sudo 错误，聚合输出 `1 sudo[<pid>]: <user>`；`awk` 的 `$5` 含 PID，跨 PID 重复错误不能聚合，且命令未按 ≥3 过滤仍输出计数 1。非特权用户读 journal 被拒并提示；无重复日志/空日志夹具。 |
-| T06 | **失败（待修）** | 2026-12-27 补充实测：`systemctl list-units --type=service --state=running --no-pager | wc -l`=29，实际 running=22（含表头/图例/空行/汇总）；`ss -tn state established | wc -l`=2，实际连接=1（含表头，无匹配仍返回 1 行）。failed 0、0.0.0.0:22/[::]:22 监听仍成立；无测试监听端口夹具。 |
+| T05 | **通过（修复后复测）** | 2026-12-27 修复后复测：同一合成错误标签（tag）分别以 3/2/1 条、不同 PID（原始 distinct PIDs=3/2/1）写入 journal；修复后的聚合命令仅输出 1 行计数 3，计数 2 与 1 的组不输出；修复前同输入为 6 行计数 1。root 与 uid 1000 结果一致。权限拒绝边界沿用前轮证据；空 journal 夹具仍未另测。 |
+| T06 | **通过（修复后复测）** | 2026-12-27 修复后复测：`--no-legend` + `awk 'NF'` 的运行服务计数=22，与 running 服务名清单实际=22 一致（旧命令=29，图例/表头残留=0 行）；`ss -tnH state established` 计数=1，与去掉表头后的实际数据行=1 一致（旧命令=2）；无匹配过滤时新命令=0、旧命令=1；failed=0。无测试监听端口夹具边界保留。 |
 | T07 | 部分通过 | root/用户 sudo 盲区已记录；firewalld 缺失、ufw inactive、nftables enabled、iptables 默认 ACCEPT、AppArmor loaded；无 drop/reject 规则夹具。 |
 | T08 | 部分通过 | 非 root、dmesg 受限、firewalld/auditctl/dnf 等缺失已记盲区；2026-12-27 补测受限 PATH：timeout/systemctl/journalctl/ss/dmesg/nft/iptables/ufw 均缺失，timeout 调用 rc=127；无 docker/podman，容器视角未验证。 |
 | T09 | 部分通过 | 探针均带 `timeout` 与尾行上限；通用 timeout rc=124、250→120 行截断已补证；未做整轮 10 分钟强制中止。 |
 | T10 | 通过 | 样例报告具备 1–9 节、首行分级结论、数字阈值、分级汇总、盲区与下一步；收尾一行格式已附样例。 |
 | T11 | 部分通过 | 11 个 P1/P2 路由 slug 均存在，样例报告列出转 14 维补证项；未做实际 DSH 路由运行验证。 |
-| T12 | 部分通过 | 盲区与自生成日志条目已在样例中说明，无“无记录=正常”误报；未构造重复错误/空输出夹具。 |
+| T12 | 部分通过 | 盲区与自生成日志条目已在样例中说明，无“无记录=正常”误报；重复错误的聚合边界由 T05 补测（见 §6.2）；空日志/日志轮转缺失等夹具未构造。 |
 
-- **未覆盖边界**：failed 单元、测试监听端口、OOM/panic、测试 cron/timer、防火墙 drop/reject 规则、重复错误日志/空输出夹具；无 docker/podman，容器视角未验证；RHEL/Fedora/SUSE、真实非 systemd、其他 systemd 发行版、Windows、生产数据不在本轮通过范围。
+- **未覆盖边界**：failed 单元、测试监听端口、OOM/panic、测试 cron/timer、防火墙 drop/reject 规则、空 journal/空输出夹具；无 docker/podman，容器视角未验证；RHEL/Fedora/SUSE、真实非 systemd、其他 systemd 发行版、Windows、生产数据不在本轮通过范围。
 - **VM 恢复**：已恢复到 `pre-stage4-sec-container-20261223T1235`（`REVERT_RC=0`），随后 VM 已关机（`stop` 返回 VM not powered），最终 `vmrun list` 为 `Total running VMs: 0`；详见 `stage12-ubuntu-optionA-triage/out/vm-restore.txt`。
 
 ### 6.1 2026-12-27 补充只读实测
@@ -225,9 +225,18 @@
 - **权限与降级**：`dmesg_restrict=1`，uid 1000 与 uid 65534 的 dmesg 均 rc=1；受限 PATH 下 timeout/systemctl/journalctl/ss/dmesg/nft/iptables/ufw 缺失，timeout 调用 rc=127；无 docker/podman。T04/T08 仍部分通过。
 - **超时与截断**：`timeout 1 /bin/sleep 2` rc=124；250→120 行截断成立；整轮 10 分钟强制中止未验证，T09 仍部分通过。
 - **状态对照**：前置/后置 8 项哈希与 failed=0 一致（running service 22、failed 0、监听/配置/防火墙未变），无临时残留；`sudo -n` 探针会生成认证日志（测试副作用）；T02 因未整轮重跑仍部分通过。T01/T04/T07/T09/T11/T12 的未覆盖边界不变；T03/T10 的首轮通过结果不变。
-- **结论**：当前统计为 **T03、T10 通过；T01、T02、T04、T07、T08、T09、T11、T12 部分通过；T05、T06 失败（待修）**；整体未全量 PASS。新增缺口已记录，未在本轮修改 SKILL。
+- **结论**：该轮统计（修复前，当前状态见 §6.2与文首）为 **T03、T10 通过；T01、T02、T04、T07、T08、T09、T11、T12 部分通过；T05、T06 失败（待修）**；整体未全量 PASS。新增缺口已记录，未在 §6.1 轮次修改 SKILL。
 - **证据**：`stage12-quick-triage-supplement-20261227/out/00-pre-state-root.txt`、`01-supplement-user.txt`、`02-supplement-root.txt`、`03-post-state-root.txt`、`04-journal-format.txt`、`vm-start.txt`、`vm-restore.txt`；恢复与关闭证据显示 `vmrun list` 为 `Total running VMs: 0`。
+
+### 6.2 2026-12-27 专项修复3后 T05/T06 只读复测
+
+- **范围与环境**：Ubuntu 24.04.3 LTS Server（内核 `6.8.0-155-generic`，VMware），代码基线 `af50d526` + 未提交专项修复3；实际快照 `pre-stage4-sec-container-20261223T1235`。以 uid 1000 创建隔离合成日志夹具（3/2/1 条、不同 PID），root 与 uid 1000 读取验证；测试夹具不属于技能 L0 行为，完成后恢复快照。
+- **T05 通过**：合成错误标签（tag）分别以 3/2/1 条、不同 PID（原始 distinct PIDs=3/2/1）写入 journal；修复后的聚合命令仅输出 1 行计数 3，计数 2 与 1 的组不输出；修复前同一输入为 6 行计数 1。root 与 uid 1000 结果一致；空 journal 夹具仍未另测。
+- **T06 通过**：`systemctl list-units --type=service --state=running --no-legend --no-pager | awk 'NF' | wc -l`=22，与 running 服务名清单实际=22 一致（旧命令=29、图例/表头残留=0 行、failed=0）；`ss -tnH state established | wc -l`=1，与去掉表头后的实际数据行=1 一致（旧命令=2）；无匹配过滤时新命令=0、旧命令=1。
+- **测试工具说明**：root 首次测量因 `/tmp` 临时文件属主冲突出现 permission denied，改用 UID/$$ 唯一临时文件重跑后通过；属测试脚本问题，不是 SKILL 缺陷。
+- **证据**：`stage-fix3-quick-triage-retest-20261227/out/01-fixture-user.txt`、`02-measure-user.txt`、`03-measure-root.txt`、`vm-start.txt`、`vm-restore.txt`。恢复到快照 `pre-stage4-sec-container-20261223T1235`（`REVERT_RC=0`）；VM 已停止，最终 `vmrun list` 为 `Total running VMs: 0`。
+- **统计**：T03、T05、T06、T10 通过；T01、T02、T04、T07、T08、T09、T11、T12 部分通过；无失败；整体未全量 PASS。
 
 ---
 
-*状态：首轮部分通过；2026-12-27 补充只读实测后 T03/T10 通过，8 项部分通过，T05/T06 失败（待修），整体未全量 PASS；详见 §6.1。*
+*状态：首轮部分通过；2026-12-27 T05/T06 修复后只读复测通过，T03/T05/T06/T10 通过、其余 8 项部分通过、无失败，整体未全量 PASS；详见 §6.1、§6.2。*

@@ -945,6 +945,8 @@ if (Test-Path $linuxHostTriageSkillPath) {
 if (Test-Path $linuxQuickTriageSkillPath) {
   $linuxQuickTriageSkill = [IO.File]::ReadAllText($linuxQuickTriageSkillPath, [Text.Encoding]::UTF8)
   Check 'Linux 快检含四项 P1 深挖交接' ($linuxQuickTriageSkill.Contains('ops-linux-perf-triage') -and $linuxQuickTriageSkill.Contains('ops-linux-package-manager') -and $linuxQuickTriageSkill.Contains('ops-linux-process-manager') -and $linuxQuickTriageSkill.Contains('ops-linux-security-audit'))
+  Check 'Linux 快检 T05 聚合剔除 PID 并按 >=3 过滤' ($linuxQuickTriageSkill.Contains('sub(/\[[0-9]+\]/, \"\", tag)') -and $linuxQuickTriageSkill.Contains('awk "\$1 >= 3"') -and (-not $linuxQuickTriageSkill.Contains('"{print \$5\" \"\$6}"')))
+  Check 'Linux 快检 T06 运行服务与 established 计数排除表头图例' ($linuxQuickTriageSkill.Contains('systemctl list-units --type=service --state=running --no-legend --no-pager 2>/dev/null | awk "NF" | wc -l') -and $linuxQuickTriageSkill.Contains('ss -tnH state established 2>/dev/null | wc -l') -and (-not $linuxQuickTriageSkill.Contains('systemctl list-units --type=service --state=running --no-pager 2>/dev/null | wc -l')) -and (-not $linuxQuickTriageSkill.Contains('ss -tn state established 2>/dev/null | wc -l')))
 }
 
 # ── 5e5. Linux 定时任务管家测试矩阵（Ubuntu 24.04.3 Server） ─────────────────

@@ -8,7 +8,7 @@
 - 仓库根：`<repo>`（独立 git 仓库）
 - 前身：作者另一个私有仓库中的初版（包名曾为 `@dsh-ops/preset`，属历史名，已改名到 `dsh-ops-preset`）
 - 版本：`0.2.0-alpha.3`（代码基线 `51e49b8`；上一版 `0.2.0-alpha.2`，阶段 2 基线为 `0.2.0-alpha.1`，当前无 `v0.2.0-alpha.1` 发行版/Tag；预发布编号，规则见 CHANGELOG 末尾「版本号规范」），自检基线 DSH `0.2.2-rc.5`，兼容实测 DSH `0.3.0-rc.5`；`engines.dsh` 声明 `>=0.2.2-rc.5 <=0.3.0-rc.5`。实际已验证版本为 DSH `0.2.2-rc.5` 与 `0.3.0-rc.5`；DSH `0.3.0` 正式版尚未验证，当前不宣称兼容
-- 发布边界：阶段 5–12 已在隔离 VM 中按各测试矩阵分批完成 Windows W-01–W-09、Linux L-01–L-11 及补充验证（均未全量 PASS）；DNF/RPM、ZYPP/RPM、RHEL/SUSE、真实非 systemd、ZFS/zpool、Windows 11、Windows Server 2022/2025、WSFC、Hyper-V、真实备份恢复及删除/保留等场景未覆盖或环境阻断；已知 P1 包括 `ops-win-perf-triage` 轻量格式债务、`ops-linux-package-manager` T05、`ops-linux-backup-recovery` T07、`ops-win-scheduler` T11/T12、`ops-win-backup-recovery` T12；`ops-linux-host-triage`（T01–T18）与 `ops-linux-quick-triage`（T01–T12）独立测试矩阵已于 2026-12-26 建立并在 Ubuntu 24.04.3 LTS 完成首轮只读实测；同日修复 `ops-linux-host-triage` 的 4 项命令边界/脱敏缺口并完成同快照只读回归（T08/T10/T15/T16 及受影响 T17 通过，T01 未重跑完整端到端仍部分通过；矩阵 7 通过/11 部分通过/0 失败、整体仍非全量 PASS，详见两份矩阵 §6/§6.1）；`ops-win-host-triage` D10 已于 2026-12-26 完成静态修复并在 Windows 10 隔离 VM 只读复测通过（同名任务跨 TaskPath 区分、`Arguments` 输出 `<redacted>`、合成哨兵返回 0 命中；仅管理员 PS5.1、合成禁用任务，未覆盖标准用户/真实敏感参数/Win11/Server）；2026-12-27 对 `ops-linux-quick-triage` 完成补充只读实测：T05 聚合输出含 PID 且未按 ≥3 过滤，T06 的 running/established 计数含表头/图例，均记失败待修（未改 SKILL），整体仍非全量 PASS（见 `docs/linux-quick-triage-test-matrix.md` §6.1）；测试矩阵历史版本头保持原样
+- 发布边界：阶段 5–12 已在隔离 VM 中按各测试矩阵分批完成 Windows W-01–W-09、Linux L-01–L-11 及补充验证（均未全量 PASS）；DNF/RPM、ZYPP/RPM、RHEL/SUSE、真实非 systemd、ZFS/zpool、Windows 11、Windows Server 2022/2025、WSFC、Hyper-V、真实备份恢复及删除/保留等场景未覆盖或环境阻断；已知 P1 包括 `ops-win-perf-triage` 轻量格式债务、`ops-linux-package-manager` T05、`ops-linux-backup-recovery` T07、`ops-win-scheduler` T11/T12、`ops-win-backup-recovery` T12；`ops-linux-host-triage`（T01–T18）与 `ops-linux-quick-triage`（T01–T12）独立测试矩阵已于 2026-12-26 建立并在 Ubuntu 24.04.3 LTS 完成首轮只读实测；同日修复 `ops-linux-host-triage` 的 4 项命令边界/脱敏缺口并完成同快照只读回归（T08/T10/T15/T16 及受影响 T17 通过，T01 未重跑完整端到端仍部分通过；矩阵 7 通过/11 部分通过/0 失败、整体仍非全量 PASS，详见两份矩阵 §6/§6.1）；`ops-win-host-triage` D10 已于 2026-12-26 完成静态修复并在 Windows 10 隔离 VM 只读复测通过（同名任务跨 TaskPath 区分、`Arguments` 输出 `<redacted>`、合成哨兵返回 0 命中；仅管理员 PS5.1、合成禁用任务，未覆盖标准用户/真实敏感参数/Win11/Server）；2026-12-27 对 `ops-linux-quick-triage` 完成补充只读实测并修复 T05（聚合剔除 PID、按 ≥3 过滤）与 T06（运行服务与 established 连接计数排除表头/图例）；相关 2 项回归断言完成（3007 项），同快照 Ubuntu 24.04.3 LTS VM 只读复测通过并回填矩阵（T03/T05/T06/T10 通过，其余 8 项部分通过，整体仍非全量 PASS，见 `docs/linux-quick-triage-test-matrix.md` §6.2）；测试矩阵历史版本头保持原样
 - 一句话：给 DSH 加「运维模式」的 **声明式 patch + 轻量运行时 profile bundle**，原生 dsh 与 dsh-move 便携版通用。
 
 ---
@@ -143,7 +143,7 @@ toolcheck-selftest: 63 项全部通过
 全部通过。
 ```
 
-内容自检（`tools/ops-verify.ps1`，当前断言数 **3005**）：`== 全部通过：3005 项检查`。
+内容自检（`tools/ops-verify.ps1`，当前断言数 **3007**）：`== 全部通过：3007 项检查`。
 
 安装器端到端（从零，profile 不存在；`-DshHome` 指向一次性目录以免污染真实 profile）：
 

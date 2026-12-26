@@ -54,21 +54,21 @@ cat /proc/sys/kernel/panic 2>/dev/null
 timeout 60 bash -c '
 journalctl -p err -S "-24h" --no-pager 2>/dev/null | tail -120
 echo "--- 聚合 ---"
-journalctl -p err -S "-24h" --no-pager 2>/dev/null | awk -F" " "{print \$5\" \"\$6}" | sort | uniq -c | sort -rn | head -10
+journalctl -p err -S "-24h" --no-pager 2>/dev/null | awk -F" " "{tag=\$5; sub(/\[[0-9]+\]/, \"\", tag); print tag\" \"\$6}" | sort | uniq -c | awk "\$1 >= 3" | sort -rn | head -10
 journalctl --disk-usage 2>/dev/null
 '
 ```
 
-只报 ≥3 次的重复项；`--since "-24h"` 与 `tail` 必须同时在，否则就是扫全量 journal。
+只报 ≥3 次的重复项（聚合键剔除 `[pid]` 等进程实例号）；`--since "-24h"` 与 `tail` 必须同时在，否则就是扫全量 journal。
 
 ### 探针 4：failed 单元与 `ss -tulnp` 暴露面
 
 ```bash
 timeout 40 bash -c '
 systemctl --failed --no-pager 2>/dev/null
-systemctl list-units --type=service --state=running --no-pager 2>/dev/null | wc -l
+systemctl list-units --type=service --state=running --no-legend --no-pager 2>/dev/null | awk "NF" | wc -l
 ss -tulnp 2>/dev/null | awk "NR==1 || \$5 ~ /^(0\.0\.0\.0|\*|\[::\]):/"
-ss -tn state established 2>/dev/null | wc -l
+ss -tnH state established 2>/dev/null | wc -l
 '
 ```
 
