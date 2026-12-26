@@ -5,7 +5,7 @@
 - 覆盖分支：VSS、Windows Server Backup/`wbadmin`、影子副本/卷影存储、系统保护/还原点、文件历史、备份目标容量与恢复前核验
 - 排除：第三方备份产品的完整恢复、Exchange/SQL Server 应用恢复、云备份控制台、BitLocker 密钥找回、远程扫描与真实恢复执行
 - 当前测试资产：**只有 Windows 10 Enterprise LTSC 2019 隔离 VM；没有 Windows 11 镜像，也没有 Windows Server 2022/2025 VM**
-- 本阶段状态：**W-07 已动态执行（管理员、PS5.1，Session 0），部分完成、未全量 PASS；无标准用户、无外部可读备份/授权目标、无故障/写夹具，T08/T12 未执行；Windows 11 未实测，Server 2022/2025 未覆盖。逐项结果与证据见第 8 节，不写全量 PASS。**
+- 本阶段状态：**W-07 已动态执行（管理员、PS5.1，Session 0），部分完成、未全量 PASS；无标准用户、无外部可读备份/授权目标、无故障/写夹具，T08/T12 未执行；Windows 11 未实测，Server 2022/2025 未覆盖。逐项结果与证据见第 8 节，不写全量 PASS。** **2026-12-27 补充 W-P1-02 只读预检（T12）：部分通过（只读预检）、完整用例未执行，见 §8.3。**
 - 当前版本 `0.2.0-alpha.3`（W-07 实测基线 commit `3e116f96561ccf9aa15041385ff1ab4b58dee62d`）；`engines.dsh` 保持 `>=0.2.2-rc.5 <=0.3.0-rc.5`
 - 环境基线（本次实测）：Windows 10 Enterprise LTSC 2019（10.0.17763，zh-CN）；管理员令牌、Session 0 非交互（VMware guest operations），PowerShell 5.1.17763.2268（Desktop）；无标准用户会话；本批仅用 PS5.1 执行，未重新预置 Node/DSH/pwsh，也未把先前批次记录作为本批重验。实际使用既有快照 `pre-win-update-rescue`（预期 `pre-win-backup-recovery-01..12` 不存在）。
 
@@ -204,7 +204,7 @@
 | T09 | 部分通过 / 工具缺失 | 管理员会话下记录模块/命令缺失；无标准用户、策略拦截、事件日志无权限或超时夹具。 |
 | T10 | 部分通过 / 未检查 | 只有 Windows 10 Enterprise LTSC 2019；无 Win11/Server 2022/2025、第三方备份产品、Server Core 或 VM 快照对比。 |
 | T11 | 部分通过 / 未检查 | 探针/耗时预算、行/字节截断自测及合成哨兵脱敏自测；未构造真实大量事件/版本/目标路径或真实超时。 |
-| T12 | 未执行 / 未检查 | P1；无 `pre-win-backup-recovery-01..12` 快照、外部可读备份或授权窗口内恢复/回滚演练。 |
+| T12 | 部分通过（只读预检）/ 未执行完整用例 | P1；2026-12-27 W-P1-02 只读预检记录 VSS 服务/写入器输出、无影子副本/卷影存储/还原点、wbadmin 版本与状态返回码、WindowsServerBackup 模块缺失、无外部可读备份或 SMB 映射；未执行故障注入、真实恢复/回滚、保留/清理或加密策略。 |
 
 ### 8.2 未执行环境与限制
 
@@ -213,4 +213,14 @@
 - 实际快照为 `pre-win-update-rescue`，未建立 `pre-win-backup-recovery-01..12`；W-07 无新增 SKILL 功能缺陷，缺口主要来自工具缺失、环境权限、无外部目标/可读备份和只读边界。
 - 后续复测需补齐标准用户/无权限分支、Windows Server Backup 模块或替代版本路径、真实可读备份/外部目标、系统保护、故障注入、L1–L4 门禁和恢复演练；Windows 11、Server 2022/2025 未实测/未覆盖。
 
+### 8.3 W-P1-02 只读预检（2026-12-27，部分通过）
+
+- 范围与授权：W-P1-02（T12）；只读预检，不创建/删除影子副本或还原点、不修改卷影存储上限、不启停备份作业或服务、不执行恢复/覆盖/清理，不改 SKILL 执行逻辑。测试基线 `7d8304f11fbf47ca23737fc2bbdb5d6ac707b6ab`（`0.2.0-alpha.3`）。
+- 环境与快照：Windows 10 Enterprise LTSC 2019（10.0.17763，ProductType 1）；管理员令牌、Session 0 非交互（VMware guest operations），Windows PowerShell 5.1.17763.2268；guest 时钟自报 2026-12-21T18:51Z，快照时钟相对宿主明显滞后，事件时间不用于定因。实际使用既有快照 `pre-win-update-rescue`；预设 `pre-win-backup-recovery-01..12` 不存在，未新建。
+- 只读观察：`VSS`/`swprv` 服务 Running/Manual；`SDRSVC`/`fhsvc`/`WBEngine` 服务 Stopped/Manual；`SPP` 服务缺失（非新增缺陷）；`vssadmin list writers` RC0（64 行），`vssadmin list shadows` 与 `list shadowstorage` RC1（各 5 行，按无项目/权限边界记录）；CIM 影子副本 0、卷影存储 0；`wbadmin get versions` 与 `get status` RC -2（各 6 行）；`Get-ComputerRestorePoint` 返回 0 个还原点；`WindowsServerBackup` 模块缺失、`Get-WB*` 命令 0；固定卷 1 个（C: 约 59.4 GB，可用约 44.53 GB）；网络盘 0、SMB 映射 0；无外部可读备份、授权目标或可用备份版本。
+- 闸门静态核对：独立检查确认三道闸门、带外控制台、停止条件及备份/恢复门禁文案存在；没有授权窗口内恢复/回滚演练。
+- 结论与未覆盖：T12 仅记“部分通过（只读预检）/ 未执行完整用例”，不能据现有输出判定恢复能力；故障注入（服务/writer/目标离线、容量不足）、真实恢复、保留/清理/加密策略、标准用户、外部可读备份/授权目标、Windows 11、Server 2022/2025/Server Core 与第三方备份产品未覆盖。证据：`stage12-win-p1-readonly-20261227/out/backup-precheck.out`、`gate-static-precheck.txt`、`vm-restore.txt`（已恢复 `pre-win-update-rescue`，最终 `vmrun list` 0）。未发现新增 SKILL 执行缺陷。
+
 **边界声明**：本矩阵为 `ops-win-backup-recovery` 的配套测试矩阵；2026-12-25 W-07 已在 Windows 10 Enterprise LTSC 2019 隔离 VM 完成 L0 只读首轮（部分完成、未全量 PASS；实际使用 `pre-win-update-rescue` 快照；无标准用户、无外部可读备份/授权目标、无故障/写夹具；T12 未执行，无新增技能缺陷）。Windows 10/11 是目标平台；Windows 11 未实测，Server 2022/2025 未覆盖。技能/探针不启动或切换测试虚拟机，不触碰受保护目录，不使用 `git commit` / `git push`。L1–L4 的真实写操作、影子副本删除或恢复演练必须在独立隔离变更流程中按 `ops-change-safety` 三道闸门、带外控制台、外部独立备份、VM 快照与延时回滚要求执行。
+
+**2026-12-27 补充**：W-P1-02 只读预检完成并回填 `T12`（部分通过（只读预检）、完整用例未执行，见 §8.3）；实际快照 `pre-win-update-rescue`，已恢复并关闭 VM（`vmrun list` 0）；无新增技能执行缺陷，未执行任何写入、恢复或清理操作。

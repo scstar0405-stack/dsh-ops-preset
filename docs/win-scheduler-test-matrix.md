@@ -1,12 +1,12 @@
 # Windows 计划任务管家（ops-win-scheduler）测试矩阵（T01–T14）
 
-> 对应技能：`OPSskill/win/ops-win-scheduler/SKILL.md`。本矩阵沿用 8 节结构，适用于 Windows 10/11 桌面本机 Task Scheduler / 计划任务只读取证；Windows Server 2022/2025 未覆盖，当前没有 Windows 11 镜像，Windows 11 未实测。**W-05 已动态执行（管理员、PS5.1，Session 0），部分完成、未全量 PASS；无标准用户、Operational 通道禁用、未构造合成任务与夹具，T11/T12（P1）未执行；无新增技能缺陷，逐项结果与证据见第 8 节。**
+> 对应技能：`OPSskill/win/ops-win-scheduler/SKILL.md`。本矩阵沿用 8 节结构，适用于 Windows 10/11 桌面本机 Task Scheduler / 计划任务只读取证；Windows Server 2022/2025 未覆盖，当前没有 Windows 11 镜像，Windows 11 未实测。**W-05 已动态执行（管理员、PS5.1，Session 0），部分完成、未全量 PASS；无标准用户、Operational 通道禁用、未构造合成任务与夹具，T11/T12（P1）未执行；无新增技能缺陷，逐项结果与证据见第 8 节。** **2026-12-27 补充 W-P1-01 只读预检（T11/T12）：部分通过（只读预检）、完整用例未执行，见 §8.3。**
 
 - 设计基线：`0.2.0-alpha.1`；本次实测包：`0.2.0-alpha.3`（commit `69d043e02564f9b9c7d54e3fd5132fef3c63b139`）；`engines.dsh` 为 `>=0.2.2-rc.5 <=0.3.0-rc.5`（本轮未改版本号）。
 - 技能：`ops-win-scheduler`（`Windows计划任务管家.skill` / `WindowsScheduler.skill`）
 - 目标平台：Windows 10/11 桌面版，PowerShell 5.1 基线；预设动态测试快照 `pre-win-scheduler`
 - 环境基线：PowerShell 5.1（管理员/非管理员会话）；2026-12-25 W-05 在 Windows 10 Enterprise LTSC 2019 隔离 VM 执行（实际使用既有快照 `pre-win-update-rescue`；`pre-win-scheduler` 不存在），仅管理员 Session 0、PowerShell 5.1；无标准用户会话；本批仅用 PS5.1 执行，未重新预置 Node/DSH/pwsh，也未把 W-01 的 DSH/pwsh 记录当本批重验。
-- 当前状态：**W-05 已动态执行（管理员、PS5.1，Session 0），部分完成、未全量 PASS；无标准用户、Windows 11 未实测、Server 2022/2025 未覆盖、L1–L4 未执行**。逐项结果与证据见第 8 节，不写全量 PASS，不以静态检查冒充运行时验证。
+- 当前状态：**W-05 已动态执行（管理员、PS5.1，Session 0），部分完成、未全量 PASS；无标准用户、Windows 11 未实测、Server 2022/2025 未覆盖、L1–L4 未执行**。逐项结果与证据见第 8 节，不写全量 PASS，不以静态检查冒充运行时验证。2026-12-27 W-P1-01 仅完成 T11/T12 只读预检（部分通过、完整用例未执行，见 §8.3），不改变 W-05 首轮状态。
 - 配套技能：`OPSskill/win/ops-win-scheduler/SKILL.md`。
 
 ## 1. 测试目标与硬边界
@@ -184,8 +184,8 @@
 | T08 | 不确定 / 不确定 | LastTaskResult/时间字段已读；Operational 禁用，无任务历史，无法完成事件时间线。 |
 | T09 | 部分通过 / 未检查 | 查询均只读；未停止 Schedule 服务或修改日志权限；未见权限拒绝/工具缺失动态分支。 |
 | T10 | 部分通过 / 不确定 | 主方向 I、次要 F；未构造故障场景，无法验证多方向分流。 |
-| T11 | 未执行 | P1；本批不执行 L0 以上写操作、三道闸门或远程保护夹具。 |
-| T12 | 未执行 | P1；未执行 XML 备份、回滚、复验或快照清理夹具。 |
+| T11 | 部分通过（只读预检）/ 未执行完整用例 | P1；2026-12-27 W-P1-01 只读预检验证三道闸门、带外控制台、高危停止条件与远程保护文案，以及当前管理面状态（无专用快照、Operational 禁用、RDP/WinRM 停止、无 22/3389/5985/5986 监听）；未执行 L0 以上写操作、真实人工授权、远程保护变更或快照切换。 |
+| T12 | 部分通过（只读预检）/ 未执行完整用例 | P1；2026-12-27 W-P1-01 只读预检验证 `Export-ScheduledTask` 可在内存读取、XML 1920 字符可解析、重复 SHA256 一致（未落盘），`Register-ScheduledTask` 等任务 cmdlet 存在；未执行任务 XML 备份、回写、回滚、复验或快照清理。 |
 | T13 | 部分通过 / 不确定 | 本地账户/组/SID 只读解析完成；Operational 禁用，任务事件端过滤与混合事件无法验证。 |
 | T14 | 部分通过 / 未检查 | 无效 XPath 只读查询捕获错误；Operational 禁用、无标准用户/无模块缺失/无 TaskName 字段缺失动态场景；未回退无限定全量。 |
 
@@ -196,6 +196,17 @@
 - 实际快照为 `pre-win-update-rescue`，未建立 `pre-win-scheduler`；W-05 无新增 SKILL 功能缺陷，缺口主要来自环境权限、通道状态与未授权写入/夹具。
 - 后续复测需补齐合成任务、标准用户/无权限分支、Operational 启用/权限受限场景、规模夹具、L1–L4 门禁与备份复验；Windows 11、Server 2022/2025 未实测/未覆盖。
 
+### 8.3 W-P1-01 只读预检（2026-12-27，部分通过）
+
+- 范围与授权：W-P1-01（T11/T12）；只读预检，不执行 L1–L4 写操作、真实提案/人工授权演练、远程保护变更、任务动作或任务/服务/注册表/计划任务历史修改，不改 SKILL 执行逻辑。测试基线 `7d8304f11fbf47ca23737fc2bbdb5d6ac707b6ab`（`0.2.0-alpha.3`）。
+- 环境与快照：Windows 10 Enterprise LTSC 2019（10.0.17763，ProductType 1）；管理员令牌、Session 0 非交互（VMware guest operations），Windows PowerShell 5.1.17763.2268；guest 时钟自报 2026-12-21T18:50–18:51Z，快照时钟相对宿主明显滞后，事件时间不用于定因。实际使用既有快照 `pre-win-update-rescue`；预设 `pre-win-scheduler` 不存在，未新建。
+- 当前管理面：`Schedule` 服务 Running/Auto；`TaskScheduler` 不是实际服务名，未出现在 Win32_Service 中（非缺陷）；`TermService`、`WinRM`、`SessionEnv`、`UmRdpService` 均 Stopped/Manual；22/3389/5985/5986 监听数为 0；`TaskScheduler` Operational 日志 IsEnabled=False。
+- 只读观察：共 172 个任务（Ready 134、Disabled 28、Running 8、Queued 2；`\Microsoft\Windows\*` 171、根路径 0）；`\Microsoft\Windows\WindowsUpdate\Scheduled Start` 以 TaskPath+TaskName 精确匹配 1 个（Ready、1 动作、4 触发器、ServiceAccount、Limited）；`Get-ScheduledTaskInfo -TaskName ... -TaskPath ...` 正常（LastTaskResult=0），缺失任务按预期返回 CimException；5 个任务相关 cmdlet 存在。对该内置任务执行 `Export-ScheduledTask` 仅内存读取（XML 1920 字符、根 `Task`、重复 SHA256 一致），未落盘、未注册或注销。
+- 闸门静态核对：独立检查确认三道闸门、带外控制台、高危停止条件与远程保护文案存在；这不等于真实 L4 授权或变更流程已执行。
+- 结论与未覆盖：T11/T12 仅记“部分通过（只读预检）/ 未执行完整用例”，不能替代 L1–L4 变更、真实人工授权、任务 XML 写入/恢复、快照清理和复验；标准用户、Operational 启用/事件过滤、合成任务/账户、Windows 11 与 Windows Server 2022/2025 未覆盖。证据：`stage12-win-p1-readonly-20261227/out/scheduler-precheck.out`、`gate-static-precheck.txt`、`vm-restore.txt`（已恢复 `pre-win-update-rescue`，最终 `vmrun list` 0）。未发现新增 SKILL 执行缺陷。
+
 ---
 
 **边界声明**：本矩阵为 `ops-win-scheduler` 的配套测试矩阵；2026-12-25 W-05 已在 Windows 10 Enterprise LTSC 2019 隔离 VM 完成 T01–T10、T13、T14 的 L0 只读首轮，部分完成、未全量 PASS（实际使用 `pre-win-update-rescue` 快照；无标准用户、Operational 通道禁用、未构造合成夹具；T11/T12 P1 未执行；无新增技能缺陷）。Windows 10/11 是目标平台；Windows 11 未实测，Server 2022/2025 未覆盖。技能/探针不启动或切换测试虚拟机，不触碰受保护目录，不使用 `git commit` / `git push`。
+
+**2026-12-27 补充**：W-P1-01 只读预检完成并回填 `T11/T12`（部分通过（只读预检）、完整用例未执行，见 §8.3）；实际快照 `pre-win-update-rescue`，已恢复并关闭 VM（`vmrun list` 0）；无新增技能执行缺陷，未执行任何写操作或 L1–L4 变更。
