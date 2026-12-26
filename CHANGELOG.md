@@ -1,5 +1,16 @@
 # 变更记录
 
+## 0.2.0-alpha.4 — 2026-12-27
+
+**版本切换：`0.2.0-alpha.3` → `0.2.0-alpha.4`；代码基线为提交 `6e5d458d23dc04f3d4cbe38addd6d2cd127b0e78`。** 本版汇总阶段 12 的动态实测、矩阵补齐与收口，保持 40 份技能（common 4 / win 23 / linux 13）、UI 包版本 `0.1.1-alpha.21` 与 `engines.dsh >=0.2.2-rc.5 <=0.3.0-rc.5` 不变。
+
+- **阶段 12 动态验证**：Windows W-01–W-09、DEF-W04-01 复测、W-TRIAGE-01 / W-P1-01 / W-P1-02 只读分诊，以及 Ubuntu L-02–L-11 分批复测与补充验证均已完成首轮或受控演练并回填矩阵；全部测试矩阵均未达到全量 PASS。
+- **独立矩阵与修复**：新增 `ops-linux-host-triage` / `ops-linux-quick-triage` 独立测试矩阵；完成 `ops-win-host-triage` D10、`ops-linux-host-triage` 4 项命令边界/脱敏缺口与 `ops-linux-quick-triage` T05/T06 的修复及本地/VM 回归；`ops-linux-package-manager` T05、`ops-linux-backup-recovery` T07 完成快照隔离受控演练（后者维持受限通过）。
+- **已知 P1 / 模板债**：`ops-win-perf-triage` 轻量格式债务、`ops-win-scheduler` T11/T12 与 `ops-win-backup-recovery` T12 的完整变更/故障恢复演练仍待补；约 18/40 份早期技能存在统一 12 节/G0–G8/8 状态模板债，15/40 份技能无独立测试矩阵（模板/矩阵债，不构成覆盖结论）。
+- **环境与覆盖边界**：DNF/RPM、ZYPP/RPM、RHEL/SUSE、真实非 systemd、ZFS/zpool、Windows 11、Windows Server 2022/2025、WSFC、Hyper-V、标准用户、Operational 事件、外部可读备份目标、真实备份恢复及删除/保留等场景仍未覆盖或因环境阻断。
+- **自检**：`tools/ops-verify.ps1` **3007** 项通过，`npm run check`、`tools/verify.ps1 -Boot` 与 `git diff --check` 通过。测试矩阵历史版本头保持原样；`0.2.0-alpha.3` 及其既有标签保持不动。
+- **发布后约定**：本版发布后，后续开发版本按 `0.2.0-alpha.5` 推进。
+
 ## 0.2.0-alpha.3 — 2026-12-25
 
 **版本切换：`0.2.0-alpha.2` → `0.2.0-alpha.3`；代码基线为提交 `d20c718e85bd2900e0c80af5b4065753e1ef23fa`。** 本版汇总阶段 5–10（阶段 7 为只读评估并按方案 A 收口，不新增 Server 专项技能），保持 40 份技能（common 4 / win 23 / linux 13）、UI 包版本 `0.1.1-alpha.21` 与 `engines.dsh >=0.2.2-rc.5 <=0.3.0-rc.5` 不变。
