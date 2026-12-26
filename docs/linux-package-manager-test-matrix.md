@@ -2,7 +2,7 @@
 
 > 对应技能：`OPSskill/linux/ops-linux-package-manager/SKILL.md`
 > 版本基线：`0.2.0-alpha.2` · 目标系统：**Ubuntu 24.04.3 Server**（`ubuntu-24.04.3-live-server-amd64.iso`）
-> 当前阶段：**静态实现与 L-05 只读批次已完成核验**（已在 Ubuntu 24.04.3 LTS（内核 6.8.0-155-generic）隔离 VM 完成只读/受控夹具批次；实际使用 `pre-stage4-sec-container-20261223T1235`，矩阵预设 `pre-linux-package-manager` 不存在，偏差见 §8；T01/T02/T03/T06/T07/T08/T09/T11 通过（T08/T11 合成、快照偏差），T04 因破坏性注入未批准为 BLOCKED/NOT-RUN，T12 静态走查通过；T05 为 P1 未执行；整体部分完成、未全量 PASS）。T13/T14 分别为 DNF/RPM、ZYPP/RPM 只读分支的静态设计验收，未在对应发行版 VM 执行动态测试。
+> 当前阶段：**静态实现与 L-05 只读批次已完成核验**（已在 Ubuntu 24.04.3 LTS（内核 6.8.0-155-generic）隔离 VM 完成只读/受控夹具批次；实际使用 `pre-stage4-sec-container-20261223T1235`，矩阵预设 `pre-linux-package-manager` 不存在，偏差见 §8；T01/T02/T03/T06/T07/T08/T09/T11 通过（T08/T11 合成、快照偏差），T04 因破坏性注入未批准为 BLOCKED/NOT-RUN，T12 静态走查通过；T05 为 P1 未执行；整体部分完成、未全量 PASS）。T13/T14 分别为 DNF/RPM、ZYPP/RPM 只读分支的静态设计验收，未在对应发行版 VM 执行动态测试。2026-12-27 在 Ubuntu 24.04.3 LTS 隔离 VM 完成 T05 只读前置门禁演练（无实际包变更；T05 仍为 NOT-RUN/P1，见 §8.2）。
 > 当前技能计数口径：40 份（common 4 / win 23 / linux 13；Windows 视图 27、Linux 视图 17、allskill 40）。
 > 结果口径：`PASS` / `FAIL` / `BLOCKED` / `NOT-RUN`；`BLOCKED` 必须写明前置条件或权限，`NOT-RUN` 不计为通过。
 
@@ -231,6 +231,15 @@ Cleanup/Restore: <verified>
 | T14 | 静态设计·未执行动态 | 本批未在 SUSE/openSUSE VM 执行 | — | 授权后使用 SUSE/openSUSE VM |
 
 **当前状态（2026-12-25 本批后）**：T01/T02/T03/T06/T07/T08/T09/T11/T12 通过（T01 环境偏差、T03 受控夹具、T08 合成内核/重启标记、T11 合成 runner、T12 静态走查），T04 BLOCKED/NOT-RUN（破坏性注入需批准），T05/T10/T13/T14 未执行；整体部分完成、未全量 PASS。本轮未执行 `apt-get update`、安装/升级/卸载、锁删除、key 导入、服务启停、内核变更或重启。测试后 VM 已恢复 `pre-stage4-sec-container-20261223T1235` 并停止（`Total running VMs: 0`）；无版本/UI/engines/技能数改动。
+
+### 8.2 2026-12-27 T05 只读前检（P1 仍 NOT-RUN）
+
+- **日期与基线**：2026-12-27（VM UTC 2026-12-26 18:44Z），Ubuntu 24.04.3 LTS Server，内核 `6.8.0-155-generic`，systemd 运行中；代码基线 `9714c9d`（`0.2.0-alpha.3`，3007 项自检）。实际使用快照 `pre-stage4-sec-container-20261223T1235`；矩阵要求的 `pm-T05-pre` 未创建。
+- **只读前检（root）**：`dpkg --audit` rc=0，`apt-get check` rc=0；`unattended-upgr` PID 905 存在但未持有 4 个 apt/dpkg 锁；候选 `bc 1.07.1-3ubuntu4`（amd64，installed，candidate 同版，依赖 `libc6`、`libreadline8t64`）；`apt-get -s install --reinstall bc` rc=0，输出 0 升级/0 新装/1 reinstalled/0 移除/113 未升级。候选包无缓存 `.deb`，未执行下载、安装、删除、锁释放或源变更。
+- **非 root 边界**：普通用户 `apt-get check` rc=100，因锁文件权限被拒绝；与 root 只读结果交叉记录，不解释为包管理器故障。
+- **结论**：**T05 仍为 NOT-RUN（P1）**。本轮没有实际变更、相应备份/回滚、变更前后 G3/G4/G5/G6 与复验证据；不得将本只读前检记作 T05 PASS。
+- **只读前后校验**：root 的 `/var/lib/dpkg/status`、dpkg-query 清单、`/etc/apt`、apt lists、cron 与 `/var/backups` 哈希清单前后一致；VM 已恢复并停止（`Total running VMs: 0`）。
+- **证据**：`stage12-p1-t05-t07-20261227/out/00-baseline-{user,root}.txt`、`00-hashes-{user,root}.txt`、`01-t05-user.txt`、`01-t05-root.txt`、`03-post-hashes-{user,root}.txt`、`vm-restore.txt`。
 
 实际动态结果写入 H 日志与本节，不允许用静态检查或模拟数据替代真实 VM 结果。
 

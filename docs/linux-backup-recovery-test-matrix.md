@@ -2,7 +2,7 @@
 
 > 对应技能：`OPSskill/linux/ops-linux-backup-recovery/SKILL.md`（`Linux备份与恢复.skill` / `LinuxBackupRecovery.skill`，slug `ops-linux-backup-recovery`）
 >
-> 版本基线：`0.2.0-alpha.2` · 目标系统：**Ubuntu 24.04.3 Server**（`ubuntu-24.04.3-live-server-amd64.iso`）· 首批范围：备份任务与调度、备份目标/容量/保留、LVM/btrfs/ZFS 快照关系、备份产物与增量链、恢复就绪性、故障证据 · 当前阶段：已完成首轮 Ubuntu 24.04.3 Server 实机动态验证（2026-12-24，隔离 VM；实际恢复/删除/保留策略变更未执行）；2026-12-25 L-11 在隔离 Ubuntu VM 内以只读 busybox 容器完成 T13 非 systemd/缺工具/无权限边界补测（部分通过；真实非 systemd 主机未执行；实际恢复/删除/保留策略变更未执行）
+> 版本基线：`0.2.0-alpha.2` · 目标系统：**Ubuntu 24.04.3 Server**（`ubuntu-24.04.3-live-server-amd64.iso`）· 首批范围：备份任务与调度、备份目标/容量/保留、LVM/btrfs/ZFS 快照关系、备份产物与增量链、恢复就绪性、故障证据 · 当前阶段：已完成首轮 Ubuntu 24.04.3 Server 实机动态验证（2026-12-24，隔离 VM；实际恢复/删除/保留策略变更未执行）；2026-12-25 L-11 在隔离 Ubuntu VM 内以只读 busybox 容器完成 T13 非 systemd/缺工具/无权限边界补测（部分通过；真实非 systemd 主机未执行；实际恢复/删除/保留策略变更未执行）；2026-12-27 在 Ubuntu 24.04.3 LTS 隔离 VM 完成 T07 只读基线补测（未注入故障，T07 仍为“通过（受限）”，见 §8.2）
 >
 > 当前技能计数口径（2026-12-24 动态验证后）：40 份 = common 4 / win 23 / linux 13；Windows 视图 27、Linux 视图 17、allskill 40。
 
@@ -211,3 +211,12 @@
 - 清理：测试前后 `/etc/crontab`、cron 目录、`/var/spool/cron` 的哈希清单一致（`scheduler_manifest_sha256=c6740a8f8f36cae63ddae744ee9674f3d90f5701798395ba99f03378f2692185`）；测试夹具删除、运行中容器 0、历史容器 220 不变。
 - 限制与结论：仅隔离容器模拟，未执行真实非 systemd 主机、RHEL/SUSE 等其他发行版、真实备份任务/产物、空输出与完整 G0–G8 预算；本批无真实备份任务，使用合成 cron/归档/快照元数据夹具；**T13 部分通过**，不记动态全量 PASS。
 - 证据：`stage12-ubuntu-backup-recovery/out/vm-out/`（00–03 与 console 共 10 个文件）、`out/t13-static-gate.txt`；报告见 `stage12-ubuntu-backup-recovery/out/backup-recovery-LINUX-2026-12-25.md`。
+
+### 8.2 2026-12-27 T07 只读基线补测（未注入故障）
+
+- **日期与基线**：2026-12-27（VM UTC 2026-12-26 18:44Z），Ubuntu 24.04.3 LTS Server，内核 `6.8.0-155-generic`，systemd 运行中；代码基线 `9714c9d`（`0.2.0-alpha.3`，3007 项自检）。实际使用快照 `pre-stage4-sec-container-20261223T1235`；矩阵要求的 `pre-linux-backup-recovery-04` 未创建，未逐用例新建故障快照。
+- **工具与任务**：tar、rsync、lvs、vgs、btrfs、lslocks、flock、findmnt、journalctl、dmesg、setpriv 可用；restic、borg、duplicity、zfs 缺失。受限读取的 systemd timer 与 cron 名称未发现自定义备份任务，仅见 `dpkg-db-backup.service`/`dpkg-db-backup.timer` 等系统项目；不据此推断“没有备份任务”或“备份正常”。
+- **只读基线**：`/var/backups` 存在（root:root 4096），根文件系统 ext4 为 9.7G/已用 2.7G/可用 6.6G（约 27–29%）、inode 16%；`/backup` 缺失，`/mnt`、`/media`、`/srv` 存在。当前 boot 有界查询的 journal 与 dmesg I/O 错误关键字命中均为 0，仅有 SMBus Host Controller 警告（非备份 I/O 根因证据）；`dmesg_restrict=1`。
+- **非 root 与权限**：uid=1000（adm 组）`dmesg` rc=1 且 `journalctl -k` rc=0；nobody 读取 `/root` rc=1、读取 `/var/backups` rc=0。未读取凭据、密钥、备份正文或加密配置。
+- **未执行与结论**：未注入目标满、I/O 错误、挂载丢失、锁冲突、权限拒绝、任务失败或历史时间线夹具，未执行实际恢复、删除、保留/加密策略变更或快照操作；**T07 维持首轮“通过（受限）”**，本轮仅补充只读基线证据，不是全量 PASS。
+- **证据与恢复**：`stage12-p1-t05-t07-20261227/out/02-t07-{user,root}.txt`、`02-t07-user-permission.txt`、`00-hashes-{user,root}.txt`、`03-post-hashes-{user,root}.txt`、`vm-restore.txt`；VM 已恢复该快照并停止（`Total running VMs: 0`）。
