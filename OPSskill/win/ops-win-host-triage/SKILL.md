@@ -11,7 +11,7 @@ description: Use when triaging a Windows host as a sysadmin — a 14-dimension r
 
 - **L0 只读**：免授权，直接跑并把证据落盘（`host_info-*.md`），不用先问「可以开始吗」。三道闸门只拦写入与危险动作，不拦取证。
 - **沙箱不兜底**：本机 Windows 沙箱（ACL 后端）不拦工作区之外的写入，桌面、`Documents`、`.dsh`、`Temp` 都写得进去。「能写」不是安全边界，边界只由本节与 `ops-change-safety` 的 L0 白名单决定：取证里不混入任何写操作，也不跑伪只读（全盘 `-Recurse`、无 `-MaxEvents` 的 `Get-WinEvent`、`sfc /scannow`、`DISM /RestoreHealth`、`chkdsk /f`、无超时采样、网段扫描）。
-- 每段写清在哪台主机、哪个 shell 执行；输出保留原文（时间戳、错误码、PID、路径），不只给结论。
+- 每段写清在哪台主机、哪个 shell 执行；输出保留原文（时间戳、错误码、PID、路径），不只给结论；D10 计划任务 `Arguments` 等敏感参数按脱敏规则输出。
 - 采样类（CPU、连接数、队列）跑两三次再判断，单点无意义。
 - 只读也可能慢或有副作用：`Get-WinEvent` 在大日志上很慢、`netstat -b` 要提权、`Get-ChildItem -Recurse` 在大目录会卡——一律加时间窗或条数上限。
 
@@ -180,14 +180,18 @@ Get-WinEvent -FilterHashtable @{LogName='Security'; StartTime=$since} -MaxEvents
 ```powershell
 Get-ScheduledTask | Where-Object State -ne 'Disabled' | Select-Object TaskPath,TaskName,State
 Get-ScheduledTask | Where-Object { $_.Actions.Execute } |
-  Select-Object TaskName,@{n='Exec';e={$_.Actions.Execute}},@{n='Args';e={$_.Actions.Arguments}},
+  Select-Object TaskPath,TaskName,@{n='Exec';e={$_.Actions.Execute}},@{n='Args';e={'<redacted>'}},
     @{n='User';e={$_.Principal.UserId}}
 Get-CimInstance Win32_StartupCommand | Select-Object Name,Command,Location,User
 Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Run','HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue | Format-List
-Get-ScheduledTaskInfo -TaskName TASK_NAME | Select-Object LastRunTime,LastTaskResult,NextRunTime
+Get-ScheduledTaskInfo -TaskName TASK_NAME -TaskPath TASK_PATH | Select-Object LastRunTime,LastTaskResult,NextRunTime
 ```
 
 `LastTaskResult` 非 0 就是失败；`Actions.Execute` 指向用户目录/`Temp`/脚本解释器是常见驻留点，记路径与账号，别删（删是 L3）。
+
+`TASK_NAME` 与 `TASK_PATH` 必须取自同一条任务记录；计划任务 `Arguments` 不输出原文，统一显示 `<redacted>`，只允许在内存中统计长度/参数数量等安全摘要，避免口令、令牌或敏感参数进入报告。
+
+动态复测（2026-12-26，Windows 10 Enterprise LTSC 2019 隔离 VM，实际快照 `pre-win-update-rescue`）：D10 的 `TaskPath` 区分与 `Arguments` 脱敏在只读复测中通过——两个不同 `TaskPath` 下的同名禁用合成任务均在清单中保留 `TaskPath`、`Args` 为 `<redacted>`，合成哨兵在清单输出中命中 0；`Get-ScheduledTaskInfo -TaskName ... -TaskPath ...` 对正确路径返回结果，对错误路径与缺失任务报错。仅管理员 PS5.1、临时合成任务；未覆盖标准用户、真实敏感参数、Windows 11、Windows Server。该结果仅表明 D10 子项复测通过，不代表本技能全量动态 PASS。
 
 **深挖交接**：任务运行账户/SID、触发器、动作、执行历史与失败事件的核对交 `ops-win-scheduler`；任务来源与启动链交 `ops-win-task-provenance`；可疑自启、捆绑残留交 `ops-win-adware-audit`。
 
@@ -314,7 +318,7 @@ schedule_create(
 
 ## 证据落盘
 
-单文件 `host_info-<TAG>-<YYYY-MM-DD>.md`，顺序固定：① 主机与时间（含时区）② 每条命令 + 原始输出（原样贴）③ 分级发现（引用上表某行）④ 盲区 ⑤ 下一步。命令与输出必须能整段复制重跑；只留结论、删掉命令行的报告视为不合格。
+单文件 `host_info-<TAG>-<YYYY-MM-DD>.md`，顺序固定：① 主机与时间（含时区）② 每条命令 + 原始输出（原样贴；D10 计划任务 `Arguments` 等敏感参数按脱敏规则输出）③ 分级发现（引用上表某行）④ 盲区 ⑤ 下一步。命令与输出必须能整段复制重跑；只留结论、删掉命令行的报告视为不合格。
 
 单条命令输出 >200 行时：正文只留判定行 + 总条数，全量另存 `reports\raw-<TAG>-<YYYY-MM-DD>\<命令序号>.txt` 并给出路径。当日无异常也要落盘。
 

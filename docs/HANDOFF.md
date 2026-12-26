@@ -8,7 +8,7 @@
 - 仓库根：`<repo>`（独立 git 仓库）
 - 前身：作者另一个私有仓库中的初版（包名曾为 `@dsh-ops/preset`，属历史名，已改名到 `dsh-ops-preset`）
 - 版本：`0.2.0-alpha.3`（代码基线 `51e49b8`；上一版 `0.2.0-alpha.2`，阶段 2 基线为 `0.2.0-alpha.1`，当前无 `v0.2.0-alpha.1` 发行版/Tag；预发布编号，规则见 CHANGELOG 末尾「版本号规范」），自检基线 DSH `0.2.2-rc.5`，兼容实测 DSH `0.3.0-rc.5`；`engines.dsh` 声明 `>=0.2.2-rc.5 <=0.3.0-rc.5`。实际已验证版本为 DSH `0.2.2-rc.5` 与 `0.3.0-rc.5`；DSH `0.3.0` 正式版尚未验证，当前不宣称兼容
-- 发布边界：阶段 5–12 已在隔离 VM 中按各测试矩阵分批完成 Windows W-01–W-09、Linux L-01–L-11 及补充验证（均未全量 PASS）；DNF/RPM、ZYPP/RPM、RHEL/SUSE、真实非 systemd、ZFS/zpool、Windows 11、Windows Server 2022/2025、WSFC、Hyper-V、真实备份恢复及删除/保留等场景未覆盖或环境阻断；已知 P1 包括 `ops-win-host-triage` D10 的 `-TaskPath`/Args 脱敏未修、`ops-win-perf-triage` 轻量格式债务、`ops-linux-package-manager` T05、`ops-linux-backup-recovery` T07、`ops-win-scheduler` T11/T12、`ops-win-backup-recovery` T12；`ops-linux-host-triage`、`ops-linux-quick-triage` 尚无独立测试矩阵；测试矩阵历史版本头保持原样
+- 发布边界：阶段 5–12 已在隔离 VM 中按各测试矩阵分批完成 Windows W-01–W-09、Linux L-01–L-11 及补充验证（均未全量 PASS）；DNF/RPM、ZYPP/RPM、RHEL/SUSE、真实非 systemd、ZFS/zpool、Windows 11、Windows Server 2022/2025、WSFC、Hyper-V、真实备份恢复及删除/保留等场景未覆盖或环境阻断；已知 P1 包括 `ops-win-perf-triage` 轻量格式债务、`ops-linux-package-manager` T05、`ops-linux-backup-recovery` T07、`ops-win-scheduler` T11/T12、`ops-win-backup-recovery` T12；`ops-linux-host-triage`、`ops-linux-quick-triage` 尚无独立测试矩阵；`ops-win-host-triage` D10 已于 2026-12-26 完成静态修复并在 Windows 10 隔离 VM 只读复测通过（同名任务跨 TaskPath 区分、`Arguments` 输出 `<redacted>`、合成哨兵返回 0 命中；仅管理员 PS5.1、合成禁用任务，未覆盖标准用户/真实敏感参数/Win11/Server）；测试矩阵历史版本头保持原样
 - 一句话：给 DSH 加「运维模式」的 **声明式 patch + 轻量运行时 profile bundle**，原生 dsh 与 dsh-move 便携版通用。
 
 ---
@@ -143,7 +143,7 @@ toolcheck-selftest: 63 项全部通过
 全部通过。
 ```
 
-内容自检（`tools/ops-verify.ps1`，当前断言数 **2999**）：`== 全部通过：2999 项检查`。
+内容自检（`tools/ops-verify.ps1`，当前断言数 **3001**）：`== 全部通过：3001 项检查`。
 
 安装器端到端（从零，profile 不存在；`-DshHome` 指向一次性目录以免污染真实 profile）：
 

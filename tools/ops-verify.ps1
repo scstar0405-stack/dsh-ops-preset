@@ -1306,6 +1306,8 @@ if (Test-Path $winShareAclSkillPath) {
     $winHostD6 = [regex]::Match($winHostTriageSkill, '(?ms)^## D6\b.*?(?=^## )').Value
     $winHostD10 = [regex]::Match($winHostTriageSkill, '(?ms)^## D10\b.*?(?=^## )').Value
     Check 'Windows 主机分诊 D3/D5/D6/D10 交接对应 manager 深挖' ($winHostD3.Contains('ops-win-process-manager') -and $winHostD5.Contains('ops-win-storage-manager') -and $winHostD6.Contains('ops-win-perf-triage') -and $winHostD10.Contains('ops-win-scheduler'))
+    Check 'Windows 主机分诊 D10 Get-ScheduledTaskInfo 显式使用 TaskPath' ($winHostD10.Contains('Get-ScheduledTaskInfo -TaskName TASK_NAME -TaskPath TASK_PATH'))
+    Check 'Windows 主机分诊 D10 Arguments 不原样输出' ($winHostD10.Contains("@{n='Args';e={'<redacted>'}}") -and (-not $winHostD10.Contains('$_.Actions.Arguments')))
   }
 }
 
