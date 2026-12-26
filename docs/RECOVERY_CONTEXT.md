@@ -31,7 +31,7 @@
 3. 改版本必须同步 `package.json` 的 `version` 与 `CHANGELOG.md` 顶部条目，`tools/ops-verify.ps1` 会校验二者一致；不要硬编码单一版本断言，保持规则正则。
 4. `package.json` 不加 `exports`；版本升级不自动改动 `engines.dsh`。当前声明为 `>=0.2.2-rc.5 <=0.3.0-rc.5`（保留 0.2.2-rc.5 下限，上限锁定在已实测的 0.3.0-rc.5；实际已验证 DSH `0.2.2-rc.5` 与 `0.3.0-rc.5`，DSH `0.3.0` 正式版尚未验证，当前不宣称兼容）。
 5. 仓库文本类文件必须 UTF-8 无 BOM + LF，`.ps1` 必须 UTF-8 with BOM + CRLF；详见 `AGENTS.md` 与 `tools/ops-verify.ps1` 的编码分区。
-> 发布边界（`0.2.0-alpha.3`，代码基线 `51e49b8`）：阶段 5–12 已在隔离 VM 中按各测试矩阵分批完成 Windows W-01–W-09、Linux L-01–L-11 及补充验证（均未全量 PASS）；DNF/RPM、ZYPP/RPM、RHEL/SUSE、真实非 systemd、ZFS/zpool、Windows 11、Windows Server 2022/2025、WSFC、Hyper-V、真实备份恢复及删除/保留等场景未覆盖或环境阻断；已知 P1 包括 `ops-win-perf-triage` 轻量格式债务、`ops-linux-package-manager` T05、`ops-linux-backup-recovery` T07、`ops-win-scheduler` T11/T12、`ops-win-backup-recovery` T12；`ops-linux-host-triage`（T01–T18）与 `ops-linux-quick-triage`（T01–T12）独立测试矩阵已于 2026-12-26 建立并在 Ubuntu 24.04.3 LTS 完成首轮只读实测（仅部分通过、未全量 PASS，详见两份矩阵 §6）；`ops-win-host-triage` D10 已于 2026-12-26 完成静态修复并在 Windows 10 隔离 VM 只读复测通过（同名任务跨 TaskPath 区分、`Arguments` 输出 `<redacted>`、合成哨兵返回 0 命中；仅管理员 PS5.1、合成禁用任务，未覆盖标准用户/真实敏感参数/Win11/Server）；测试矩阵历史版本头保持原样。
+> 发布边界（`0.2.0-alpha.3`，代码基线 `51e49b8`）：阶段 5–12 已在隔离 VM 中按各测试矩阵分批完成 Windows W-01–W-09、Linux L-01–L-11 及补充验证（均未全量 PASS）；DNF/RPM、ZYPP/RPM、RHEL/SUSE、真实非 systemd、ZFS/zpool、Windows 11、Windows Server 2022/2025、WSFC、Hyper-V、真实备份恢复及删除/保留等场景未覆盖或环境阻断；已知 P1 包括 `ops-win-perf-triage` 轻量格式债务、`ops-linux-package-manager` T05、`ops-linux-backup-recovery` T07、`ops-win-scheduler` T11/T12、`ops-win-backup-recovery` T12；`ops-linux-host-triage`（T01–T18）与 `ops-linux-quick-triage`（T01–T12）独立测试矩阵已于 2026-12-26 建立并在 Ubuntu 24.04.3 LTS 完成首轮只读实测；同日修复 `ops-linux-host-triage` 的 4 项命令边界/脱敏缺口并完成同快照只读回归（T08/T10/T15/T16 及受影响 T17 通过，T01 未重跑完整端到端仍部分通过；矩阵 7 通过/11 部分通过/0 失败、整体仍非全量 PASS，详见两份矩阵 §6/§6.1）；`ops-win-host-triage` D10 已于 2026-12-26 完成静态修复并在 Windows 10 隔离 VM 只读复测通过（同名任务跨 TaskPath 区分、`Arguments` 输出 `<redacted>`、合成哨兵返回 0 命中；仅管理员 PS5.1、合成禁用任务，未覆盖标准用户/真实敏感参数/Win11/Server）；测试矩阵历史版本头保持原样。
 
 ---
 
@@ -155,7 +155,7 @@ OPSskill/
 |---|---|
 | `verify.ps1` | 冷启动/启动验证，支持 `-Boot`；自动探测运行时，可用 `-DshRoot` / `-DshBin` / `-Node` 覆盖 |
 | `install-preset.ps1` | 把预设装进指定 profile（默认 `desktop`；会触发插件重载、刷新会话）；含旧包名迁移逻辑 |
-| `ops-verify.ps1` | 全量内容自检（当前断言数 **3001** 项，含技能/菜单/测试矩阵/编码检查） |
+| `ops-verify.ps1` | 全量内容自检（当前断言数 **3005** 项，含技能/菜单/测试矩阵/编码检查） |
 | `check-preset.mjs` | `npm run check` / `verify` 的校验入口 |
 | `archive-host-info.ps1` | `host_info-*.md` → Word/PDF 归档。Word COM 导出必须 **15 秒超时强杀 + 无头浏览器降级**（实测 Word COM 会挂死 40–79 秒无产物） |
 | `md2docx.py` | Markdown → docx（`python-docx`），保持代码块排版与源 `.md` 校验 |

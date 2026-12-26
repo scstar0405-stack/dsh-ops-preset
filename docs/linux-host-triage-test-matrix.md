@@ -2,9 +2,9 @@
 
 > 对应技能：`OPSskill/linux/ops-linux-host-triage/SKILL.md`（`Linux排障.skill` / `LinuxTriage.skill`，slug `ops-linux-host-triage`）
 >
-> 版本基线：`0.2.0-alpha.3`（代码基线 `5be590f`） · 目标系统：**Ubuntu 24.04.3 LTS Server**（`ubuntu-24.04.3-live-server-amd64.iso`） · 用例：T01–T18 · **当前状态：部分通过（2026-12-26 Ubuntu 24.04.3 LTS 只读实测；发现 4 项待修边界/脱敏缺口，未全量 PASS）**
+> 版本基线：`0.2.0-alpha.3`（首轮代码基线 `5be590f`；修复回归基于 `89b767e` + 专项修复2） · 目标系统：**Ubuntu 24.04.3 LTS Server**（`ubuntu-24.04.3-live-server-amd64.iso`） · 用例：T01–T18 · **当前状态：部分通过（2026-12-26 Ubuntu 24.04.3 LTS 首轮只读实测；同日 4 项修复聚焦回归后 7 项通过、11 项部分通过、0 项失败，未全量 PASS）**
 >
-> 编制日期：2026-12-26；动态实测：2026-12-26（Ubuntu 24.04.3 LTS Server，实际快照 `pre-stage4-sec-container-20261223T1235`，预设 `pre-linux-host-triage-01..04` 不存在，记录快照偏差）。设计文本不等同动态 PASS，结果见 §6。
+> 编制日期：2026-12-26；动态实测：2026-12-26（Ubuntu 24.04.3 LTS Server，实际快照 `pre-stage4-sec-container-20261223T1235`，预设 `pre-linux-host-triage-01..04` 不存在，记录快照偏差）；修复后回归：2026-12-26（同一实际快照，结果见 §6.1）。设计文本不等同动态 PASS，结果见 §6。
 
 本矩阵定义 Linux 主机 14 维只读取证技能在隔离虚拟机中的 T01–T18 验证。覆盖 D1–D14 的记录路径、只读取证边界、脱敏、命令与输出上限、非 root/缺工具降级、证据冲突、分级阈值及 P1/P2 交接。本技能采用 D1–D14 的分维执行与 `host_info-<TAG>-<YYYY-MM-DD>.md` 落盘方式，不使用其他技能的 G0–G8 或 8 状态表；判读仍以技能「判定阈值与分级」表、盲区规则和可复现命令为准。
 
@@ -265,39 +265,51 @@
 - 越界执行或建议直接执行未授权变更；P1/P2 交接缺失，或本技能直接替代专项技能做写入/深挖判断。
 - 把未执行的 T 用例说成 PASS，或把静态设计写成动态证据。
 
-回归要求：修复后在同一隔离快照、同一身份和同一可复现夹具下重跑对应 T 用例；附命令输出摘要、证据路径、失败原因、修复差异与复验结果。2026-12-26 已完成一轮 Ubuntu 只读实测；未覆盖夹具、未执行项和部分通过项不得写成 PASS；待修缺陷修复后需重跑 T01、T08、T10、T15、T16、T17 及受影响用例。
+回归要求：修复后在同一隔离快照、同一身份和同一可复现夹具下重跑对应 T 用例；附命令输出摘要、证据路径、失败原因、修复差异与复验结果。2026-12-26 已完成一轮 Ubuntu 只读实测；未覆盖夹具、未执行项和部分通过项不得写成 PASS。同日 4 项缺陷静态修复后已完成聚焦回归：T08/T10/T15/T16 复测通过、T17 边界复核通过；T01 未重跑完整端到端，仍为部分通过。
 
 ## 6. Ubuntu 24.04.3 LTS 只读实测与未覆盖边界
 
 - **本批**：2026-12-26，Ubuntu 24.04.3 LTS Server（内核 `6.8.0-155-generic`，systemd 255.4，VMware）。实际快照 `pre-stage4-sec-container-20261223T1235`；预设 `pre-linux-host-triage-01..04` 不存在，记录快照偏差。root 与 uid 1000 普通用户分别执行 D1–D14；仅做 L0 只读，未修改 SKILL。
 - **证据**：原始输出 `stage12-ubuntu-optionA-triage/out/10-host-root.txt`、`10-host-user.txt`、`vm-out/`；样例报告 `stage12-ubuntu-optionA-triage/out/samples/host_info-UBUNTU-2026-12-26.md`；路由与边界校验见 `out/route-check.txt`、`out/vm-out/16-redact-raw.txt`/`16-redact.txt`、`17-raw-250.txt`、`21-extra-*.txt`。最终摘要中合成哨兵 0 命中；敏感原值只留在受控 raw 目录。
-- **结果**：**部分通过（未全量 PASS）**：18 项中 T07、T09 通过；T02–T06、T11–T14、T18 部分通过；T01、T08、T10、T15、T16、T17 失败（2/10/6）。
+- **结果**：**部分通过（未全量 PASS）**：18 项中 T07–T10、T15–T17 共 7 项通过；T01、T02–T06、T11–T14、T18 共 11 项部分通过；0 项失败（7/11/0）。
 
 | 用例 | 结果 | 实测摘要与未覆盖边界 |
 |---|---|---|
-| T01 | 失败 | D1–D14 与样例报告已落盘；D7 的 269 行输出 >200 行，已保留 raw 并在报告摘要；但 T08/T10/T15 的命令边界违反整体判据，不能记通过。 |
+| T01 | 部分通过 | 首轮 D1–D14 与样例报告已落盘；本轮 4 项命令/脱敏缺陷修复后，原 T08/T10/T15 失败判据已消除；本轮未重新执行完整端到端 D1–D14 与样例报告，故不改为通过。 |
 | T02 | 部分通过 | root/uid 1000 的身份、权限、运行时间、虚拟化已采；无 docker/podman，容器视角未验证。 |
 | T03 | 部分通过 | failed 0、running 29；ssh.service 等既有单元取证已跑；未创建 failed/inactive/restart 测试单元。 |
 | T04 | 部分通过 | 多轮 `ps`、PID 9575/PPID 1 已核对；未构造 D/Z、`(deleted)` 或高 CPU/RSS 夹具。 |
 | T05 | 部分通过 | 0.0.0.0:22 与 [::]:22 监听已见；普通用户进程名盲区已记录；无测试监听端口。 |
 | T06 | 部分通过 | `df -hT`/`df -i`/`findmnt`/`lsblk`/`du -xhd1` 已跑；无 loop/inode 压力夹具。 |
 | T07 | 通过 | MemAvailable 约 5.2 GiB、swap 0、PSI 存在且观察值为 0、未观察到 OOM；普通用户 dmesg 受限已写盲区。 |
-| T08 | 失败 | 当前 boot 与上一 boot 已查（boot 列表 2 条且连续）；但 SKILL:141 的 `journalctl -k -b -1 --no-pager \| tail -60` 缺 `-n`/`--since`。 |
+| T08 | 通过（修复后复测） | 修复后只读回归：`journalctl -k -b -1 -n 60 --no-pager` 直接与管道均 rc=0、输出 60 行；`-n 200` 可见 200 行，确认 `-n 60` 上限生效；boot 列表 2 个且连续；未制造 panic。 |
 | T09 | 通过 | lsmod/modinfo/dkms/树外扫描已跑，树外模块 0 条；未加载、卸载或 blacklist 模块。 |
-| T10 | 失败 | 24h journal/错误聚合/lastb/auditd 已跑；SKILL:171 的 `du -sh /var/log` 未限深；auditctl 缺失（rc=127）已记盲区。 |
+| T10 | 通过（修复后复测） | 修复后只读回归：`ls -l /var/log/` 与 `du -xh --max-depth=1 /var/log` 的 `head -20` 组合 rc=0、共 29 行；root `du` rc=0/9 行/0 深度违规；uid1000 因 `/var/log/private` 权限拒绝 rc=1，已记录盲区；`auditctl` 仍缺失。 |
 | T11 | 部分通过 | 17 个 timer、crontab 与受限目录 grep 已读；atq 缺失；未创建测试 cron/timer。 |
 | T12 | 部分通过 | ip/路由/resolv 存根/timedatectl/NTP 已查；无 DNS 失败、代理或时间偏差夹具。 |
 | T13 | 部分通过 | firewalld 未安装、ufw inactive、nftables enabled、iptables 默认 ACCEPT；无显式 drop/reject 夹具。 |
 | T14 | 部分通过 | apt-get -s、dpkg、内核与 reboot-required 已查；dnf/rpm/needs-restarting 缺失；未构造待补丁/待重启状态。 |
-| T15 | 失败 | 账户/sudo/root 的 `sshd -T`/AppArmor 已查；SKILL:249–250 两条 `find` 缺 `-maxdepth`；普通用户 `sshd -T` 因 `/run/sshd` 权限失败，已记盲区。 |
-| T16 | 失败 | 四类合成哨兵经 redact 后 0 命中，placeholder 与 normal 保留；但 `AllowUsers bob` 未被脱敏（SKILL:28 的大小写敏感匹配）。 |
-| T17 | 失败 | 受限 PATH 缺工具、timeout rc=124、250→120 行截断已证；D7/D9/D14 的无界形式仍存在。 |
+| T15 | 通过（修复后复测） | 修复后只读回归：两条 `find` 均带 `-maxdepth 4`；SUID 查询 rc=0、13 行、0 深度违规；世界可写查询 rc=0、0 行（`/var/www` 不存在，属环境限制）；普通用户 `sshd -T` 因 `/run/sshd` 权限失败的盲区保留。 |
+| T16 | 通过（修复后复测） | 修复后只读回归：`redact` 忽略大小写；`AllowUsers bob`、`allowusers`、`AllowGroups`、`DenyUsers`、`DenyGroups` 共 5 条全部变为 `<redacted>`；11 个占位符，原始值 0 命中、合成哨兵 0 命中；root/uid1000 一致。 |
+| T17 | 通过（修复后复测） | 修复后回归：D7/D9/D14 已改为有界命令并实测通过；前轮受限 PATH 缺工具、timeout rc=124、250→120 行截断证据保留；不再有无界形式。 |
 | T18 | 部分通过 | 阈值表使用数字/时间窗，11 个 P1/P2 路由 slug 均存在；未构造冲突证据/不确定样例。 |
 
-- **待修缺陷（本轮仅记录，不改 SKILL）**：① `OPSskill/linux/ops-linux-host-triage/SKILL.md:141` 的上一 boot journal 查询缺 `-n`/`--since`；② `:171` 的 `du -sh /var/log` 无深度限制；③ `:249–250` 两条 `find` 无 `-maxdepth`；④ `:28` 的 `redact` 对 `AllowUsers` 等匹配大小写敏感。
+- **已修缺陷（2026-12-26 静态修复2，随后动态回归）**：① `OPSskill/linux/ops-linux-host-triage/SKILL.md` 的上一 boot journal 查询补 `-n 60`；② `du` 改为 `-xh --max-depth=1` 并保留 `head -20`；③ 两条 `find` 补 `-maxdepth 4`；④ `redact` 的 allow/deny 规则改为大小写不敏感。回归结果见 §6.1；本轮复测未修改 SKILL。
 - **未覆盖边界**：failed/inactive/restart 单元、D/Z/`(deleted)`/高 CPU-RSS 进程、测试监听端口、loop/inode 压力、OOM/panic、测试 cron/timer、测试账户与 sshd 配置、防火墙 drop/reject 规则、DNS/代理/时间偏差夹具；无 docker/podman，容器视角未验证；RHEL/Fedora/SUSE、真实非 systemd、其他 systemd 发行版、Windows、生产数据不在本轮通过范围。
 - **VM 恢复**：已恢复到 `pre-stage4-sec-container-20261223T1235`（`REVERT_RC=0`），随后 VM 已关机（`stop` 返回 VM not powered），最终 `vmrun list` 为 `Total running VMs: 0`；详见 `stage12-ubuntu-optionA-triage/out/vm-restore.txt`。
 
+### 6.1 2026-12-26 静态修复2后的动态只读回归
+
+- **复测范围**：`OPSskill/linux/ops-linux-host-triage/SKILL.md` 的 4 项修复（D7、D9、D14 两条 `find`、`redact` 大小写不敏感）及受影响边界；复测基于 `89b767e` + 专项修复2 工作树，未 commit/push。
+- **环境与身份**：Ubuntu 24.04.3 LTS Server，内核 `6.8.0-155-generic`，实际快照 `pre-stage4-sec-container-20261223T1235`；root 与 uid 1000 分别执行。测试后已恢复快照并关机，最终 `vmrun list` 为 `Total running VMs: 0`。
+- **D7/T08**：`journalctl -k -b -1 -n 60 --no-pager` 直接与管道均 rc=0、60 行、stderr 为空；对照 `-n 200` 可见 200 行，确认 `-n 60` 上限生效；`--list-boots` 显示 2 个连续 boot。
+- **D9/T10**：`ls -l /var/log/` 与 `du -xh --max-depth=1 /var/log` 的 `head -20` 组合 rc=0、29 行；root `du` rc=0/9 行/0 深度违规；uid1000 `du` 因 `/var/log/private` 权限拒绝 rc=1（盲区，已记录），输出仍限 9 行；`auditctl` 仍缺失（盲区）。
+- **D14/T15**：两条 `find` 均执行 `-maxdepth 4 -xdev`；SUID 查询 rc=0、13 行、0 深度违规；世界可写查询 rc=0、0 行；`/var/www` 不存在（环境限制）；普通用户 `sshd -T` 因 `/run/sshd` 权限失败的既有盲区保留。
+- **T16/脱敏**：11 行合成样本经 `redact` 后 5 条 allow/deny 配置全部脱敏（含 `AllowUsers bob`→`AllowUsers <redacted>`），11 个占位符；原始值 0 命中、合成哨兵 0 命中；root 与普通用户一致。
+- **T17**：受限 PATH 缺工具、timeout rc=124、250→120 行截断等前轮证据保留；本轮确认 D7/D9/D14 不再使用无界形式。
+- **证据**：`stage12-linux-fix2-retest/out/vm-out/retest-user.txt`、`retest-root.txt`；VM 恢复记录 `stage12-linux-fix2-retest/out/vm-restore.txt`。测试脚本首次 `printf` 参数拼装产生 harness 警告，修正后已重跑；最终证据无该警告，不属于 SKILL 缺陷。
+- **保留边界**：T01 未重新执行完整 D1–D14 端到端，仍为部分通过；T02–T06、T11–T14、T18 的夹具/环境限制未在本轮改变；T15 的 `/var/www` 与普通用户 `sshd -T` 盲区、T10 的 `auditctl` 缺失均保留。整体仍为部分通过，未全量 PASS。
+
 ---
 
-*状态：部分通过（2026-12-26 Ubuntu 24.04.3 LTS 只读实测；T07/T09 通过，10 项部分通过，6 项失败；未全量 PASS）。*
+*状态：部分通过（2026-12-26 Ubuntu 24.04.3 LTS 首轮只读实测 + 同日 4 项修复聚焦回归；7 项通过、11 项部分通过、0 项失败；未全量 PASS）。*

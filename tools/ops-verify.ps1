@@ -937,6 +937,10 @@ if (Test-Path $linuxHostTriageSkillPath) {
   Check 'Linux 主机分诊 D2/D14 含可执行 redact 与 passwd -S' ($linuxHostTriageSkill.Contains('redact()') -and $linuxHostTriageSkill.Contains('| redact') -and $linuxHostTriageSkill.Contains('passwd -S'))
   Check 'Linux 主机分诊 D14 不直接读 /etc/shadow 原命令' (-not $linuxHostTriageSkill.Contains('awk -F: ''$2 ~ /^\$/ {print $1}'' /etc/shadow'))
   Check 'Linux 主机分诊含四项 P1 深挖交接' ($linuxHostTriageSkill.Contains('ops-linux-perf-triage') -and $linuxHostTriageSkill.Contains('ops-linux-package-manager') -and $linuxHostTriageSkill.Contains('ops-linux-process-manager') -and $linuxHostTriageSkill.Contains('ops-linux-security-audit'))
+  Check 'Linux 主机分诊上一 boot journal 查询限行' ($linuxHostTriageSkill.Contains('journalctl -k -b -1 -n 60 --no-pager | tail -60') -and (-not $linuxHostTriageSkill.Contains('journalctl -k -b -1 --no-pager | tail -60')))
+  Check 'Linux 主机分诊 D9 日志用量查询限深' ($linuxHostTriageSkill.Contains('du -xh --max-depth=1 /var/log 2>/dev/null | head -20') -and (-not $linuxHostTriageSkill.Contains('du -sh /var/log 2>/dev/null')))
+  Check 'Linux 主机分诊 D14 两条 find 查询限深' ($linuxHostTriageSkill.Contains('find /usr /bin /sbin -maxdepth 4 -xdev -perm -4000 -type f 2>/dev/null | head -30') -and $linuxHostTriageSkill.Contains('find /etc /var/www -maxdepth 4 -xdev -perm -o+w -type f 2>/dev/null | head -20') -and (-not $linuxHostTriageSkill.Contains('find /usr /bin /sbin -xdev -perm -4000')) -and (-not $linuxHostTriageSkill.Contains('find /etc /var/www -xdev -perm -o+w')))
+  Check 'Linux 主机分诊 redact 忽略 allow/deny 规则大小写' ($linuxHostTriageSkill.Contains("denygroups)[[:space:]].*/\1\2 <redacted>/I'") -and (-not $linuxHostTriageSkill.Contains("denygroups)[[:space:]].*/\1\2 <redacted>/'")))
 }
 if (Test-Path $linuxQuickTriageSkillPath) {
   $linuxQuickTriageSkill = [IO.File]::ReadAllText($linuxQuickTriageSkillPath, [Text.Encoding]::UTF8)

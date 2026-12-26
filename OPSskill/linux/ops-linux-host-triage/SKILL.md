@@ -25,7 +25,7 @@ redact() {
   sed -E \
     -e 's/^([[:space:]]*)(Environment)=.*/\1\2=<redacted>/' \
     -e 's/^([[:space:]]*)(User|Group)=.*/\1\2=<redacted>/' \
-    -e 's/^([[:space:]]*)(allowusers|allowgroups|denyusers|denygroups)[[:space:]].*/\1\2 <redacted>/' \
+    -e 's/^([[:space:]]*)(allowusers|allowgroups|denyusers|denygroups)[[:space:]].*/\1\2 <redacted>/I' \
     -e 's/(--?(password|passwd|pwd|token|secret|api[_-]?key)[= ]+)[^[:space:]]+/\1<redacted>/g' \
     -e 's/(^|[[:space:]])(password|passwd|pwd|token|secret|api[_-]?key)=[^[:space:]]+/\1\2=<redacted>/g' \
     -e 's|(Bearer[[:space:]]+)[A-Za-z0-9._~+/-]+=*|\1<redacted>|g' \
@@ -138,7 +138,7 @@ grep -c '' /proc/*/oom_score 2>/dev/null | sort -t: -k2 -rn | head -3
 ```bash
 dmesg -T | tail -200
 dmesg -T | grep -iE 'panic|BUG:|Oops|call trace|hung task|soft lockup|hard lockup|general protection|segfault' | tail -40
-journalctl -k -b -1 --no-pager | tail -60     # 上一次启动的内核日志
+journalctl -k -b -1 -n 60 --no-pager | tail -60     # 上一次启动的内核日志（限最近 60 行）
 journalctl --list-boots --no-pager | head -10
 ls -l /var/crash 2>/dev/null; ls -l /var/spool/abrt 2>/dev/null | head
 systemctl status kdump 2>/dev/null | head -5; cat /proc/sys/kernel/panic 2>/dev/null
@@ -168,13 +168,13 @@ lsmod | awk 'NR>1{print $1}' | while read m; do p=$(modinfo -n "$m" 2>/dev/null)
 journalctl -p err -S '-24h' --no-pager | tail -100
 journalctl -p err -S '-24h' --no-pager | awk '{print $5,$6}' | sort | uniq -c | sort -rn | head -10
 journalctl -u UNIT.service --since '-24h' --no-pager | tail -60
-ls -l /var/log/ | head -20; du -sh /var/log 2>/dev/null
+ls -l /var/log/ | head -20; du -xh --max-depth=1 /var/log 2>/dev/null | head -20
 grep -h 'Failed password' /var/log/auth.log /var/log/secure 2>/dev/null | awk '{print $(NF-3)}' | sort | uniq -c | sort -rn | head -10
 lastb 2>/dev/null | head -10; last -n 15
 systemctl status auditd 2>/dev/null | head -5; auditctl -s 2>/dev/null
 ```
 
-`journalctl` 一律带 `--since` 与 `tail -n`：不带就是扫全量 journal，属伪只读。`Failed password` 按来源 IP 聚合才知道是爆破还是手误。`auditd` 未运行 = 审计盲区，写进盲区而非结论。
+`journalctl` 一律带 `--since` 或 `-n` 上限与 `tail -n`：不带就是扫全量 journal，属伪只读。`Failed password` 按来源 IP 聚合才知道是爆破还是手误。`auditd` 未运行 = 审计盲区，写进盲区而非结论。
 
 ## D10 cron、timers 与 at
 
@@ -246,12 +246,12 @@ sshd -T 2>/dev/null | egrep '^(permitrootlogin|passwordauthentication|pubkeyauth
 ls -l ~/.ssh 2>/dev/null | head -20
 find /home -maxdepth 3 -name authorized_keys -mtime -30 2>/dev/null | sed -E 's#^/home/[^/]+/#/home/<acct>/#; s#^/root/#<home>/#' | head
 # SUID / 世界可写（限深限目录，不许 / 全盘）
-find /usr /bin /sbin -xdev -perm -4000 -type f 2>/dev/null | head -30
-find /etc /var/www -xdev -perm -o+w -type f 2>/dev/null | head -20
+find /usr /bin /sbin -maxdepth 4 -xdev -perm -4000 -type f 2>/dev/null | head -30
+find /etc /var/www -maxdepth 4 -xdev -perm -o+w -type f 2>/dev/null | head -20
 getenforce 2>/dev/null; aa-status 2>/dev/null | head -5; sestatus 2>/dev/null | head -5
 ```
 
-`PermitRootLogin yes` + `PasswordAuthentication yes` + SSH 暴露在公网 = 高（爆破面）；`find` 一律带 `-xdev` 与限定目录，`/` 全盘 `find -perm` 属伪只读。SELinux/AppArmor 处于 `disabled`/未加载 = 主机层少一道约束（观察）。D14 账号以 `acct-<uid>` 表示，密码状态只输出计数，不直接读取 `/etc/shadow`；无输出按无权限/工具缺失记录，不写正常。
+`PermitRootLogin yes` + `PasswordAuthentication yes` + SSH 暴露在公网 = 高（爆破面）；`find` 一律带 `-maxdepth`、`-xdev` 与限定目录，`/` 全盘 `find -perm` 属伪只读。SELinux/AppArmor 处于 `disabled`/未加载 = 主机层少一道约束（观察）。D14 账号以 `acct-<uid>` 表示，密码状态只输出计数，不直接读取 `/etc/shadow`；无输出按无权限/工具缺失记录，不写正常。
 
 ---
 

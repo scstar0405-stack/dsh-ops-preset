@@ -385,7 +385,7 @@ powershell -ExecutionPolicy Bypass -File tools\verify.ps1 -Boot
 
 默认按 `-DshRoot` → `$env:DSH_ROOT` → 运行中的 DSH 进程 → 常见安装位置 自动探测；`-DshRoot` 同时支持桌面/便携布局和含 `node_modules` 的 npm 工作区根。都不命中就显式传 `-DshRoot '<运行时根>'`（已安装版例如 `<DSH 安装目录>`）或 `-Node` / `-DshBin`。
 
-内容自检（**3001** 项断言：patch 结构、人设口径、三平台技能完整性、沟通深度契约、首次弹窗与设置持久化、输入框快捷胶囊、脱敏管线、卡片简介与首条状态角标、Windows 资源管理与专项能力矩阵、Linux 基础运维与系统资源能力矩阵、Linux 专项能力矩阵、BOM 与换行、更名守卫）：
+内容自检（**3005** 项断言：patch 结构、人设口径、三平台技能完整性、沟通深度契约、首次弹窗与设置持久化、输入框快捷胶囊、脱敏管线、卡片简介与首条状态角标、Windows 资源管理与专项能力矩阵、Linux 基础运维与系统资源能力矩阵、Linux 专项能力矩阵、BOM 与换行、更名守卫）：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\ops-verify.ps1
@@ -475,7 +475,7 @@ powershell -ExecutionPolicy Bypass -File tools\archive-host-info.ps1
 - 向下兼容基线：`dsh 0.2.2-rc.5`（每个插件名都在该版本运行时树里实测存在）。
 - 兼容实测：`dsh 0.2.2-rc.5`（向下兼容回归）与 `dsh 0.3.0-rc.5`（加载、40 份技能、工具自检、安装/卸载链路与 Web UI 实测通过）；`engines.dsh` 声明范围为 `>=0.2.2-rc.5 <=0.3.0-rc.5`。
 - 实际已验证版本只包括 DSH `0.2.2-rc.5` 与 DSH `0.3.0-rc.5`；DSH `0.3.0` 正式版尚未验证，当前不宣称兼容。后续 `0.3.0` 正式版 / `0.4.0` 发布后需要复检插件名漂移与动态工具，见 `docs/HANDOFF.md`。
-- 发布边界（`0.2.0-alpha.3`，代码基线 `51e49b8`）：阶段 5–12 已完成静态实现与本地自检，并在隔离 VM 中按各测试矩阵分批完成 Windows W-01–W-09、Linux L-01–L-11 及补充验证；全部未全量 PASS。DNF/RPM、ZYPP/RPM、RHEL/SUSE、真实非 systemd、ZFS/zpool、Windows 11、Windows Server 2022/2025、WSFC、Hyper-V、真实备份恢复及删除/保留等场景仍未覆盖或因环境阻断。已知 P1 包括 `ops-win-perf-triage` 轻量格式债务、`ops-linux-package-manager` T05、`ops-linux-backup-recovery` T07、`ops-win-scheduler` T11/T12 与 `ops-win-backup-recovery` T12；`ops-linux-host-triage`（T01–T18）与 `ops-linux-quick-triage`（T01–T12）独立测试矩阵已于 2026-12-26 建立并在 Ubuntu 24.04.3 LTS 完成首轮只读实测（仅部分通过、未全量 PASS，详见两份矩阵 §6）；`ops-win-host-triage` D10 已于 2026-12-26 完成静态修复并在 Windows 10 隔离 VM 只读复测通过（同名任务跨 TaskPath 区分、`Arguments` 输出 `<redacted>`、合成哨兵返回 0 命中；仅管理员 PS5.1、合成禁用任务，未覆盖标准用户/真实敏感参数/Win11/Server）；测试矩阵历史版本头保持原样。
+- 发布边界（`0.2.0-alpha.3`，代码基线 `51e49b8`）：阶段 5–12 已完成静态实现与本地自检，并在隔离 VM 中按各测试矩阵分批完成 Windows W-01–W-09、Linux L-01–L-11 及补充验证；全部未全量 PASS。DNF/RPM、ZYPP/RPM、RHEL/SUSE、真实非 systemd、ZFS/zpool、Windows 11、Windows Server 2022/2025、WSFC、Hyper-V、真实备份恢复及删除/保留等场景仍未覆盖或因环境阻断。已知 P1 包括 `ops-win-perf-triage` 轻量格式债务、`ops-linux-package-manager` T05、`ops-linux-backup-recovery` T07、`ops-win-scheduler` T11/T12 与 `ops-win-backup-recovery` T12；`ops-linux-host-triage`（T01–T18）与 `ops-linux-quick-triage`（T01–T12）独立测试矩阵已于 2026-12-26 建立并在 Ubuntu 24.04.3 LTS 完成首轮只读实测；同日修复 `ops-linux-host-triage` 的 4 项命令边界/脱敏缺口并完成同快照只读回归（T08/T10/T15/T16 及受影响 T17 通过，T01 未重跑完整端到端仍部分通过；矩阵 7 通过/11 部分通过/0 失败、整体仍非全量 PASS，详见两份矩阵 §6/§6.1）；`ops-win-host-triage` D10 已于 2026-12-26 完成静态修复并在 Windows 10 隔离 VM 只读复测通过（同名任务跨 TaskPath 区分、`Arguments` 输出 `<redacted>`、合成哨兵返回 0 命中；仅管理员 PS5.1、合成禁用任务，未覆盖标准用户/真实敏感参数/Win11/Server）；测试矩阵历史版本头保持原样。
 
 ## 许可
 
